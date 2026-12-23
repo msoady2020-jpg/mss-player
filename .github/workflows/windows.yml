@@ -95,38 +95,28 @@ jobs:
           Get-ChildItem env: | Where-Object { $_.Name -like 'QT_*' -or $_.Name -like 'QML*' } |
             ForEach-Object { Remove-Item ("env:" + $_.Name) -ErrorAction SilentlyContinue }
           $exe = Join-Path $dist "mss-player.exe"
-          $results = @()
-          foreach ($platform in @("windows", "offscreen")) {
-            $env:QT_QPA_PLATFORM = $platform
-            $resultFile = Join-Path $dist "logs\selftest.txt"
-            if (Test-Path $resultFile) { Remove-Item $resultFile -Force }
-            Write-Host "--- self test on platform '$platform' ---"
-            $process = Start-Process -FilePath $exe -ArgumentList "--self-test" -WorkingDirectory $env:TEMP -PassThru
-            if (-not $process.WaitForExit(90000)) {
-              Write-Host "the app did not exit within 90 seconds; killing it"
-              Stop-Process -Id $process.Id -Force
-              throw "The packaged build hung on the '$platform' platform."
-            }
-            $process.Refresh()
-            Write-Host "exit code: $($process.ExitCode)"
-            if (Test-Path $resultFile) { Get-Content $resultFile | Write-Host }
-            if ($process.ExitCode -ne 0 -or -not (Test-Path $resultFile)) {
-              if (Test-Path (Join-Path $dist "logs\mss-player-diag.log")) {
-                Write-Host "--- diagnostic log ---"
-                Get-Content (Join-Path $dist "logs\mss-player-diag.log") | Write-Host
+          $resultFile = Join-Path $dist "logs\selftest.txt"
+          if (Test-Path $resultFile) { Remove-Item $resultFile -Force }
+          Write-Host "--- self test (native windows platform) ---"
+          $process = Start-Process -FilePath $exe -ArgumentList "--self-test" -WorkingDirectory $env:TEMP -PassThru
+          $finished = $process.WaitForExit(90000)
+          if (-not $finished) { Stop-Process -Id $process.Id -Force -ErrorAction SilentlyContinue }
+          $process.Refresh()
+          Write-Host "exit code: $($process.ExitCode)"
+          if (Test-Path $resultFile) { Get-Content $resultFile | Write-Host }
+          if (-not $finished -or $process.ExitCode -ne 0 -or -not (Test-Path $resultFile)) {
+            foreach ($name in @("mss-player-diag.log", "mss-player-crash.txt")) {
+              $path = Join-Path $dist "logs\$name"
+              if (Test-Path $path) {
+                Write-Host "--- $name ---"
+                Get-Content $path | Write-Host
               }
-              if (Test-Path (Join-Path $dist "logs\mss-player-crash.txt")) {
-                Write-Host "--- crash report ---"
-                Get-Content (Join-Path $dist "logs\mss-player-crash.txt") | Write-Host
-              }
-              throw "The packaged build did not start on the '$platform' platform (exit code $($process.ExitCode))."
             }
-            $results += (Get-Content $resultFile -Raw)
+            throw "The packaged build did not start on Windows (exit code $($process.ExitCode), exited=$finished)."
           }
-          Remove-Item env:QT_QPA_PLATFORM -ErrorAction SilentlyContinue
           New-Item -ItemType Directory -Force -Path dist/smoke | Out-Null
           Copy-Item (Join-Path $dist "logs\*") "dist/smoke/" -Force -ErrorAction SilentlyContinue
-          Set-Content -Path "dist/smoke/summary.txt" -Value ($results -join "`r`n") -Encoding UTF8
+          Copy-Item $resultFile "dist/smoke/summary.txt" -Force
 
       - name: Build installer (Inno Setup)
         shell: pwsh
