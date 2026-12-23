@@ -18,6 +18,10 @@ namespace mss::app {
 class Application;
 }
 
+namespace mss::media {
+class SpectrumAnalyzer;
+}
+
 namespace mss::ui {
 
 class MpvVideoWidget;
@@ -46,6 +50,7 @@ class PlayerPage : public QWidget {
     Q_OBJECT
 public:
     explicit PlayerPage(app::Application& app, QWidget* parent = nullptr);
+    ~PlayerPage() override;
 
     void playPath(const QString& path, double startPosition);
     void togglePlayPause();
@@ -110,6 +115,9 @@ private:
     EngineBridge* bridge_ = nullptr;
     MpvVideoWidget* video_ = nullptr;
     QWidget* videoHost_ = nullptr;
+    QWidget* spectrumWidget_ = nullptr;
+    media::SpectrumAnalyzer* spectrum_ = nullptr;
+    QTimer* spectrumTimer_ = nullptr;
     QLabel* videoHint_ = nullptr;
     SubtitleOverlay* overlay_ = nullptr;
     SeekBar* seekBar_ = nullptr;

@@ -21,6 +21,8 @@
 #include "mss/core/Str.h"
 #include "mss/media/HwDecPolicy.h"
 #include "mss/settings/Settings.h"
+#include "mss/core/Process.h"
+#include "mss/media/SpectrumAnalyzer.h"
 #include "mss/subtitle/SubtitleParser.h"
 #include "ui/Icons.h"
 #include "ui/Theme.h"
@@ -32,7 +34,52 @@
 namespace mss::ui {
 namespace {
 constexpr int kHudTimeoutMs = 2600;
-}
+
+// Draws the bands the analyzer produced for the position being played.
+class SpectrumWidget : public QWidget {
+public:
+    explicit SpectrumWidget(QWidget* parent = nullptr) : QWidget(parent) {
+        setMinimumHeight(90);
+        setAttribute(Qt::WA_OpaquePaintEvent, false);
+    }
+
+    void setBands(const float* bands, int count, float level) {
+        count_ = std::min(count, static_cast<int>(media::SpectrumAnalyzer::kBands));
+        for (int i = 0; i < count_; ++i) bands_[i] = bands[i];
+        level_ = level;
+        update();
+    }
+
+protected:
+    void paintEvent(QPaintEvent*) override {
+        QPainter painter(this);
+        painter.setRenderHint(QPainter::Antialiasing, true);
+        const QColor amber(Theme::instance().colors().amber);
+        const QColor dim = Theme::instance().colors().line;
+        const int count = std::max(1, count_);
+        const double gap = 3.0;
+        const double barWidth = (width() - gap * (count - 1)) / count;
+        for (int i = 0; i < count; ++i) {
+            const double value = std::clamp(static_cast<double>(bands_[i]), 0.0, 1.0);
+            const double h = 4.0 + value * (height() - 8.0);
+            QRectF bar(i * (barWidth + gap), height() - h, std::max(1.0, barWidth), h);
+            painter.fillRect(bar, QColor(amber.red(), amber.green(), amber.blue(),
+                                         static_cast<int>(90 + 165 * value)));
+            if (value < 0.02) painter.fillRect(bar, dim);
+        }
+        if (level_ > 0.001f) {
+            painter.fillRect(QRectF(0, 0, width() * std::clamp(static_cast<double>(level_) * 3.0, 0.0, 1.0), 2),
+                             amber);
+        }
+    }
+
+private:
+    float bands_[media::SpectrumAnalyzer::kBands] = {};
+    int count_ = 0;
+    float level_ = 0.0f;
+};
+
+}  // namespace
 
 // ------------------------------------------------------------------- bridge
 void EngineBridge::onSnapshot(const PlayerSnapshot& snapshot) {
@@ -63,6 +110,22 @@ PlayerPage::PlayerPage(app::Application& app, QWidget* parent) : QWidget(parent)
 
     bridge_ = new EngineBridge(this);
     app_.engine().setObserver(bridge_);
+
+    spectrum_ = new media::SpectrumAnalyzer();
+    spectrum_->setFfmpegPath(findExecutable("ffmpeg", fs::executableDir()));
+    spectrumTimer_ = new QTimer(this);
+    spectrumTimer_->setInterval(40);
+    connect(spectrumTimer_, &QTimer::timeout, this, [this] {
+        if (!spectrumWidget_ || !spectrum_) return;
+        if (snapshot_.state != PlaybackState::Playing) return;
+        spectrum_->requestWindow(snapshot_.positionSec);
+        float bands[media::SpectrumAnalyzer::kBands] = {};
+        float level = 0.0f;
+        if (spectrum_->frameAt(snapshot_.positionSec, bands, media::SpectrumAnalyzer::kBands, level)) {
+            static_cast<SpectrumWidget*>(spectrumWidget_)->setBands(bands, media::SpectrumAnalyzer::kBands, level);
+        }
+    });
+    spectrumTimer_->start();
 
     buildUi();
 
@@ -101,6 +164,11 @@ PlayerPage::PlayerPage(app::Application& app, QWidget* parent) : QWidget(parent)
             if (centerPlay_) centerPlay_->setVisible(false);
         }
     });
+}
+
+PlayerPage::~PlayerPage() {
+    delete spectrum_;
+    spectrum_ = nullptr;
 }
 
 QString PlayerPage::formatTime(double seconds) const {
@@ -526,6 +594,9 @@ QWidget* PlayerPage::buildAudioPanel() {
     auto* layout = new QVBoxLayout(page);
     layout->setContentsMargins(0, 0, 0, 0);
     layout->setSpacing(6);
+    layout->addWidget(new SectionHead(app_.text("audio"), app_.text("analyzer")));
+    spectrumWidget_ = new SpectrumWidget(page);
+    layout->addWidget(spectrumWidget_);
     layout->addWidget(new SectionHead(app_.text("audio"), app_.text("audioTrack")));
 
     auto* trackList = new QVBoxLayout();
@@ -705,6 +776,10 @@ void PlayerPage::playPath(const QString& path, double startPosition) {
     loopA_ = 0.0;
     seekBar_->setLoopRange(std::nullopt, std::nullopt);
 
+    if (spectrum_) {
+        spectrum_->setFfmpegPath(findExecutable("ffmpeg", fs::executableDir()));
+        spectrum_->setSource(path.toStdString());
+    }
     const auto& settings = app_.settings();
     auto* engine = &app_.engine();
     if (!engine->isAvailable()) {
@@ -733,6 +808,7 @@ void PlayerPage::playPath(const QString& path, double startPosition) {
 }
 
 void PlayerPage::stopPlayback() {
+    if (spectrum_) spectrum_->clear();
     app_.engine().stop();
     app_.engine().setObserver(nullptr);
     if (video_) video_->detach();
