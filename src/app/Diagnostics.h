@@ -17,6 +17,10 @@ const std::string& logDirectory();
 std::string diagPath();
 std::string crashPath();
 
+// Unattended runs (self-test, CI) must never open a modal dialog: nothing would
+// close it and the process would hang instead of failing.
+void setSilent(bool silent);
+
 // Writes the header (version, paths, loaded modules) and installs the handlers
 // that turn a crash into a log line and an error dialog instead of silence.
 void install();

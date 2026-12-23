@@ -73,6 +73,11 @@ void writeSelfTestResult(const QString& line) {
 }  // namespace
 
 int main(int argc, char** argv) {
+    bool unattended = false;
+    for (int i = 1; i < argc; ++i) {
+        if (std::strcmp(argv[i], "--self-test") == 0) unattended = true;
+    }
+    mss::diag::setSilent(unattended);
     mss::diag::install();
     prepareQtPaths();
 

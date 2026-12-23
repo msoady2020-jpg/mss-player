@@ -28,6 +28,7 @@ std::string g_dir;
 std::string g_diag;
 std::string g_crash;
 bool g_installed = false;
+bool g_silent = false;
 
 }  // namespace
 
@@ -185,6 +186,10 @@ LONG WINAPI crashFilter(EXCEPTION_POINTERS* info) {
     }
     writeCrashReport(module, details);
 
+    if (g_silent) {
+        TerminateProcess(GetCurrentProcess(), 3);
+        return EXCEPTION_EXECUTE_HANDLER;
+    }
     const std::string message = "MSS Player stopped unexpectedly.\n\n" + details +
                                 "\n\nThe details are saved in:\n" + crashPath() + "\n" + diagPath() +
                                 "\n\nPlease send these two files back so the crash can be fixed.";
@@ -215,6 +220,8 @@ std::string crashPath() {
     resolveDirectory();
     return g_crash;
 }
+
+void setSilent(bool silent) { g_silent = silent; }
 
 void note(const std::string& line) {
     std::lock_guard<std::mutex> lock(g_mutex);

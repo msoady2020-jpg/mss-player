@@ -101,7 +101,13 @@ jobs:
             $resultFile = Join-Path $dist "logs\selftest.txt"
             if (Test-Path $resultFile) { Remove-Item $resultFile -Force }
             Write-Host "--- self test on platform '$platform' ---"
-            $process = Start-Process -FilePath $exe -ArgumentList "--self-test" -WorkingDirectory $env:TEMP -PassThru -Wait
+            $process = Start-Process -FilePath $exe -ArgumentList "--self-test" -WorkingDirectory $env:TEMP -PassThru
+            if (-not $process.WaitForExit(90000)) {
+              Write-Host "the app did not exit within 90 seconds; killing it"
+              Stop-Process -Id $process.Id -Force
+              throw "The packaged build hung on the '$platform' platform."
+            }
+            $process.Refresh()
             Write-Host "exit code: $($process.ExitCode)"
             if (Test-Path $resultFile) { Get-Content $resultFile | Write-Host }
             if ($process.ExitCode -ne 0 -or -not (Test-Path $resultFile)) {
