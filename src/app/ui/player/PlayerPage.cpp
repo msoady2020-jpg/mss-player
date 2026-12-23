@@ -15,6 +15,7 @@
 #include <QVBoxLayout>
 
 #include "Application.h"
+#include "Diagnostics.h"
 #include "mss/adaptive/AdaptiveEngine.h"
 #include "mss/core/Fs.h"
 #include "mss/core/Str.h"
@@ -117,10 +118,16 @@ void PlayerPage::buildUi() {
     auto* stageLayout = new QVBoxLayout(stage);
     stageLayout->setContentsMargins(0, 0, 0, 0);
 
-    video_ = new MpvVideoWidget(stage);
-    video_->setPlaceholderText(QString::fromStdString(app_.text("noVideoSub").toStdString()));
-    stageLayout->addWidget(video_);
-    video_->lower();
+    videoHost_ = new QWidget(stage);
+    videoHost_->setObjectName(QStringLiteral("PlayerStage"));
+    videoHost_->setStyleSheet(QStringLiteral("QWidget#PlayerStage { background: #000000; }"));
+    auto* videoLayout = new QVBoxLayout(videoHost_);
+    videoLayout->setContentsMargins(0, 0, 0, 0);
+    stageLayout->addWidget(videoHost_);
+    videoHint_ = new QLabel(QString::fromStdString(app_.text("noVideoSub")), videoHost_);
+    videoHint_->setAlignment(Qt::AlignCenter);
+    videoHint_->setStyleSheet(QStringLiteral("color: #6b7280; font-size: 12px;"));
+    videoLayout->addWidget(videoHint_);
 
     overlay_ = new SubtitleOverlay(stage);
     overlay_->setStyle(app_.settings().subtitle);
@@ -619,12 +626,29 @@ void PlayerPage::applySubtitleStyle() {
     app_.saveSettings();
 }
 
+MpvVideoWidget* PlayerPage::ensureVideoWidget() {
+    if (video_) return video_;
+    if (!videoHost_) return nullptr;
+    auto* layout = qobject_cast<QVBoxLayout*>(videoHost_->layout());
+    if (layout && videoHint_) layout->removeWidget(videoHint_);
+    if (videoHint_) videoHint_->hide();
+    video_ = new MpvVideoWidget(videoHost_);
+    video_->setPlaceholderText(QString::fromStdString(app_.text("noVideoSub").toStdString()));
+    if (layout) layout->addWidget(video_);
+    video_->lower();
+    video_->show();
+    if (overlay_) overlay_->raise();
+    mss::diag::note("video: surface created");
+    updateContentRect();
+    return video_;
+}
+
 void PlayerPage::updateContentRect() {
-    if (!overlay_ || !video_) return;
-    overlay_->setGeometry(video_->geometry());
-    overlay_->setContentRect(video_->rect());
+    if (!overlay_ || !videoHost_) return;
+    overlay_->setGeometry(videoHost_->geometry());
+    overlay_->setContentRect(videoHost_->rect());
     if (panel_ && panel_->isVisible()) panel_->setGeometry(width() - 344, 54, 330, height() - 120);
-    if (errorOverlay_) errorOverlay_->setGeometry(video_->geometry());
+    if (errorOverlay_) errorOverlay_->setGeometry(videoHost_->geometry());
 }
 
 void PlayerPage::resizeEvent(QResizeEvent* event) {
@@ -685,7 +709,7 @@ void PlayerPage::playPath(const QString& path, double startPosition) {
         return;
     }
     engine->play();
-    video_->attach(engine->nativeHandle());
+    if (auto* surface = ensureVideoWidget()) surface->attach(engine->nativeHandle());
     overlay_->clearTracks();
     pokeHud();
 }
@@ -693,7 +717,7 @@ void PlayerPage::playPath(const QString& path, double startPosition) {
 void PlayerPage::stopPlayback() {
     app_.engine().stop();
     app_.engine().setObserver(nullptr);
-    video_->detach();
+    if (video_) video_->detach();
     overlay_->clearTracks();
     currentPath_.clear();
     title_.clear();

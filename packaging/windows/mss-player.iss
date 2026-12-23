@@ -26,7 +26,9 @@ WizardStyle=modern
 ArchitecturesAllowed=x64compatible
 ArchitecturesInstallIn64BitMode=x64compatible
 UninstallDisplayIcon={app}\mss-player.exe
+#if FileExists("..\..\resources\icons\mark.ico")
 SetupIconFile=..\..\resources\icons\mark.ico
+#endif
 PrivilegesRequiredOverridesAllowed=dialog
 
 [Languages]

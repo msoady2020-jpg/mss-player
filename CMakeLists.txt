@@ -1,7 +1,7 @@
 cmake_minimum_required(VERSION 3.21)
 
 project(MSSPlayer
-    VERSION 2.1.0
+    VERSION 2.1.1
     DESCRIPTION "MSS Player - native offline media player"
     LANGUAGES C CXX)
 
@@ -24,6 +24,9 @@ set(MSS_VERSION_MINOR ${PROJECT_VERSION_MINOR})
 set(MSS_VERSION_PATCH ${PROJECT_VERSION_PATCH})
 set(MSS_VERSION_STRING "${PROJECT_VERSION}")
 configure_file(cmake/Version.h.in "${CMAKE_BINARY_DIR}/generated/mss/Version.h" @ONLY)
+if(WIN32)
+    configure_file(cmake/WindowsApp.rc.in "${CMAKE_BINARY_DIR}/generated/mss-player.rc" @ONLY)
+endif()
 
 add_library(mss_sqlite STATIC third_party/sqlite/sqlite3.c)
 target_include_directories(mss_sqlite SYSTEM PUBLIC third_party/sqlite)

@@ -1,10 +1,22 @@
 #include <QApplication>
+#include <QColor>
 #include <QCommandLineParser>
+#include <QDir>
 #include <QFontDatabase>
+#include <QGuiApplication>
 #include <QIcon>
+#include <QLibraryInfo>
+#include <QPixmap>
 #include <QStyleFactory>
+#include <QTimer>
+
+#include <cstdio>
+#include <cstring>
+#include <fstream>
+#include <string>
 
 #include "Application.h"
+#include "Diagnostics.h"
 #include "mss/Version.h"
 #include "mss/core/Fs.h"
 #include "mss/core/I18n.h"
@@ -13,10 +25,73 @@
 #include "ui/MainWindow.h"
 #include "ui/Theme.h"
 
+#if defined(_WIN32)
+#include <windows.h>
+#endif
+
+namespace {
+
+// The Qt platform plugin is what fails first on a machine that has no working
+// graphics driver or a half-copied install. Everything below runs before the
+// QApplication exists, so a failure here still lands in the diagnostic log.
+void prepareQtPaths() {
+    const std::string exeDir = mss::diag::exeDirectory();
+    const std::string pluginDir = exeDir + "/plugins";
+    // Read by Qt while the QApplication is being constructed.
+    qputenv("QT_PLUGIN_PATH", QByteArray(pluginDir.c_str()));
+    const bool pluginDirExists = QDir(QString::fromStdString(pluginDir)).exists();
+    mss::diag::note("qt: exe dir " + exeDir + (pluginDirExists ? " (plugins/ present)" : " (plugins/ absent)"));
+}
+
+bool crashPointsAtGraphics() {
+    const std::string module = mss::diag::lastCrashModule();
+    if (module.empty()) return false;
+    return module.find("Qt6Gui") != std::string::npos || module.find("Qt6Widgets") != std::string::npos ||
+           module.find("Qt6OpenGL") != std::string::npos || module.find("opengl32") != std::string::npos ||
+           module.find("d3d") != std::string::npos || module.find("ig") != std::string::npos;
+}
+
+void writeSelfTestResult(const QString& line) {
+    const std::string path = mss::diag::logDirectory() + "/selftest.txt";
+    std::ofstream out(path, std::ios::trunc);
+    if (out) out << line.toStdString() << "\n";
+    mss::diag::note("selftest: " + line.toStdString());
+#if defined(_WIN32)
+    // A GUI-subsystem binary has no console of its own; borrow the parent's so
+    // the CI log shows the same line.
+    if (AttachConsole(ATTACH_PARENT_PROCESS)) {
+        std::FILE* stream = nullptr;
+        freopen_s(&stream, "CONOUT$", "w", stdout);
+    }
+#endif
+    std::fputs(line.toUtf8().constData(), stdout);
+    std::fputc('\n', stdout);
+    std::fflush(stdout);
+}
+
+}  // namespace
+
 int main(int argc, char** argv) {
+    mss::diag::install();
+    prepareQtPaths();
+
+    // A previous run that died inside Qt's graphics stack is retried on the
+    // bundled software rasterizer instead of the broken driver.
+    bool softwareGlFlag = false;
+    for (int i = 1; i < argc; ++i) {
+        if (std::strcmp(argv[i], "--software-gl") == 0) softwareGlFlag = true;
+    }
+    if (softwareGlFlag || crashPointsAtGraphics()) {
+        QCoreApplication::setAttribute(Qt::AA_UseSoftwareOpenGL, true);
+        mss::diag::note(std::string("qt: software OpenGL requested (") +
+                        (softwareGlFlag ? "command line" : "previous crash in the graphics stack") + ")");
+    }
+
     QApplication app(argc, argv);
+    QCoreApplication::addLibraryPath(QCoreApplication::applicationDirPath() + QStringLiteral("/plugins"));
+
     QApplication::setApplicationName(QStringLiteral("MSS Player"));
-    QApplication::setApplicationVersion(QStringLiteral(MSS_VERSION_STRING));
+    QApplication::setApplicationVersion(QStringLiteral(MSS_VERSION));
     QApplication::setOrganizationName(QStringLiteral("MSS"));
     QApplication::setOrganizationDomain(QStringLiteral("mss.player"));
     QApplication::setWindowIcon(QIcon(mss::ui::Icon::pixmap(QStringLiteral("mark"), 64, QColor("#e0a33e"))));
@@ -28,13 +103,24 @@ int main(int argc, char** argv) {
     parser.addPositionalArgument(QStringLiteral("file"), QStringLiteral("Media file to open"));
     QCommandLineOption portable(QStringLiteral("portable"), QStringLiteral("Keep settings next to the executable"));
     QCommandLineOption safeMode(QStringLiteral("safe-mode"), QStringLiteral("Start with software decoding"));
+    QCommandLineOption softwareGl(QStringLiteral("software-gl"),
+                                  QStringLiteral("Draw with the bundled software OpenGL renderer"));
+    QCommandLineOption selfTest(QStringLiteral("self-test"),
+                                QStringLiteral("Start, paint one frame, write the result and exit"));
     parser.addOption(portable);
     parser.addOption(safeMode);
+    parser.addOption(softwareGl);
+    parser.addOption(selfTest);
     parser.process(app);
+
+    mss::diag::note("qt: runtime " + QByteArray(qVersion()).toStdString() + " platform " +
+                    QGuiApplication::platformName().toStdString() + " plugin path " +
+                    QLibraryInfo::path(QLibraryInfo::PluginsPath).toStdString());
 
     auto& core = mss::app::Application::instance();
     QString error;
     if (!core.initialize(app.arguments(), error)) {
+        mss::diag::note("app: initialize failed: " + error.toStdString());
         qCritical("%s", qPrintable(error));
         return 1;
     }
@@ -49,14 +135,33 @@ int main(int argc, char** argv) {
     mss::ui::MainWindow window(core);
     window.show();
 
+    if (parser.isSet(selfTest)) {
+        QTimer::singleShot(1500, &app, [&app, &window] {
+            const QPixmap frame = window.grab();
+            const QString shotPath =
+                QString::fromStdString(mss::diag::logDirectory() + "/selftest.png");
+            const bool saved = frame.save(shotPath);
+            const QString line = QStringLiteral("SELFTEST ok platform=%1 qt=%2 window=%3x%4 frame=%5x%6 png=%7")
+                                     .arg(QGuiApplication::platformName(), QString::fromLatin1(qVersion()))
+                                     .arg(window.width())
+                                     .arg(window.height())
+                                     .arg(frame.width())
+                                     .arg(frame.height())
+                                     .arg(saved ? QStringLiteral("yes") : QStringLiteral("no"));
+            writeSelfTestResult(line);
+            app.exit(0);
+        });
+    }
+
     const QStringList files = parser.positionalArguments();
     if (!files.isEmpty()) window.openPath(files.first());
     else if (!core.settings().lastFile.empty() && mss::fs::isRegularFile(core.settings().lastFile)) {
         // Restoring the last session is a suggestion, never an autoplay.
-        mss::logInfo("app", "last session: " + core.settings().lastFile);
+        logInfo("app", "last session: " + core.settings().lastFile);
     }
 
     const int result = app.exec();
+    mss::diag::note("app: exit " + std::to_string(result));
     core.shutdown();
     return result;
 }

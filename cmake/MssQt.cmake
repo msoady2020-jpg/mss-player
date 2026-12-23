@@ -5,6 +5,8 @@ set(CMAKE_AUTORCC ON)
 
 set(MSS_APP_SOURCES
     src/app/main.cpp
+    src/app/Diagnostics.cpp
+    src/app/Diagnostics.h
     src/app/Application.cpp
     src/app/Application.h
     src/app/ui/Theme.cpp
@@ -43,6 +45,7 @@ if(WIN32)
     if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/resources/win/app.rc")
         target_sources(mss-player PRIVATE resources/win/app.rc)
     endif()
+    target_sources(mss-player PRIVATE "${CMAKE_BINARY_DIR}/generated/mss-player.rc")
     find_program(MSS_WINDEPLOYQT windeployqt HINTS "${Qt6_DIR}/../../../bin")
     if(MSS_WINDEPLOYQT)
         add_custom_command(TARGET mss-player POST_BUILD

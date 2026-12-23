@@ -100,11 +100,17 @@ private:
     void applyPicture();
     void applySubtitleStyle();
     void updateContentRect();
+    // The video surface is created on demand: a QOpenGLWidget forces a graphics
+    // context, and doing that while the window is first painted is what breaks
+    // on machines with a broken or missing OpenGL driver.
+    MpvVideoWidget* ensureVideoWidget();
     [[nodiscard]] QString formatTime(double seconds) const;
 
     app::Application& app_;
     EngineBridge* bridge_ = nullptr;
     MpvVideoWidget* video_ = nullptr;
+    QWidget* videoHost_ = nullptr;
+    QLabel* videoHint_ = nullptr;
     SubtitleOverlay* overlay_ = nullptr;
     SeekBar* seekBar_ = nullptr;
     QWidget* hudTop_ = nullptr;

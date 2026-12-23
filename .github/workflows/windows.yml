@@ -14,7 +14,7 @@ env:
 jobs:
   build:
     runs-on: windows-latest
-    timeout-minutes: 60
+    timeout-minutes: 90
     permissions:
       contents: write
 
@@ -72,30 +72,88 @@ jobs:
         shell: pwsh
         run: cmake --build build --parallel
 
+      # Blocking on purpose: a red test must stop the build, not ship a green
+      # artifact next to a warning nobody reads.
       - name: Unit + integration tests
-        continue-on-error: true
         shell: pwsh
-        run: ctest --test-dir build --output-on-failure
+        run: ctest --test-dir build --output-on-failure --no-tests=error
 
       - name: Stage the portable build
         shell: pwsh
         run: |
-          ./packaging/windows/package-portable.ps1 -BuildDir build -Config ${{ env.BUILD_TYPE }} -MpvDir deps/mpv -OutDir dist/portable
           ./packaging/windows/package-portable.ps1 -BuildDir build -Config ${{ env.BUILD_TYPE }} -MpvDir deps/mpv -OutDir dist/portable -Zip
+
+      # Runs the packaged folder the way the user does: from another working
+      # directory, with the runner's Qt removed from PATH, twice (native and
+      # offscreen). This is what "it starts on Windows" means here.
+      - name: Smoke test the staged build
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = "Stop"
+          $dist = (Resolve-Path "dist/portable").Path
+          $env:PATH = (($env:PATH -split ';') | Where-Object { $_ -and ($_ -notmatch '\\Qt\\') -and ($_ -notmatch 'Qt') }) -join ';'
+          Get-ChildItem env: | Where-Object { $_.Name -like 'QT_*' -or $_.Name -like 'QML*' } |
+            ForEach-Object { Remove-Item ("env:" + $_.Name) -ErrorAction SilentlyContinue }
+          $exe = Join-Path $dist "mss-player.exe"
+          $results = @()
+          foreach ($platform in @("windows", "offscreen")) {
+            $env:QT_QPA_PLATFORM = $platform
+            $resultFile = Join-Path $dist "logs\selftest.txt"
+            if (Test-Path $resultFile) { Remove-Item $resultFile -Force }
+            Write-Host "--- self test on platform '$platform' ---"
+            $process = Start-Process -FilePath $exe -ArgumentList "--self-test" -WorkingDirectory $env:TEMP -PassThru -Wait
+            Write-Host "exit code: $($process.ExitCode)"
+            if (Test-Path $resultFile) { Get-Content $resultFile | Write-Host }
+            if ($process.ExitCode -ne 0 -or -not (Test-Path $resultFile)) {
+              if (Test-Path (Join-Path $dist "logs\mss-player-diag.log")) {
+                Write-Host "--- diagnostic log ---"
+                Get-Content (Join-Path $dist "logs\mss-player-diag.log") | Write-Host
+              }
+              if (Test-Path (Join-Path $dist "logs\mss-player-crash.txt")) {
+                Write-Host "--- crash report ---"
+                Get-Content (Join-Path $dist "logs\mss-player-crash.txt") | Write-Host
+              }
+              throw "The packaged build did not start on the '$platform' platform (exit code $($process.ExitCode))."
+            }
+            $results += (Get-Content $resultFile -Raw)
+          }
+          Remove-Item env:QT_QPA_PLATFORM -ErrorAction SilentlyContinue
+          New-Item -ItemType Directory -Force -Path dist/smoke | Out-Null
+          Copy-Item (Join-Path $dist "logs\*") "dist/smoke/" -Force -ErrorAction SilentlyContinue
+          Set-Content -Path "dist/smoke/summary.txt" -Value ($results -join "`r`n") -Encoding UTF8
+
+      - name: Build installer (Inno Setup)
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = "Stop"
+          $version = (Select-String -Path CMakeLists.txt -Pattern "VERSION\s+([0-9]+\.[0-9]+\.[0-9]+)" |
+                      Select-Object -First 1).Matches[0].Groups[1].Value
+          Write-Host "Installer version: $version"
+          choco install innosetup --no-progress -y
+          $iscc = "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe"
+          if (-not (Test-Path $iscc)) { throw "ISCC.exe not found after installing Inno Setup" }
+          & $iscc "/DAppVersion=$version" "/DSourceDir=$PWD\dist\portable" "/DOutputDir=$PWD\dist" "packaging\windows\mss-player.iss"
+          if ($LASTEXITCODE -ne 0) { throw "Inno Setup failed with exit code $LASTEXITCODE" }
+          $installer = Get-ChildItem dist -Filter "MSS-Player-*-setup.exe" | Select-Object -First 1
+          if (-not $installer) { throw "The installer was not produced" }
+          Write-Host "Installer: $($installer.Name) ($([math]::Round($installer.Length / 1MB, 1)) MB)"
 
       - name: Publish the portable archive to the ci-artifacts branch
         if: github.event_name == 'push'
         shell: pwsh
         run: |
+          $ErrorActionPreference = "Stop"
           $zip = Get-ChildItem dist/*.zip | Select-Object -First 1
           if (-not $zip) { throw "portable zip missing" }
           New-Item -ItemType Directory -Force -Path artifacts | Out-Null
           Copy-Item $zip.FullName "artifacts/MSS-Player-portable.zip" -Force
+          $installer = Get-ChildItem dist -Filter "MSS-Player-*-setup.exe" | Select-Object -First 1
+          if ($installer) { Copy-Item $installer.FullName "artifacts/MSS-Player-setup.exe" -Force }
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git checkout --orphan ci-artifacts
           git rm -r --cached . -q
-          git add -f artifacts/MSS-Player-portable.zip
+          git add -f artifacts/*
           git commit -q -m "CI portable build $env:GITHUB_SHA"
           git push -f origin HEAD:refs/heads/ci-artifacts
 
@@ -106,5 +164,7 @@ jobs:
           path: |
             dist/portable/**
             dist/*.zip
+            dist/*.exe
+            dist/smoke/**
           if-no-files-found: error
           retention-days: 30
