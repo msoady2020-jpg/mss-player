@@ -23,9 +23,10 @@
 #include <QVBoxLayout>
 
 #include "Application.h"
+#include "mss/core/Fs.h"
+#include "mss/library/Organizer.h"
 #include "net/DlnaClient.h"
 #include "mss/adaptive/AdaptiveEngine.h"
-#include "mss/core/Fs.h"
 #include "mss/core/Str.h"
 #include "mss/Version.h"
 #include "mss/core/Time.h"
@@ -332,7 +333,7 @@ void LibraryPage::openNetworkDialog() {
     connect(buttons, &QDialogButtonBox::rejected, &dialog, &QDialog::reject);
     layout->addWidget(buttons);
 
-    auto* client = new DlnaClient(&dialog);
+    auto* client = new app::DlnaClient(&dialog);
     auto devices = std::make_shared<std::vector<library::DlnaDevice>>();
 
     client->discover(
