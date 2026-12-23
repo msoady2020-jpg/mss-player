@@ -113,10 +113,18 @@ int main(int argc, char** argv) {
                                   QStringLiteral("Draw with the bundled software OpenGL renderer"));
     QCommandLineOption selfTest(QStringLiteral("self-test"),
                                 QStringLiteral("Start, paint one frame, write the result and exit"));
+    QCommandLineOption capture(QStringLiteral("capture"),
+                               QStringLiteral("Walk the screens and save one PNG per screen"),
+                               QStringLiteral("dir"));
+    QCommandLineOption captureVideo(QStringLiteral("capture-video"),
+                                    QStringLiteral("Media file to open for the player screenshot"),
+                                    QStringLiteral("file"));
     parser.addOption(portable);
     parser.addOption(safeMode);
     parser.addOption(softwareGl);
     parser.addOption(selfTest);
+    parser.addOption(capture);
+    parser.addOption(captureVideo);
     parser.process(app);
 
     mss::diag::note("qt: runtime " + QByteArray(qVersion()).toStdString() + " platform " +
@@ -157,6 +165,13 @@ int main(int argc, char** argv) {
             writeSelfTestResult(line);
             app.exit(0);
         });
+    }
+
+    if (parser.isSet(capture)) {
+        window.captureScreens(parser.value(capture), parser.value(captureVideo));
+        // Every step is timed; this is the backstop that keeps a stuck screen
+        // from holding the job open.
+        QTimer::singleShot(30000, &app, [&app] { app.exit(0); });
     }
 
     const QStringList files = parser.positionalArguments();

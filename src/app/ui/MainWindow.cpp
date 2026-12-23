@@ -2,6 +2,8 @@
 
 #include <QApplication>
 #include <QCloseEvent>
+#include <QDir>
+#include <QTimer>
 #include <QDragEnterEvent>
 #include <QDropEvent>
 #include <QFileDialog>
@@ -9,6 +11,7 @@
 #include <QKeyEvent>
 #include <QLabel>
 #include <QMimeData>
+#include <QPixmap>
 #include <QPushButton>
 #include <QShortcut>
 #include <QStackedWidget>
@@ -19,8 +22,13 @@
 #include "ui/Icons.h"
 #include "ui/Pages.h"
 #include "ui/Theme.h"
+#include "Diagnostics.h"
 #include "ui/Widgets.h"
 #include "ui/player/PlayerPage.h"
+
+#include <functional>
+#include <memory>
+#include <vector>
 
 namespace mss::ui {
 namespace {
@@ -397,6 +405,46 @@ void MainWindow::dropEvent(QDropEvent* event) {
         return;
     }
     if (!path.isEmpty()) openPath(path);
+}
+
+void MainWindow::captureScreens(const QString& dir, const QString& videoPath) {
+    QDir().mkpath(dir);
+
+    struct Step {
+        QString name;
+        int settleMs = 900;
+        std::function<void()> prepare;
+    };
+    auto steps = std::make_shared<std::vector<Step>>();
+    steps->push_back({QStringLiteral("01-home.png"), 1200, {}});
+    steps->push_back({QStringLiteral("02-library.png"), 900, [this] { setPage(1); }});
+    steps->push_back({QStringLiteral("03-settings.png"), 900, [this] { setPage(3); }});
+    steps->push_back({QStringLiteral("04-settings-arabic-rtl.png"), 1400, [this] {
+                          if (languageButton_) languageButton_->click();
+                      }});
+    steps->push_back({QStringLiteral("05-home-arabic-rtl.png"), 1000, [this] { setPage(0); }});
+    steps->push_back({QStringLiteral("06-player.png"), 2600, [this, videoPath] {
+                          if (languageButton_) languageButton_->click();
+                          if (!videoPath.isEmpty()) openPath(videoPath);
+                      }});
+
+    auto index = std::make_shared<int>(0);
+    auto tick = std::make_shared<std::function<void()>>();
+    *tick = [this, steps, index, dir, tick]() {
+        const int i = *index;
+        if (i > 0) {
+            const QPixmap shot = grab();
+            const QString path = dir + "/" + (*steps)[static_cast<size_t>(i - 1)].name;
+            const bool saved = shot.save(path);
+            mss::diag::note("capture: " + path.toStdString() + (saved ? " ok" : " FAILED"));
+        }
+        if (i >= static_cast<int>(steps->size())) return;
+        const auto& step = (*steps)[static_cast<size_t>(i)];
+        if (step.prepare) step.prepare();
+        ++(*index);
+        QTimer::singleShot(step.settleMs, this, *tick);
+    };
+    QTimer::singleShot(900, this, *tick);
 }
 
 void MainWindow::keyPressEvent(QKeyEvent* event) {

@@ -118,6 +118,34 @@ jobs:
           Copy-Item (Join-Path $dist "logs\*") "dist/smoke/" -Force -ErrorAction SilentlyContinue
           Copy-Item $resultFile "dist/smoke/summary.txt" -Force
 
+      - name: Capture screenshots of the running app
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = "Stop"
+          $dist = (Resolve-Path "dist/portable").Path
+          $env:PATH = (($env:PATH -split ';') | Where-Object { $_ -and ($_ -notmatch 'Qt') }) -join ';'
+          Get-ChildItem env: | Where-Object { $_.Name -like 'QT_*' } |
+            ForEach-Object { Remove-Item ("env:" + $_.Name) -ErrorAction SilentlyContinue }
+          $video = Join-Path $env:TEMP "sample.mp4"
+          if (-not (Get-Command ffmpeg -ErrorAction SilentlyContinue)) { choco install ffmpeg -y --no-progress }
+          ffmpeg -y -f lavfi -i "testsrc2=size=1280x720:rate=30:duration=5" -f lavfi -i "sine=frequency=440:duration=5" -c:v libx264 -pix_fmt yuv420p -c:a aac -shortest $video
+          if (-not (Test-Path $video)) { throw "the sample video was not created" }
+          $shots = Join-Path $PWD "shots"
+          New-Item -ItemType Directory -Force -Path $shots | Out-Null
+          $env:QT_OPENGL = "software"
+          $exe = Join-Path $dist "mss-player.exe"
+          $process = Start-Process -FilePath $exe -ArgumentList "--capture", $shots, "--capture-video", $video -WorkingDirectory $env:TEMP -PassThru
+          if (-not $process.WaitForExit(180000)) { Stop-Process -Id $process.Id -Force -ErrorAction SilentlyContinue }
+          Remove-Item env:QT_OPENGL -ErrorAction SilentlyContinue
+          Get-ChildItem $shots -Filter *.png | Select-Object Name, Length | Format-Table | Out-String | Write-Host
+          if (Test-Path (Join-Path $dist "logs\mss-player-diag.log")) {
+            Write-Host "--- diagnostic log ---"
+            Get-Content (Join-Path $dist "logs\mss-player-diag.log") | Write-Host
+          }
+          if (-not (Get-ChildItem $shots -Filter *.png)) { throw "no screenshots were produced" }
+          New-Item -ItemType Directory -Force -Path dist/screens | Out-Null
+          Copy-Item (Join-Path $shots "*.png") "dist/screens/" -Force
+
       - name: Build installer (Inno Setup)
         shell: pwsh
         run: |
@@ -145,6 +173,10 @@ jobs:
           Copy-Item $zip.FullName "artifacts/MSS-Player-portable.zip" -Force
           $installer = Get-ChildItem dist -Filter "MSS-Player-*-setup.exe" | Select-Object -First 1
           if ($installer) { Copy-Item $installer.FullName "artifacts/MSS-Player-setup.exe" -Force }
+          if (Test-Path "dist/screens") {
+            New-Item -ItemType Directory -Force -Path "artifacts/screens" | Out-Null
+            Copy-Item "dist/screens/*.png" "artifacts/screens/" -Force
+          }
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git checkout --orphan ci-artifacts
@@ -162,5 +194,6 @@ jobs:
             dist/*.zip
             dist/*.exe
             dist/smoke/**
+            dist/screens/**
           if-no-files-found: error
           retention-days: 30

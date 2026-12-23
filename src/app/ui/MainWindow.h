@@ -29,6 +29,10 @@ public:
     ~MainWindow() override;
 
     void openPath(const QString& path);
+
+    // Drives the real UI through its screens and saves one PNG per screen.
+    // Used by `--capture` so the screenshots come from the shipped build.
+    void captureScreens(const QString& dir, const QString& videoPath);
     void toggleFullscreen();
     void toggleMiniPlayer();
 
