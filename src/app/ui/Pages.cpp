@@ -547,7 +547,7 @@ void SettingsPage::showOrganizePreview() {
     const bool ok = library::applyRenames(plan, done, error);
     for (const auto& entry : done) {
         if (auto record = app_.repository().findById(entry.mediaId)) {
-            MediaRecord updated = *record;
+            library::MediaRecord updated = *record;
             updated.path = entry.target;
             updated.folder = fs::parentDir(entry.target);
             app_.repository().update(updated);
