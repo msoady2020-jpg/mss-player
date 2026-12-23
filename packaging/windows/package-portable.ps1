@@ -44,32 +44,40 @@ function Resolve-Windeployqt {
 }
 
 function Copy-MsvcRuntime([string]$destination) {
-    $folders = @()
-    if ($env:VCToolsRedistDir) {
-        $folders += (Join-Path $env:VCToolsRedistDir "x64\Microsoft.VC143.CRT")
-        $folders += (Join-Path $env:VCToolsRedistDir "x64\Microsoft.VC142.CRT")
+    # The MSVC CRT folder is named after the toolset (VC143, VC145, ...), and the
+    # runner's Visual Studio version decides which one exists, so search instead
+    # of guessing a name.
+    $roots = @()
+    if ($env:VCToolsRedistDir) { $roots += (Join-Path $env:VCToolsRedistDir "x64") }
+    foreach ($base in @("$env:ProgramFiles", "${env:ProgramFiles(x86)}")) {
+        if (-not $base) { continue }
+        $roots += (Get-ChildItem (Join-Path $base "Microsoft Visual Studio\*\VC\Redist\MSVC\*\x64") -Directory `
+                -ErrorAction SilentlyContinue | Sort-Object FullName -Descending | ForEach-Object { $_.FullName })
     }
-    $folders += (Get-ChildItem "$env:ProgramFiles\Microsoft Visual Studio\2022\*\VC\Redist\MSVC\*\x64\Microsoft.VC143.CRT" `
-            -Directory -ErrorAction SilentlyContinue | Sort-Object FullName -Descending |
-        ForEach-Object { $_.FullName })
+    $crtFolders = @()
+    foreach ($root in $roots) {
+        if (-not (Test-Path $root)) { continue }
+        $crtFolders += (Get-ChildItem $root -Directory -Filter "Microsoft.VC*.CRT" -ErrorAction SilentlyContinue |
+            ForEach-Object { $_.FullName })
+    }
     $wanted = @("vcruntime140.dll", "vcruntime140_1.dll", "msvcp140.dll", "msvcp140_1.dll", "msvcp140_2.dll",
         "msvcp140_atomic_wait.dll", "msvcp140_codecvt_ids.dll", "concrt140.dll")
     $copied = @()
-    foreach ($folder in $folders) {
-        if (-not (Test-Path $folder)) { continue }
+    foreach ($folder in $crtFolders) {
+        if (-not (Test-Path (Join-Path $folder "vcruntime140.dll"))) { continue }
         foreach ($name in $wanted) {
             $source = Join-Path $folder $name
-            if ((Test-Path $source) -and -not (Test-Path (Join-Path $destination $name))) {
+            if (Test-Path $source) {
                 Copy-Item $source (Join-Path $destination $name) -Force
                 $copied += $name
             }
         }
-        if (Test-Path (Join-Path $destination "vcruntime140.dll")) { break }
+        if ($copied.Count -gt 0) { break }
     }
-    if ($copied.Count -gt 0) { Write-Host ("MSVC runtime bundled: " + ($copied -join ", ")) }
+    if ($copied.Count -gt 0) { Write-Host ("MSVC runtime bundled from " + $folder + ": " + ($copied -join ", ")) }
     foreach ($required in @("vcruntime140.dll", "vcruntime140_1.dll", "msvcp140.dll")) {
         if (-not (Test-Path (Join-Path $destination $required))) {
-            throw "The MSVC runtime is incomplete: $required is missing. Run the script from a VS developer prompt (vcvarsall) or install the Visual C++ redistributable."
+            throw "The MSVC runtime is incomplete: $required is missing. Searched: $($crtFolders -join '; ')"
         }
     }
 }
@@ -97,7 +105,7 @@ if ($FfmpegDir -and (Test-Path $FfmpegDir)) {
 # Qt runtime, deployed by the windeployqt that belongs to the Qt used to compile.
 $windeploy = Resolve-Windeployqt
 Write-Host "windeployqt: $windeploy"
-& $windeploy --release --no-translations --no-system-d3d-compiler --compiler-runtime --dir $OutDir `
+& $windeploy --release --no-translations --no-system-d3d-compiler --dir $OutDir `
     (Join-Path $OutDir "mss-player.exe")
 if ($LASTEXITCODE -ne 0) { throw "windeployqt failed with exit code $LASTEXITCODE" }
 
@@ -116,6 +124,9 @@ foreach ($dir in $pluginDirs) {
 $qtConf = "[Paths]`r`nPrefix = .`r`nPlugins = plugins`r`nTranslations = .`r`n"
 Set-Content -Path (Join-Path $OutDir "qt.conf") -Value $qtConf -Encoding ASCII -NoNewline
 
+# windeployqt drops the redistributable installer; the DLLs themselves are what
+# this folder needs.
+Remove-Item (Join-Path $OutDir "vc_redist.x64.exe") -Force -ErrorAction SilentlyContinue
 Copy-MsvcRuntime $OutDir
 
 # Portable marker + docs
