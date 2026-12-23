@@ -6,6 +6,7 @@
 
 #include "mss/core/Types.h"
 #include "mss/media/IPlayerEngine.h"
+#include "mss/media/PictureAuto.h"
 
 class QLabel;
 class QPushButton;
@@ -104,6 +105,9 @@ private:
     void hidePanel();
     void pokeHud();
     void applyPicture();
+    // Reads the file's resolution and decides whether to upscale or sharpen it.
+    void refreshAutoPicture(const QString& path);
+    void updatePictureLabel();
     void applySubtitleStyle();
     void updateContentRect();
     // The video surface is created on demand: a QOpenGLWidget forces a graphics
@@ -131,6 +135,8 @@ private:
     QStackedWidget* panelStack_ = nullptr;
     QLabel* titleLabel_ = nullptr;
     QLabel* metaLabel_ = nullptr;
+    QLabel* pictureLabel_ = nullptr;
+    media::PictureDecision autoPicture_;
     QLabel* timeLabel_ = nullptr;
     QLabel* durationLabel_ = nullptr;
     QLabel* errorLabel_ = nullptr;

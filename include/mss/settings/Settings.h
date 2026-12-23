@@ -8,6 +8,7 @@
 #include "mss/core/I18n.h"
 #include "mss/core/Json.h"
 #include "mss/core/Types.h"
+#include "mss/media/PictureAuto.h"
 
 namespace mss {
 
@@ -55,6 +56,7 @@ struct Settings {
     std::string picturePreset = "natural";
     std::string toneMapping = "auto";
     bool upscaleShaders = false;
+    media::AutoUpscaleMode autoUpscale = media::AutoUpscaleMode::Auto;
     SubtitleStyle subtitle;
     std::array<double, 10> eq{0, 0, 0, 0, 0, 0, 0, 0, 0, 0};
     double bassDb = 0.0;
@@ -131,6 +133,8 @@ private:
 
 const char* uiModeName(UiMode mode);
 const char* perfModeName(PerfMode mode);
+const char* autoUpscaleName(media::AutoUpscaleMode mode);
+media::AutoUpscaleMode autoUpscaleFromName(const std::string& name);
 const char* hwdecName(HwDecMode mode);
 HwDecMode hwdecFromName(const std::string& name);
 const char* fitModeName(FitMode mode);

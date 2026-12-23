@@ -15,6 +15,7 @@ set(MSS_TEST_SOURCES
     test_scanner.cpp
     test_plugins.cpp
     test_dlna.cpp
+    test_picture_auto.cpp
     test_i18n.cpp
     test_playback_model.cpp)
 

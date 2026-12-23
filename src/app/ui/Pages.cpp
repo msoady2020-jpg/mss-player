@@ -700,6 +700,22 @@ QWidget* SettingsPage::buildPlayback() {
     upscaleHint->setStyleSheet(QStringLiteral("color:%1;").arg(Theme::hex(Theme::instance().colors().mut)));
     layout->addWidget(upscaleHint);
 
+    auto* autoUpscale = new QComboBox(page);
+    autoUpscale->addItem(app_.text("autoUpscaleAuto"), static_cast<int>(media::AutoUpscaleMode::Auto));
+    autoUpscale->addItem(app_.text("autoUpscaleAlways"), static_cast<int>(media::AutoUpscaleMode::Always));
+    autoUpscale->addItem(app_.text("autoUpscaleOffMode"), static_cast<int>(media::AutoUpscaleMode::Off));
+    autoUpscale->setCurrentIndex(std::max(0, autoUpscale->findData(static_cast<int>(app_.settings().autoUpscale))));
+    connect(autoUpscale, &QComboBox::currentIndexChanged, this, [this, autoUpscale] {
+        app_.settings().autoUpscale = static_cast<media::AutoUpscaleMode>(autoUpscale->currentData().toInt());
+        app_.saveSettings();
+    });
+    layout->addWidget(row(app_.text("autoUpscale"), autoUpscale, page));
+    auto* autoUpscaleHint = new QLabel(app_.text("autoUpscaleHint"), page);
+    autoUpscaleHint->setWordWrap(true);
+    autoUpscaleHint->setFont(Theme::instance().uiFont(10));
+    autoUpscaleHint->setStyleSheet(QStringLiteral("color:%1;").arg(Theme::hex(Theme::instance().colors().mut)));
+    layout->addWidget(autoUpscaleHint);
+
     auto* fit = new QComboBox(page);
     for (const auto mode : {FitMode::Contain, FitMode::Cover, FitMode::Stretch, FitMode::Original}) {
         fit->addItem(QString::fromLatin1(fitModeName(mode)), static_cast<int>(mode));

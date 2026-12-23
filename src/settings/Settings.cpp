@@ -111,6 +111,7 @@ JsonValue Settings::toJson() const {
     playback["autoResume"] = JsonValue(autoResume);
     playback["restoreSession"] = JsonValue(restoreSession);
     playback["demuxerCacheMb"] = JsonValue(static_cast<int64_t>(demuxerCacheMb));
+    playback["autoUpscale"] = JsonValue(autoUpscaleName(autoUpscale));
     root["playback"] = playback;
 
     JsonValue audio = JsonValue::object();
@@ -210,6 +211,7 @@ Settings Settings::fromJson(const JsonValue& json) {
         settings.autoResume = playback->boolAt("autoResume", true);
         settings.restoreSession = playback->boolAt("restoreSession", true);
         settings.demuxerCacheMb = clamp(playback->intAt("demuxerCacheMb", 512), 64, 4096);
+        settings.autoUpscale = autoUpscaleFromName(playback->stringAt("autoUpscale", "auto"));
 
         if (const JsonValue* effectsJson = playback->find("effects")) {
             settings.effects.sharpen = knobFromJson(effectsJson->find("sharpen"), settings.effects.sharpen, 0, 100);
@@ -368,6 +370,20 @@ const char* uiModeName(UiMode mode) {
         case UiMode::Studio: return "studio";
         default: return "advanced";
     }
+}
+
+const char* autoUpscaleName(media::AutoUpscaleMode mode) {
+    switch (mode) {
+        case media::AutoUpscaleMode::Always: return "always";
+        case media::AutoUpscaleMode::Off: return "off";
+        default: return "auto";
+    }
+}
+
+media::AutoUpscaleMode autoUpscaleFromName(const std::string& name) {
+    if (name == "always" || name == "on") return media::AutoUpscaleMode::Always;
+    if (name == "off" || name == "never") return media::AutoUpscaleMode::Off;
+    return media::AutoUpscaleMode::Auto;
 }
 
 const char* perfModeName(PerfMode mode) {

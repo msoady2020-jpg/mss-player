@@ -48,10 +48,19 @@ the first Windows build, and the first real playback test is the CI smoke test.
   (`docs/PLATFORMS.md`), the app itself does not exist.
 - **Plugin code execution** — manifests are declarative (presets/themes) only.
   No native code is loaded from plugins.
-- **Network streaming / DLNA / casting** — not implemented; the player is
-  offline-first by design.
+- **Network streaming / DLNA** — a DLNA browser is implemented in 2.2.0 (SSDP
+  discovery + SOAP browse, `include/mss/library/Dlna.h`). It is code-only: it has
+  never been run against a real media server. Chromecast is not built.
 - **Subtitle OCR from image-based subtitles (PGS/VobSub)** — not implemented. It needs an OCR runtime (Tesseract) and real PGS/VobSub samples to test against; neither exists in this environment, so it is deferred rather than half-built.
 - **Audio passthrough (bitstreaming)** — implemented in 2.2.0 as an option (`audio-spdif` for AC3/EAC3/DTS/TrueHD). Not verified on a receiver here.
+
+- **Automatic picture enhancement** — added in 2.2.1. On open the file's
+  resolution (library record, else ffprobe) is compared with the display: below
+  720p or below half the screen height the shaders and sharpen turn on, 720-1079p
+  gets sharpen only, 1080p and above are left untouched. Setting: Auto (default),
+  Always, Off. A line in the player HUD names what is active. On the software
+  rasterizer the shader pass is skipped and only sharpening is applied. The
+  decision itself is unit-tested; the mpv side is code-only here.
 
 ## 4. Known limitations
 
@@ -59,9 +68,11 @@ the first Windows build, and the first real playback test is the CI smoke test.
   hover over a long file can take a moment while the frame is written to cache.
 - Scene detection shells out to ffmpeg and reads its log; on very long files it
   is slow by nature (it decodes the video), so it is user-triggered.
-- The organizer does not rename files. It derives metadata; the layout setting is
-  stored but no file move is performed.
+- The organizer previews and applies moves/renames from Settings ("Organize
+  library") with an explicit Apply step; it updates the library database after a
+  successful move. It has only been exercised on the test suite, not on a large
+  real library.
 - The mini player reparents the player widget; on some drivers this recreates the
   GL context (a short black flash) when switching modes.
-- Arabic UI strings come from the reference dictionary (229 keys) and are
+- Arabic UI strings come from the reference dictionary (257 keys) and are
   complete; any new native-only string falls back to English.

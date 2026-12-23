@@ -1,5 +1,6 @@
 #include "ui/player/PlayerPage.h"
 
+#include <QCoreApplication>
 #include <QFileDialog>
 #include <QFileInfo>
 #include <QGridLayout>
@@ -9,6 +10,8 @@
 #include <QMouseEvent>
 #include <QPainter>
 #include <QPushButton>
+#include <QRect>
+#include <QScreen>
 #include <QSlider>
 #include <QStackedWidget>
 #include <QTimer>
@@ -281,6 +284,11 @@ void PlayerPage::buildUi() {
     metaLabel_->setStyleSheet(QStringLiteral("color:%1;").arg(Theme::hex(Theme::instance().colors().mut2)));
     titleBox->addWidget(titleLabel_);
     titleBox->addWidget(metaLabel_);
+    pictureLabel_ = new QLabel(hudTop_);
+    pictureLabel_->setFont(Theme::instance().monoFont(9));
+    pictureLabel_->setStyleSheet(QStringLiteral("color:%1;").arg(Theme::hex(Theme::instance().colors().amber)));
+    pictureLabel_->hide();
+    titleBox->addWidget(pictureLabel_);
     topLayout->addLayout(titleBox, 1);
 
     auto* offline = new QLabel(app_.text("offline"), hudTop_);
@@ -755,10 +763,74 @@ void PlayerPage::hidePanel() {
     if (panel_) panel_->hide();
 }
 
+void PlayerPage::refreshAutoPicture(const QString& path) {
+    const auto mode = app_.settings().autoUpscale;
+    autoPicture_ = media::PictureDecision{};
+    if (mode == media::AutoUpscaleMode::Off) {
+        autoPicture_.reason = "off";
+    } else {
+        int width = 0;
+        int height = 0;
+        if (const auto record = app_.repository().findByPath(path.toStdString())) {
+            width = record->width;
+            height = record->height;
+        }
+        if (height <= 0 && app_.probe().available()) {
+            const auto probed = app_.probe().probe(path.toStdString());
+            if (probed.ok) {
+                width = probed.info.width;
+                height = probed.info.height;
+            }
+        }
+        int screenWidth = 0;
+        int screenHeight = 0;
+        if (auto* display = screen()) {
+            const QRect area = display->geometry();
+            screenWidth = area.width();
+            screenHeight = area.height();
+        }
+        // The software rasterizer cannot carry the shader pass; sharpening still works there.
+        const bool softwareGl = QCoreApplication::testAttribute(Qt::AA_UseSoftwareOpenGL);
+        autoPicture_ = media::decidePicture(width, height, screenWidth, screenHeight, mode, !softwareGl);
+    }
+    mss::diag::note("picture: auto decision " + autoPicture_.reason);
+    updatePictureLabel();
+    applyPicture();
+}
+
+void PlayerPage::updatePictureLabel() {
+    if (!pictureLabel_) return;
+    const QString reason = QString::fromStdString(autoPicture_.reason);
+    QString text;
+    if (reason == QStringLiteral("off")) {
+        text = app_.text("picAutoOff");
+    } else if (reason == QStringLiteral("unknown")) {
+        text = app_.text("picAutoUnknown");
+    } else if (reason == QStringLiteral("hd")) {
+        text = app_.text("picAutoHd");
+    } else if (reason == QStringLiteral("forced")) {
+        text = app_.text("picAutoForced").arg(autoPicture_.sharpenAmount);
+    } else if (autoPicture_.upscale && autoPicture_.sharpen) {
+        text = app_.text("picAutoLow").arg(autoPicture_.sharpenAmount);
+    } else if (autoPicture_.sharpen) {
+        text = app_.text("picAutoSharp").arg(autoPicture_.sharpenAmount);
+    } else {
+        text = app_.text("picAutoHd");
+    }
+    pictureLabel_->setText(text);
+    pictureLabel_->setVisible(!currentPath_.isEmpty() && reason != QStringLiteral("unknown"));
+}
+
 void PlayerPage::applyPicture() {
     PictureSettings picture;
     const auto& effects = app_.settings().effects;
-    picture.sharpen = {effects.sharpen.enabled, effects.sharpen.value};
+    // The automatic decision only fills in what the user has not set himself:
+    // an explicit sharpen knob or shader toggle always wins.
+    EffectKnob sharpen = effects.sharpen;
+    if (autoPicture_.sharpen && !sharpen.enabled) {
+        sharpen = {true, static_cast<double>(autoPicture_.sharpenAmount)};
+    }
+    picture.sharpen = {sharpen.enabled, sharpen.value};
     picture.edge = {effects.edge.enabled, effects.edge.value};
     picture.denoise = {effects.denoise.enabled, effects.denoise.value};
     picture.deband = {effects.deband.enabled, effects.deband.value};
@@ -769,7 +841,7 @@ void PlayerPage::applyPicture() {
     picture.fit = app_.settings().fit;
     picture.zoom = app_.settings().zoom;
     picture.toneMapping = app_.settings().toneMapping;
-    picture.upscale = app_.settings().upscaleShaders;
+    picture.upscale = app_.settings().upscaleShaders || autoPicture_.upscale;
     app_.engine().setPicture(picture);
 }
 
@@ -858,7 +930,7 @@ void PlayerPage::playPath(const QString& path, double startPosition) {
     engine->setSubtitleDelay(settings.subtitle.delaySec);
     app_.applyAudioSettings();
     subtitleDelay_ = settings.subtitle.delaySec;
-    applyPicture();
+    refreshAutoPicture(path);
 
     std::string error;
     if (!engine->open(path.toStdString(), startPosition, error)) {
@@ -874,6 +946,8 @@ void PlayerPage::playPath(const QString& path, double startPosition) {
 
 void PlayerPage::stopPlayback() {
     if (spectrum_) spectrum_->clear();
+    autoPicture_ = media::PictureDecision{};
+    if (pictureLabel_) pictureLabel_->hide();
     app_.engine().stop();
     app_.engine().setObserver(nullptr);
     if (video_) video_->detach();
