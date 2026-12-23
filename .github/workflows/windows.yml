@@ -190,9 +190,29 @@ jobs:
           $zip = Get-ChildItem dist/*.zip | Select-Object -First 1
           if (-not $zip) { throw "portable zip missing" }
           New-Item -ItemType Directory -Force -Path artifacts | Out-Null
-          Copy-Item $zip.FullName "artifacts/MSS-Player-portable.zip" -Force
-          $installer = Get-ChildItem dist -Filter "MSS-Player-*-setup.exe" | Select-Object -First 1
-          if ($installer) { Copy-Item $installer.FullName "artifacts/MSS-Player-setup.exe" -Force }
+          # GitHub rejects files over 100 MB, and the chat delivery needs parts
+          # under 18 MB, so the archive is split here once.
+          $partSize = 17MB
+          function Split-File([string]$source, [string]$destinationDir) {
+            $buffer = New-Object byte[] $partSize
+            $name = Split-Path -Leaf $source
+            $input = [System.IO.File]::OpenRead($source)
+            $index = 0
+            while (($read = $input.Read($buffer, 0, $partSize)) -gt 0) {
+              $part = Join-Path $destinationDir ("{0}.{1:D3}" -f $name, $index)
+              $output = [System.IO.File]::Create($part)
+              $output.Write($buffer, 0, $read)
+              $output.Close()
+              $index++
+            }
+            $input.Close()
+            Write-Host "$name split into $index parts"
+            return $index
+          }
+          $count = Split-File $zip.FullName "artifacts"
+          $hash = (Get-FileHash $zip.FullName -Algorithm SHA256).Hash
+          Set-Content -Path "artifacts/SHA256.txt" -Value ("{0}  {1}" -f $hash.ToLower(), $zip.Name) -Encoding ASCII
+          Set-Content -Path "artifacts/PARTS.txt" -Value ("{0} parts" -f $count) -Encoding ASCII
           if (Test-Path "dist/screens") {
             New-Item -ItemType Directory -Force -Path "artifacts/screens" | Out-Null
             Copy-Item "dist/screens/*.png" "artifacts/screens/" -Force
