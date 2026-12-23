@@ -41,9 +41,11 @@ jobs:
           7z x deps\mpv.7z -odeps\mpv -y | Out-Null
           Get-ChildItem deps\mpv | Select-Object Name
           if (-not (Test-Path deps\mpv\include\mpv\client.h)) { throw "libmpv headers missing after extraction" }
-          $dll = Get-ChildItem deps\mpv -Filter "mpv-2.dll" -Recurse | Select-Object -First 1
-          if (-not $dll) { throw "mpv-2.dll missing after extraction" }
-          Copy-Item $dll.FullName deps\mpv\mpv-2.dll -Force
+          $dll = Get-ChildItem deps\mpv -Filter "*.dll" -Recurse |
+                 Where-Object { $_.Name -in @("mpv-2.dll", "libmpv-2.dll") } |
+                 Select-Object -First 1
+          if (-not $dll) { throw "libmpv runtime DLL (mpv-2.dll / libmpv-2.dll) missing after extraction" }
+          Write-Host "Runtime DLL: $($dll.Name)"
 
       - name: Configure
         shell: pwsh

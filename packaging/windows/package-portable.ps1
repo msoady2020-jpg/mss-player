@@ -29,9 +29,10 @@ New-Item -ItemType Directory -Force -Path $OutDir | Out-Null
 Copy-Item $exe (Join-Path $OutDir "mss-player.exe") -Force
 
 # libmpv runtime
-$mpvDll = Get-ChildItem -Path $MpvDir -Filter "mpv-2.dll" -Recurse -ErrorAction SilentlyContinue | Select-Object -First 1
-if (-not $mpvDll) { throw "mpv-2.dll not found in $MpvDir. Download the libmpv dev build first." }
-Copy-Item $mpvDll.FullName (Join-Path $OutDir "mpv-2.dll") -Force
+$mpvDll = Get-ChildItem -Path $MpvDir -Include "mpv-2.dll", "libmpv-2.dll" -File -Recurse -ErrorAction SilentlyContinue | Select-Object -First 1
+if (-not $mpvDll) { throw "libmpv runtime DLL (mpv-2.dll / libmpv-2.dll) not found in $MpvDir. Download the libmpv dev build first." }
+Copy-Item $mpvDll.FullName (Join-Path $OutDir $mpvDll.Name) -Force
+Write-Host "libmpv runtime: $($mpvDll.Name)"
 
 # FFmpeg helpers (optional but needed for probing and thumbnails)
 if ($FfmpegDir -and (Test-Path $FfmpegDir)) {
