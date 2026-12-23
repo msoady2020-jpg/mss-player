@@ -1,4 +1,4 @@
-find_package(Qt6 6.2 REQUIRED COMPONENTS Core Gui Widgets OpenGLWidgets Svg)
+find_package(Qt6 6.2 REQUIRED COMPONENTS Core Gui Widgets OpenGLWidgets Svg Network)
 
 set(CMAKE_AUTOMOC ON)
 set(CMAKE_AUTORCC ON)
@@ -27,6 +27,8 @@ set(MSS_APP_SOURCES
     src/app/ui/player/MpvVideoWidget.h
     src/app/ui/player/SubtitleOverlay.cpp
     src/app/ui/player/SubtitleOverlay.h
+    src/app/net/DlnaClient.cpp
+    src/app/net/DlnaClient.h
     src/app/platform/PlatformInfo.cpp
     src/app/platform/PlatformInfo.h
     resources/resources.qrc)
@@ -34,7 +36,7 @@ set(MSS_APP_SOURCES
 add_executable(mss-player ${MSS_APP_SOURCES})
 target_link_libraries(mss-player PRIVATE
     mss_core
-    Qt6::Core Qt6::Gui Qt6::Widgets Qt6::OpenGLWidgets Qt6::Svg)
+    Qt6::Core Qt6::Gui Qt6::Widgets Qt6::OpenGLWidgets Qt6::Svg Qt6::Network)
 target_include_directories(mss-player PRIVATE src src/app include)
 target_compile_definitions(mss-player PRIVATE
     MSS_APP_ID="com.mss.player")

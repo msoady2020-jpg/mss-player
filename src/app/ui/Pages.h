@@ -50,10 +50,12 @@ public:
 
 signals:
     void playRequested(qint64 mediaId);
+    void networkPlayRequested(const QString& url);
 
 private:
     void rebuild();
     void applyFilter();
+    void openNetworkDialog();
 
     app::Application& app_;
     QLineEdit* search_ = nullptr;

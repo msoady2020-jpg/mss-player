@@ -305,6 +305,7 @@ void MainWindow::createPages() {
     });
     connect(home_, &HomePage::navigateRequested, this, &MainWindow::setPage);
     connect(library_, &LibraryPage::playRequested, this, [this](qint64 id) { app_.playMedia(id); });
+    connect(library_, &LibraryPage::networkPlayRequested, this, [this](const QString& url) { enterPlayer(url); });
     connect(playlists_, &PlaylistsPage::playRequested, this, [this](qint64 id) { app_.playMedia(id); });
     connect(settings_, &SettingsPage::languageChanged, this, &MainWindow::applyLanguage);
     connect(settings_, &SettingsPage::libraryChanged, this, [this] { home_->refresh(); library_->refresh(); });

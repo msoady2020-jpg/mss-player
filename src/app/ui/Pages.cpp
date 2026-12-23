@@ -3,6 +3,9 @@
 #include <QCheckBox>
 #include <QComboBox>
 #include <QDialog>
+#include <QListWidget>
+
+#include <memory>
 #include <QDialogButtonBox>
 #include <QPlainTextEdit>
 #include <QStringList>
@@ -20,6 +23,7 @@
 #include <QVBoxLayout>
 
 #include "Application.h"
+#include "net/DlnaClient.h"
 #include "mss/adaptive/AdaptiveEngine.h"
 #include "mss/core/Fs.h"
 #include "mss/core/Str.h"
@@ -231,6 +235,11 @@ LibraryPage::LibraryPage(app::Application& app, QWidget* parent) : QWidget(paren
         if (app_.addFolder(folder, true, error)) refresh();
     });
     header->addWidget(addFolder);
+
+    auto* network = new Btn(app_.text("network"), Btn::Default, this);
+    network->setIconName(QStringLiteral("columns"));
+    connect(network, &QPushButton::clicked, this, [this] { openNetworkDialog(); });
+    header->addWidget(network);
     root->addLayout(header);
 
     auto* toolbar = new QHBoxLayout();
@@ -309,6 +318,62 @@ LibraryPage::LibraryPage(app::Application& app, QWidget* parent) : QWidget(paren
 }
 
 void LibraryPage::refresh() { applyFilter(); }
+
+void LibraryPage::openNetworkDialog() {
+    QDialog dialog(this);
+    dialog.setWindowTitle(app_.text("network"));
+    auto* layout = new QVBoxLayout(&dialog);
+    auto* status = new QLabel(app_.text("searching"), &dialog);
+    layout->addWidget(status);
+    auto* list = new QListWidget(&dialog);
+    list->setMinimumSize(640, 380);
+    layout->addWidget(list, 1);
+    auto* buttons = new QDialogButtonBox(QDialogButtonBox::Close, &dialog);
+    connect(buttons, &QDialogButtonBox::rejected, &dialog, &QDialog::reject);
+    layout->addWidget(buttons);
+
+    auto* client = new DlnaClient(&dialog);
+    auto devices = std::make_shared<std::vector<library::DlnaDevice>>();
+
+    client->discover(
+        [this, list, status, devices](const std::vector<library::DlnaDevice>& found) {
+            *devices = found;
+            list->clear();
+            status->setText(QStringLiteral("%1: %2").arg(app_.text("servers")).arg(found.size()));
+            for (const auto& device : found) {
+                auto* row = new QListWidgetItem(QString::fromStdString(device.friendlyName));
+                row->setData(Qt::UserRole, QString());
+                list->addItem(row);
+            }
+        },
+        [status](const QString& error) { status->setText(error); });
+
+    connect(list, &QListWidget::itemActivated, this, [this, client, list, status, devices](QListWidgetItem* item) {
+        const QString url = item->data(Qt::UserRole).toString();
+        if (!url.isEmpty()) {
+            emit networkPlayRequested(url);
+            return;
+        }
+        const int row = list->row(item);
+        if (row < 0 || row >= static_cast<int>(devices->size())) return;
+        const library::DlnaDevice device = (*devices)[static_cast<size_t>(row)];
+        status->setText(app_.text("searching"));
+        client->browse(
+            device, "0",
+            [this, list, status](const std::vector<library::DlnaItem>& items) {
+                list->clear();
+                status->setText(QStringLiteral("%1: %2").arg(app_.text("items")).arg(items.size()));
+                for (const auto& entry : items) {
+                    auto* row = new QListWidgetItem(QString::fromStdString(entry.title));
+                    row->setData(Qt::UserRole, QString::fromStdString(entry.url));
+                    list->addItem(row);
+                }
+            },
+            [status](const QString& error) { status->setText(error); });
+    });
+
+    dialog.exec();
+}
 
 void LibraryPage::applyFilter() {
     if (!list_) return;
