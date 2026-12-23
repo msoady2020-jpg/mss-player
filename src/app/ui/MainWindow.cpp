@@ -174,38 +174,9 @@ void MainWindow::buildUi() {
     }
     railLayout->addStretch(1);
 
+    body_ = body;
     pages_ = new QStackedWidget(body);
-    home_ = new HomePage(app_, pages_);
-    library_ = new LibraryPage(app_, pages_);
-    playlists_ = new PlaylistsPage(app_, pages_);
-    settings_ = new SettingsPage(app_, pages_);
-    pages_->addWidget(home_);
-    pages_->addWidget(library_);
-    pages_->addWidget(playlists_);
-    pages_->addWidget(settings_);
-
-    connect(home_, &HomePage::playRequested, this, [this](qint64 id) { app_.playMedia(id); });
-    connect(home_, &HomePage::openFolderRequested, this, [this] {
-        const QString folder = QFileDialog::getExistingDirectory(this, app_.text("openFolder"));
-        if (folder.isEmpty()) return;
-        QString error;
-        if (app_.addFolder(folder, true, error)) {
-            toasts_->showToast(app_.text("addedFolder"), folder, false);
-        } else {
-            toasts_->showToast(app_.text("failed"), error, true);
-        }
-    });
-    connect(home_, &HomePage::openFileRequested, this, [this] {
-        const QString file = QFileDialog::getOpenFileName(
-            this, app_.text("openFile"), {},
-            QStringLiteral("Media (*.mp4 *.mkv *.avi *.mov *.webm *.m4v *.mp3 *.flac *.m4a *.wav *.ogg)"));
-        if (!file.isEmpty()) openPath(file);
-    });
-    connect(home_, &HomePage::navigateRequested, this, &MainWindow::setPage);
-    connect(library_, &LibraryPage::playRequested, this, [this](qint64 id) { app_.playMedia(id); });
-    connect(playlists_, &PlaylistsPage::playRequested, this, [this](qint64 id) { app_.playMedia(id); });
-    connect(settings_, &SettingsPage::languageChanged, this, &MainWindow::applyLanguage);
-    connect(settings_, &SettingsPage::libraryChanged, this, [this] { home_->refresh(); library_->refresh(); });
+    createPages();
 
     bodyLayout->addWidget(rail_);
     bodyLayout->addWidget(pages_, 1);
@@ -275,11 +246,77 @@ void MainWindow::buildShortcuts() {
     });
 }
 
+void MainWindow::createPages() {
+    // The page widgets build their labels once, so switching language rebuilds
+    // them; refresh() alone would leave the old language in place.
+    while (pages_->count() > 0) {
+        QWidget* page = pages_->widget(0);
+        pages_->removeWidget(page);
+        page->deleteLater();
+    }
+    home_ = nullptr;
+    library_ = nullptr;
+    playlists_ = nullptr;
+    settings_ = nullptr;
+
+    home_ = new HomePage(app_, pages_);
+    library_ = new LibraryPage(app_, pages_);
+    playlists_ = new PlaylistsPage(app_, pages_);
+    settings_ = new SettingsPage(app_, pages_);
+    pages_->addWidget(home_);
+    pages_->addWidget(library_);
+    pages_->addWidget(playlists_);
+    pages_->addWidget(settings_);
+
+    const char* railKeys[] = {"home", "library", "playlists", "settings"};
+    if (rail_) {
+        const auto buttons = rail_->findChildren<QPushButton*>();
+        for (auto* button : buttons) {
+            const int page = button->property("page").toInt();
+            if (page >= 0 && page < 4) button->setText(app_.text(railKeys[page]));
+        }
+    }
+
+    home_ = new HomePage(app_, pages_);
+    library_ = new LibraryPage(app_, pages_);
+    playlists_ = new PlaylistsPage(app_, pages_);
+    settings_ = new SettingsPage(app_, pages_);
+    pages_->addWidget(home_);
+    pages_->addWidget(library_);
+    pages_->addWidget(playlists_);
+    pages_->addWidget(settings_);
+
+    connect(home_, &HomePage::playRequested, this, [this](qint64 id) { app_.playMedia(id); });
+    connect(home_, &HomePage::openFolderRequested, this, [this] {
+        const QString folder = QFileDialog::getExistingDirectory(this, app_.text("openFolder"));
+        if (folder.isEmpty()) return;
+        QString error;
+        if (app_.addFolder(folder, true, error)) {
+            toasts_->showToast(app_.text("addedFolder"), folder, false);
+        } else {
+            toasts_->showToast(app_.text("failed"), error, true);
+        }
+    });
+    connect(home_, &HomePage::openFileRequested, this, [this] {
+        const QString file = QFileDialog::getOpenFileName(
+            this, app_.text("openFile"), {},
+            QStringLiteral("Media (*.mp4 *.mkv *.avi *.mov *.webm *.m4v *.mp3 *.flac *.m4a *.wav *.ogg)"));
+        if (!file.isEmpty()) openPath(file);
+    });
+    connect(home_, &HomePage::navigateRequested, this, &MainWindow::setPage);
+    connect(library_, &LibraryPage::playRequested, this, [this](qint64 id) { app_.playMedia(id); });
+    connect(playlists_, &PlaylistsPage::playRequested, this, [this](qint64 id) { app_.playMedia(id); });
+    connect(settings_, &SettingsPage::languageChanged, this, &MainWindow::applyLanguage);
+    connect(settings_, &SettingsPage::libraryChanged, this, [this] { home_->refresh(); library_->refresh(); });
+
+}
+
 void MainWindow::setPage(int index) {
     if (index < 0 || index > 3) return;
     currentPage_ = index;
     pages_->setCurrentIndex(index);
     playerHost_->hide();
+    if (body_) body_->show();
     pages_->show();
     rail_->show();
     for (auto* button : rail_->findChildren<QPushButton*>()) {
@@ -298,6 +335,7 @@ void MainWindow::updateHeader() {
 void MainWindow::enterPlayer(const QString& path, double startPosition) {
     if (!player_) return;
     if (mini_) toggleMiniPlayer();
+    if (body_) body_->hide();
     pages_->hide();
     playerHost_->show();
     player_->show();
@@ -358,6 +396,7 @@ void MainWindow::toggleMiniPlayer() {
         auto* layout = qobject_cast<QVBoxLayout*>(playerHost_->layout());
         if (layout) layout->addWidget(player_);
         player_->setCompact(false);
+        if (body_) body_->hide();
         playerHost_->show();
         pages_->hide();
         player_->show();
@@ -370,10 +409,12 @@ void MainWindow::applyLanguage() {
     QApplication::setLayoutDirection(rtl ? Qt::RightToLeft : Qt::LeftToRight);
     setStyleSheet(Theme::instance().styleSheet());
     if (languageButton_) languageButton_->setText(rtl ? QStringLiteral("EN") : QStringLiteral("ع"));
-    if (home_) home_->refresh();
-    if (library_) library_->refresh();
-    if (playlists_) playlists_->refresh();
-    if (settings_) settings_->refresh();
+    // Called from the settings page's own signal, so rebuild once it returns.
+    QTimer::singleShot(0, this, [this] {
+        if (!pages_) return;
+        createPages();
+        setPage(currentPage_);
+    });
     updateHeader();
     app_.saveSettings();
 }

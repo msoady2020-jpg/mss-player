@@ -126,15 +126,26 @@ jobs:
           $env:PATH = (($env:PATH -split ';') | Where-Object { $_ -and ($_ -notmatch 'Qt') }) -join ';'
           Get-ChildItem env: | Where-Object { $_.Name -like 'QT_*' } |
             ForEach-Object { Remove-Item ("env:" + $_.Name) -ErrorAction SilentlyContinue }
-          $video = Join-Path $env:TEMP "sample.mp4"
+          $media = Join-Path $env:TEMP "mss-media"
+          New-Item -ItemType Directory -Force -Path $media | Out-Null
+          $video = Join-Path $media "sample.mp4"
           if (-not (Get-Command ffmpeg -ErrorAction SilentlyContinue)) { choco install ffmpeg -y --no-progress }
           ffmpeg -y -f lavfi -i "testsrc2=size=1280x720:rate=30:duration=5" -f lavfi -i "sine=frequency=440:duration=5" -c:v libx264 -pix_fmt yuv420p -c:a aac -shortest $video
           if (-not (Test-Path $video)) { throw "the sample video was not created" }
+          ffmpeg -y -f lavfi -i "testsrc2=size=854x480:rate=25:duration=8" -c:v libx264 -pix_fmt yuv420p (Join-Path $media "second clip.mp4")
+          ffmpeg -y -f lavfi -i "sine=frequency=220:duration=20" -c:a libmp3lame (Join-Path $media "tone.mp3")
+          foreach ($tool in @("ffmpeg.exe", "ffprobe.exe")) {
+            $found = (Get-Command ffmpeg -ErrorAction SilentlyContinue).Source
+            if ($found) {
+              $dir = Split-Path -Parent $found
+              if (Test-Path (Join-Path $dir $tool)) { Copy-Item (Join-Path $dir $tool) (Join-Path $dist $tool) -Force }
+            }
+          }
           $shots = Join-Path $PWD "shots"
           New-Item -ItemType Directory -Force -Path $shots | Out-Null
           $env:QT_OPENGL = "software"
           $exe = Join-Path $dist "mss-player.exe"
-          $process = Start-Process -FilePath $exe -ArgumentList "--capture", $shots, "--capture-video", $video -WorkingDirectory $env:TEMP -PassThru
+          $process = Start-Process -FilePath $exe -ArgumentList "--capture", $shots, "--capture-video", $video, "--capture-library", $media -WorkingDirectory $env:TEMP -PassThru
           if (-not $process.WaitForExit(180000)) { Stop-Process -Id $process.Id -Force -ErrorAction SilentlyContinue }
           Remove-Item env:QT_OPENGL -ErrorAction SilentlyContinue
           Get-ChildItem $shots -Filter *.png | Select-Object Name, Length | Format-Table | Out-String | Write-Host

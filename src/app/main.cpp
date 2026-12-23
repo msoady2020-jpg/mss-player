@@ -119,12 +119,16 @@ int main(int argc, char** argv) {
     QCommandLineOption captureVideo(QStringLiteral("capture-video"),
                                     QStringLiteral("Media file to open for the player screenshot"),
                                     QStringLiteral("file"));
+    QCommandLineOption captureLibrary(QStringLiteral("capture-library"),
+                                      QStringLiteral("Folder to index before the screenshots"),
+                                      QStringLiteral("dir"));
     parser.addOption(portable);
     parser.addOption(safeMode);
     parser.addOption(softwareGl);
     parser.addOption(selfTest);
     parser.addOption(capture);
     parser.addOption(captureVideo);
+    parser.addOption(captureLibrary);
     parser.process(app);
 
     mss::diag::note("qt: runtime " + QByteArray(qVersion()).toStdString() + " platform " +
@@ -168,6 +172,14 @@ int main(int argc, char** argv) {
     }
 
     if (parser.isSet(capture)) {
+        if (parser.isSet(captureLibrary)) {
+            QString folderError;
+            if (core.addFolder(parser.value(captureLibrary), true, folderError)) {
+                mss::diag::note("capture: indexed " + parser.value(captureLibrary).toStdString());
+            } else {
+                mss::diag::note("capture: indexing failed: " + folderError.toStdString());
+            }
+        }
         window.captureScreens(parser.value(capture), parser.value(captureVideo));
         // Every step is timed; this is the backstop that keeps a stuck screen
         // from holding the job open.

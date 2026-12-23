@@ -473,7 +473,7 @@ QWidget* SettingsPage::buildGeneral() {
                                                                   : UiMode::Advanced;
         app_.saveSettings();
     });
-    layout->addWidget(row(QStringLiteral("Experience profile"), mode, page));
+    layout->addWidget(row(app_.text("experienceProfile"), mode, page));
 
     auto* contrast = new Toggle(app_.settings().highContrast, page);
     connect(contrast, &QPushButton::toggled, this, [this](bool on) {
@@ -481,7 +481,7 @@ QWidget* SettingsPage::buildGeneral() {
         Theme::instance().setHighContrast(on);
         app_.saveSettings();
     });
-    layout->addWidget(row(QStringLiteral("High contrast"), contrast, page));
+    layout->addWidget(row(app_.text("highContrast"), contrast, page));
 
     layout->addWidget(new SectionHead(app_.text("session")));
     auto* resume = new Toggle(app_.settings().autoResume, page);

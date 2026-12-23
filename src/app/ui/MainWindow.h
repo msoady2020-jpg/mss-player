@@ -47,6 +47,7 @@ protected:
 
 private:
     void buildUi();
+    void createPages();
     void buildShortcuts();
     void setPage(int index);
     void enterPlayer(const QString& path, double startPosition = -1.0);
@@ -57,6 +58,7 @@ private:
 
     app::Application& app_;
     QWidget* root_ = nullptr;
+    QWidget* body_ = nullptr;
     QWidget* titleBar_ = nullptr;
     QWidget* rail_ = nullptr;
     QStackedWidget* pages_ = nullptr;
