@@ -161,6 +161,8 @@ struct AudioSettings {
     double trebleDb = 0.0;    // -12..12
     bool normalize = false;
     bool dialogueBoost = false;
+    // Bitstream the encoded track to the receiver instead of decoding it.
+    bool passthrough = false;
     std::array<double, 10> eq{0, 0, 0, 0, 0, 0, 0, 0, 0, 0};  // -12..12 dB per band
     std::string eqPreset = "flat";
 };

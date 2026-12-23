@@ -528,7 +528,20 @@ QWidget* SettingsPage::buildPlayback() {
         app_.engine().setHwDec(app_.settings().hwdec);
         app_.saveSettings();
     });
-    layout->addWidget(row(QStringLiteral("Hardware decoding"), hwdec, page));
+    layout->addWidget(row(app_.text("hwdec"), hwdec, page));
+
+    auto* passthrough = new Toggle(app_.settings().audioPassthrough, page);
+    connect(passthrough, &QPushButton::toggled, this, [this](bool on) {
+        app_.settings().audioPassthrough = on;
+        app_.saveSettings();
+        app_.applyAudioSettings();
+    });
+    layout->addWidget(row(app_.text("passthrough"), passthrough, page));
+    auto* passthroughHint = new QLabel(app_.text("passthroughHint"), page);
+    passthroughHint->setWordWrap(true);
+    passthroughHint->setFont(Theme::instance().uiFont(10));
+    passthroughHint->setStyleSheet(QStringLiteral("color:%1;").arg(Theme::hex(Theme::instance().colors().mut)));
+    layout->addWidget(passthroughHint);
 
     auto* fit = new QComboBox(page);
     for (const auto mode : {FitMode::Contain, FitMode::Cover, FitMode::Stretch, FitMode::Original}) {

@@ -59,6 +59,7 @@ struct Settings {
     double trebleDb = 0.0;
     bool normalize = false;
     bool dialogueBoost = false;
+    bool audioPassthrough = false;
     double audioDelaySec = 0.0;
     double volume = 0.9;
     bool muted = false;

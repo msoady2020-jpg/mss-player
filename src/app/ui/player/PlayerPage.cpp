@@ -555,6 +555,23 @@ QWidget* PlayerPage::buildAudioPanel() {
         app_.engine().setAudioSettings(audio);
     });
     layout->addWidget(delay);
+
+    auto* passRow = new QWidget(page);
+    auto* passLayout = new QHBoxLayout(passRow);
+    passLayout->setContentsMargins(0, 6, 0, 6);
+    auto* passLabel = new QLabel(app_.text("passthrough"), passRow);
+    passLabel->setFont(Theme::instance().uiFont(11));
+    passLabel->setWordWrap(true);
+    auto* passToggle = new Toggle(app_.settings().audioPassthrough, passRow);
+    connect(passToggle, &QPushButton::toggled, this, [this](bool on) {
+        app_.settings().audioPassthrough = on;
+        app_.saveSettings();
+        app_.applyAudioSettings();
+    });
+    passLayout->addWidget(passLabel, 1);
+    passLayout->addWidget(passToggle);
+    layout->addWidget(passRow);
+
     layout->addStretch(1);
     return page;
 }
@@ -699,6 +716,7 @@ void PlayerPage::playPath(const QString& path, double startPosition) {
     engine->setVolume(settings.volume);
     engine->setMuted(settings.muted);
     engine->setSubtitleDelay(settings.subtitle.delaySec);
+    app_.applyAudioSettings();
     subtitleDelay_ = settings.subtitle.delaySec;
     applyPicture();
 

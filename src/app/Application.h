@@ -46,6 +46,8 @@ public:
     [[nodiscard]] QString text(const char* key) const;
     void setLanguage(Language language);
     void saveSettings();
+    // Pushes the audio settings (including passthrough) to the engine.
+    void applyAudioSettings();
 
     bool addFolder(const QString& path, bool scanNow, QString& error);
     void scanAllFolders();

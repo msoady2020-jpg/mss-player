@@ -106,6 +106,23 @@ void Application::setLanguage(Language language) {
     emit languageChanged();
 }
 
+void Application::applyAudioSettings() {
+    if (!engine_) return;
+    AudioSettings audio;
+    const auto& s = settings();
+    audio.volume = s.volume;
+    audio.muted = s.muted;
+    audio.speed = s.speed;
+    audio.audioDelaySec = s.audioDelaySec;
+    audio.eq = s.eq;
+    audio.bassDb = s.bassDb;
+    audio.trebleDb = s.trebleDb;
+    audio.normalize = s.normalize;
+    audio.dialogueBoost = s.dialogueBoost;
+    audio.passthrough = s.audioPassthrough;
+    engine_->setAudioSettings(audio);
+}
+
 void Application::saveSettings() {
     if (!settingsStore_) return;
     std::string error;

@@ -121,6 +121,7 @@ JsonValue Settings::toJson() const {
     audio["treble"] = JsonValue(trebleDb);
     audio["normalize"] = JsonValue(normalize);
     audio["dialogue"] = JsonValue(dialogueBoost);
+    audio["passthrough"] = JsonValue(audioPassthrough);
     audio["delay"] = JsonValue(audioDelaySec);
     root["audio"] = audio;
 
@@ -229,6 +230,7 @@ Settings Settings::fromJson(const JsonValue& json) {
         settings.trebleDb = clamp(audio->numberAt("treble", 0.0), -12.0, 12.0);
         settings.normalize = audio->boolAt("normalize", false);
         settings.dialogueBoost = audio->boolAt("dialogue", false);
+        settings.audioPassthrough = audio->boolAt("passthrough", false);
         settings.audioDelaySec = clamp(audio->numberAt("delay", 0.0), -10.0, 10.0);
     }
 

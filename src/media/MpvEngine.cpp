@@ -622,6 +622,15 @@ void MpvEngine::setPicture(const PictureSettings& picture) {
 }
 
 void MpvEngine::setAudioSettings(const AudioSettings& audio) {
+    // Passthrough is decided per file by mpv, so the option is set before the
+    // file is opened and left in place for the next one.
+    if (audio.passthrough) {
+        impl_->setString("audio-spdif", "ac3,eac3,dts,dts-hd,truehd");
+        impl_->setString("audio-exclusive", "yes");
+    } else {
+        impl_->setString("audio-spdif", "");
+        impl_->setString("audio-exclusive", "no");
+    }
     setVolume(audio.volume);
     setMuted(audio.muted);
     setSpeed(audio.speed);
