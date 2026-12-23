@@ -3,6 +3,8 @@
 #include <algorithm>
 #include <cctype>
 #include <cstdio>
+#include <filesystem>
+#include <system_error>
 #include <regex>
 #include <sstream>
 
@@ -281,5 +283,118 @@ bool sameSeries(const ParsedName& a, const ParsedName& b) {
 }
 
 std::string humanizeBytes(int64_t bytes) { return str::formatBytes(bytes); }
+
+std::string sanitizeForFileSystem(const std::string& name) {
+    std::string out;
+    out.reserve(name.size());
+    for (const char c : name) {
+        switch (c) {
+            case '<': case '>': case ':': case '"': case '/': case '\\': case '|': case '?': case '*':
+                out.push_back('-');
+                break;
+            default:
+                out.push_back(c);
+        }
+    }
+    while (!out.empty() && (out.back() == ' ' || out.back() == '.')) out.pop_back();
+    if (out.empty()) out = "untitled";
+    return out;
+}
+
+namespace {
+
+std::string padded(int value) {
+    char buffer[8];
+    std::snprintf(buffer, sizeof buffer, "%02d", value);
+    return buffer;
+}
+
+std::string targetName(const MediaRecord& record) {
+    if (record.isEpisode()) {
+        std::string name = sanitizeForFileSystem(record.title.empty() ? record.name : record.title);
+        name += " - S" + padded(record.season) + "E" + padded(record.episode);
+        if (!record.quality.empty()) name += " - " + sanitizeForFileSystem(record.quality);
+        return name;
+    }
+    std::string name = sanitizeForFileSystem(record.title.empty() ? record.name : record.title);
+    if (record.year > 0) name += " (" + std::to_string(record.year) + ")";
+    if (!record.quality.empty()) name += " - " + sanitizeForFileSystem(record.quality);
+    return name;
+}
+
+}  // namespace
+
+std::vector<RenameEntry> planRenames(const std::vector<MediaRecord>& records, const std::string& root) {
+    std::vector<RenameEntry> plan;
+    plan.reserve(records.size());
+    std::vector<std::string> claimed;
+
+    for (const auto& record : records) {
+        if (record.path.empty() || record.missing) continue;
+        const std::string extension = fs::extensionLower(record.path);
+
+        std::string directory;
+        if (record.isEpisode()) {
+            const std::string series = sanitizeForFileSystem(record.title.empty() ? record.name : record.title);
+            directory = fs::join(fs::join(fs::join(root, "TV Shows"), series), "Season " + padded(record.season));
+        } else {
+            directory = fs::join(root, "Movies");
+        }
+
+        std::string fileName = targetName(record);
+        if (!extension.empty()) fileName += "." + extension;
+
+        RenameEntry entry;
+        entry.mediaId = record.id;
+        entry.source = record.path;
+        entry.target = fs::join(directory, fileName);
+        if (!fs::samePath(entry.source, entry.target)) {
+            entry.conflict = fs::exists(entry.target);
+            for (const auto& taken : claimed) {
+                if (fs::samePath(taken, entry.target)) entry.conflict = true;
+            }
+        }
+        claimed.push_back(entry.target);
+        plan.push_back(entry);
+    }
+    return plan;
+}
+
+bool applyRenames(const std::vector<RenameEntry>& plan, std::vector<RenameEntry>& done, std::string& error) {
+    done.clear();
+    error.clear();
+    for (const auto& entry : plan) {
+        if (entry.conflict) continue;
+        if (fs::samePath(entry.source, entry.target)) continue;
+        if (!fs::isRegularFile(entry.source)) {
+            error = "missing source: " + entry.source;
+            return false;
+        }
+        if (fs::exists(entry.target)) {
+            error = "target already exists: " + entry.target;
+            return false;
+        }
+        const std::string directory = fs::parentDir(entry.target);
+        if (!directory.empty() && !fs::ensureDirectory(directory)) {
+            error = "cannot create folder: " + directory;
+            return false;
+        }
+        std::error_code ec;
+        std::filesystem::rename(fs::fromUtf8(entry.source), fs::fromUtf8(entry.target), ec);
+        if (ec) {
+            // Different volume: copy, then remove the original.
+            std::error_code copyError;
+            std::filesystem::copy_file(fs::fromUtf8(entry.source), fs::fromUtf8(entry.target),
+                                       std::filesystem::copy_options::overwrite_existing, copyError);
+            if (copyError) {
+                error = "cannot move " + entry.source + ": " + copyError.message();
+                return false;
+            }
+            std::filesystem::remove(fs::fromUtf8(entry.source), copyError);
+        }
+        done.push_back(entry);
+    }
+    return true;
+}
 
 }  // namespace mss::library

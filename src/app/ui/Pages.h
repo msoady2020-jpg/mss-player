@@ -25,6 +25,7 @@ class HomePage : public QWidget {
 public:
     explicit HomePage(app::Application& app, QWidget* parent = nullptr);
     void refresh();
+    void showOrganizePreview();
 
 signals:
     void playRequested(qint64 mediaId);

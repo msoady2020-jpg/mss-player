@@ -1,5 +1,8 @@
 #include <string>
+#include <vector>
 
+#include "mss/core/Fs.h"
+#include "mss/core/Time.h"
 #include "mss/library/Organizer.h"
 #include "test_framework.h"
 
@@ -110,4 +113,80 @@ TEST(organizer_series_key_groups_seasons) {
     CHECK_EQ(a.seriesKey(), b.seriesKey());
     CHECK(a.seriesKey() != c.seriesKey());
     CHECK(sameSeries(a, b));
+}
+
+TEST(organizer_plans_movies_and_episodes) {
+    std::vector<MediaRecord> records;
+    MediaRecord movie;
+    movie.id = 1;
+    movie.path = "/lib/Inception.2010.1080p.mkv";
+    movie.title = "Inception";
+    movie.year = 2010;
+    movie.quality = "1080p";
+    MediaRecord episode;
+    episode.id = 2;
+    episode.path = "/lib/Show.S01E02.mkv";
+    episode.title = "Breaking Bad";
+    episode.season = 1;
+    episode.episode = 2;
+    records.push_back(movie);
+    records.push_back(episode);
+
+    const auto plan = planRenames(records, "/lib");
+    CHECK_EQ(plan.size(), static_cast<size_t>(2));
+    CHECK_EQ(plan[0].target, fs::join(fs::join("/lib", "Movies"), "Inception (2010) - 1080p.mkv"));
+    CHECK_EQ(plan[1].target, fs::join(fs::join(fs::join(fs::join("/lib", "TV Shows"), "Breaking Bad"), "Season 01"),
+                                     "Breaking Bad - S01E02.mkv"));
+    CHECK_EQ(plan[0].conflict, false);
+}
+
+TEST(organizer_only_moves_when_applied) {
+    const std::string root = fs::tempDir() + "/mss_org_" + std::to_string(timeutil::nowUnix());
+    fs::ensureDirectory(root);
+    const std::string source = fs::join(root, "Some.Movie.2019.mkv");
+    fs::writeFileAtomic(source, "x");
+
+    MediaRecord movie;
+    movie.id = 7;
+    movie.path = source;
+    movie.title = "Some Movie";
+    movie.year = 2019;
+
+    const auto plan = planRenames({movie}, root);
+    CHECK_EQ(plan.size(), static_cast<size_t>(1));
+    // Planning must not touch the disk.
+    CHECK(fs::isRegularFile(source));
+
+    std::vector<RenameEntry> done;
+    std::string error;
+    CHECK(applyRenames(plan, done, error));
+    CHECK_EQ(done.size(), static_cast<size_t>(1));
+    CHECK(fs::isRegularFile(done[0].target));
+    CHECK(!fs::isRegularFile(source));
+}
+
+TEST(organizer_flags_an_existing_target) {
+    const std::string root = fs::tempDir() + "/mss_orgc_" + std::to_string(timeutil::nowUnix());
+    fs::ensureDirectory(root);
+    const std::string source = fs::join(root, "Clash.2020.mkv");
+    fs::writeFileAtomic(source, "x");
+    const std::string movies = fs::join(root, "Movies");
+    fs::ensureDirectory(movies);
+    fs::writeFileAtomic(fs::join(movies, "Clash (2020).mkv"), "y");
+
+    MediaRecord movie;
+    movie.id = 9;
+    movie.path = source;
+    movie.title = "Clash";
+    movie.year = 2020;
+
+    const auto plan = planRenames({movie}, root);
+    CHECK_EQ(plan.size(), static_cast<size_t>(1));
+    CHECK(plan[0].conflict);
+
+    std::vector<RenameEntry> done;
+    std::string error;
+    CHECK(applyRenames(plan, done, error));
+    CHECK_EQ(done.size(), static_cast<size_t>(0));
+    CHECK(fs::isRegularFile(source));
 }

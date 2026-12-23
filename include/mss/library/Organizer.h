@@ -4,6 +4,7 @@
 #include <vector>
 
 #include "mss/core/Types.h"
+#include "mss/library/Repository.h"
 
 namespace mss::library {
 
@@ -51,5 +52,28 @@ void inferSeriesContext(const std::string& filePath, ParsedName& parsed);
 bool sameSeries(const ParsedName& a, const ParsedName& b);
 
 std::string humanizeBytes(int64_t bytes);
+
+// ---- moving files on disk ------------------------------------------------
+// The organizer never moves anything on its own: planRenames only computes the
+// target path, the caller shows it, and applyRenames runs after an explicit
+// confirmation.
+struct RenameEntry {
+    int64_t mediaId = 0;
+    std::string source;
+    std::string target;
+    bool conflict = false;   // the target already exists, or two files want it
+};
+
+// Groups movies under "Movies" and episodes under "TV Shows/<series>/Season NN".
+// Files that are already in the right place produce an entry whose source and
+// target are equal, so the preview can say "already organised".
+std::vector<RenameEntry> planRenames(const std::vector<MediaRecord>& records, const std::string& root);
+
+// Moves the entries that are not in conflict. Stops at the first failure and
+// reports it. `done` holds what was moved, so the caller can fix the database.
+bool applyRenames(const std::vector<RenameEntry>& plan, std::vector<RenameEntry>& done, std::string& error);
+
+// Characters Windows rejects in a file name are replaced with '-'.
+std::string sanitizeForFileSystem(const std::string& name);
 
 }  // namespace mss::library

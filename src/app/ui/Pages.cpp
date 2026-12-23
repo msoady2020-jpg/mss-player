@@ -2,6 +2,10 @@
 
 #include <QCheckBox>
 #include <QComboBox>
+#include <QDialog>
+#include <QDialogButtonBox>
+#include <QPlainTextEdit>
+#include <QStringList>
 #include <QFileDialog>
 #include <QHBoxLayout>
 #include <QInputDialog>
@@ -426,6 +430,70 @@ SettingsPage::SettingsPage(app::Application& app, QWidget* parent) : QWidget(par
     refresh();
 }
 
+void SettingsPage::showOrganizePreview() {
+    const auto records = app_.repository().list({});
+    if (records.empty()) {
+        app_.toast(app_.text("organize"), app_.text("noneYet"), false);
+        return;
+    }
+    const std::string root = app_.settings().folders.empty() ? fs::parentDir(records.front().path)
+                                                            : app_.settings().folders.front();
+    const auto plan = library::planRenames(records, root);
+
+    QStringList lines;
+    int movable = 0;
+    int conflicts = 0;
+    for (const auto& entry : plan) {
+        const QString from = QString::fromStdString(entry.source);
+        const QString to = QString::fromStdString(entry.target);
+        if (entry.conflict) {
+            ++conflicts;
+            lines << QStringLiteral("[!] %1  ->  %2").arg(from, to);
+        } else if (from != to) {
+            ++movable;
+            lines << QStringLiteral("%1  ->  %2").arg(from, to);
+        }
+    }
+
+    QDialog dialog(this);
+    dialog.setWindowTitle(app_.text("organize"));
+    auto* layout = new QVBoxLayout(&dialog);
+    auto* summary = new QLabel(
+        QStringLiteral("%1: %2   ·   %3: %4").arg(app_.text("moveFiles")).arg(movable).arg(app_.text("conflicts")).arg(conflicts),
+        &dialog);
+    layout->addWidget(summary);
+    auto* preview = new QPlainTextEdit(&dialog);
+    preview->setReadOnly(true);
+    preview->setPlainText(lines.isEmpty() ? app_.text("alreadyOrganized") : lines.join(QStringLiteral("\n")));
+    preview->setMinimumSize(720, 380);
+    layout->addWidget(preview, 1);
+    auto* buttons = new QDialogButtonBox(QDialogButtonBox::Ok | QDialogButtonBox::Cancel, &dialog);
+    buttons->button(QDialogButtonBox::Ok)->setText(app_.text("apply"));
+    buttons->button(QDialogButtonBox::Ok)->setEnabled(movable > 0);
+    connect(buttons, &QDialogButtonBox::accepted, &dialog, &QDialog::accept);
+    connect(buttons, &QDialogButtonBox::rejected, &dialog, &QDialog::reject);
+    layout->addWidget(buttons);
+
+    if (dialog.exec() != QDialog::Accepted) return;
+
+    std::vector<library::RenameEntry> done;
+    std::string error;
+    const bool ok = library::applyRenames(plan, done, error);
+    for (const auto& entry : done) {
+        if (auto record = app_.repository().findById(entry.mediaId)) {
+            MediaRecord updated = *record;
+            updated.path = entry.target;
+            updated.folder = fs::parentDir(entry.target);
+            app_.repository().update(updated);
+        }
+    }
+    app_.toast(app_.text("organize"), ok ? QStringLiteral("%1: %2").arg(app_.text("movedFiles")).arg(done.size())
+                                         : QString::fromStdString(error),
+               !ok);
+    emit libraryChanged();
+    refresh();
+}
+
 void SettingsPage::refresh() {
     if (!stackLayout_) return;
     while (QLayoutItem* item = stackLayout_->takeAt(0)) {
@@ -646,6 +714,10 @@ QWidget* SettingsPage::buildLibrary() {
         line->addWidget(remove);
         layout->addLayout(line);
     }
+
+    auto* organize = new Btn(app_.text("organize"), Btn::Default, page);
+    connect(organize, &QPushButton::clicked, this, [this] { showOrganizePreview(); });
+    layout->addWidget(organize);
 
     auto* scan = new Btn(app_.text("refresh"), Btn::Default, page);
     connect(scan, &QPushButton::clicked, this, [this] {
