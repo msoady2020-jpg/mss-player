@@ -122,6 +122,8 @@ JsonValue Settings::toJson() const {
     audio["normalize"] = JsonValue(normalize);
     audio["dialogue"] = JsonValue(dialogueBoost);
     audio["passthrough"] = JsonValue(audioPassthrough);
+    audio["toneMapping"] = JsonValue(toneMapping);
+    audio["upscaleShaders"] = JsonValue(upscaleShaders);
     audio["delay"] = JsonValue(audioDelaySec);
     root["audio"] = audio;
 
@@ -231,6 +233,8 @@ Settings Settings::fromJson(const JsonValue& json) {
         settings.normalize = audio->boolAt("normalize", false);
         settings.dialogueBoost = audio->boolAt("dialogue", false);
         settings.audioPassthrough = audio->boolAt("passthrough", false);
+        settings.toneMapping = audio->stringAt("toneMapping", "auto");
+        settings.upscaleShaders = audio->boolAt("upscaleShaders", false);
         settings.audioDelaySec = clamp(audio->numberAt("delay", 0.0), -10.0, 10.0);
     }
 

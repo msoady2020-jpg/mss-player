@@ -150,6 +150,10 @@ struct PictureSettings {
     FitMode fit = FitMode::Contain;
     double zoom = 1.0;
     std::string preset = "natural";
+    // mpv tone-mapping curve for HDR sources (auto, bt.2390, mobius, reinhard, clip).
+    std::string toneMapping = "auto";
+    // Anime4K shaders from the bundled shaders/ folder. Heavy on weak GPUs.
+    bool upscale = false;
 };
 
 struct AudioSettings {

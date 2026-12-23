@@ -611,6 +611,29 @@ QWidget* SettingsPage::buildPlayback() {
     passthroughHint->setStyleSheet(QStringLiteral("color:%1;").arg(Theme::hex(Theme::instance().colors().mut)));
     layout->addWidget(passthroughHint);
 
+    auto* tone = new QComboBox(page);
+    for (const char* mode : {"auto", "bt.2390", "mobius", "reinhard", "clip"}) {
+        tone->addItem(QString::fromLatin1(mode));
+    }
+    tone->setCurrentIndex(std::max(0, tone->findText(QString::fromStdString(app_.settings().toneMapping))));
+    connect(tone, &QComboBox::currentTextChanged, this, [this](const QString& text) {
+        app_.settings().toneMapping = text.toStdString();
+        app_.saveSettings();
+    });
+    layout->addWidget(row(app_.text("toneMapping"), tone, page));
+
+    auto* upscale = new Toggle(app_.settings().upscaleShaders, page);
+    connect(upscale, &QPushButton::toggled, this, [this](bool on) {
+        app_.settings().upscaleShaders = on;
+        app_.saveSettings();
+    });
+    layout->addWidget(row(app_.text("upscale"), upscale, page));
+    auto* upscaleHint = new QLabel(app_.text("upscaleHint"), page);
+    upscaleHint->setWordWrap(true);
+    upscaleHint->setFont(Theme::instance().uiFont(10));
+    upscaleHint->setStyleSheet(QStringLiteral("color:%1;").arg(Theme::hex(Theme::instance().colors().mut)));
+    layout->addWidget(upscaleHint);
+
     auto* fit = new QComboBox(page);
     for (const auto mode : {FitMode::Contain, FitMode::Cover, FitMode::Stretch, FitMode::Original}) {
         fit->addItem(QString::fromLatin1(fitModeName(mode)), static_cast<int>(mode));

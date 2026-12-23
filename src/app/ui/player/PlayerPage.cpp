@@ -768,6 +768,8 @@ void PlayerPage::applyPicture() {
     picture.gamma = {effects.gamma.enabled, effects.gamma.value};
     picture.fit = app_.settings().fit;
     picture.zoom = app_.settings().zoom;
+    picture.toneMapping = app_.settings().toneMapping;
+    picture.upscale = app_.settings().upscaleShaders;
     app_.engine().setPicture(picture);
 }
 

@@ -68,6 +68,25 @@ jobs:
           Copy-Item $fp.FullName deps\ffmpeg\ffprobe.exe -Force
           & deps\ffmpeg\ffprobe.exe -version | Select-Object -First 1
 
+      - name: Fetch upscaling shaders (Anime4K, MIT)
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = "Stop"
+          New-Item -ItemType Directory -Force -Path deps\shaders | Out-Null
+          $files = @(
+            "Clamp/Anime4K_Clamp_Highlights.glsl",
+            "Restore/Anime4K_Restore_CNN_M.glsl",
+            "Upscale/Anime4K_Upscale_CNN_x2_M.glsl"
+          )
+          foreach ($file in $files) {
+            $url = "https://raw.githubusercontent.com/bloc97/Anime4K/master/glsl/$file"
+            $name = Split-Path -Leaf $file
+            curl.exe -L --fail --retry 3 -o (Join-Path deps\shaders $name) $url
+            if (-not (Test-Path (Join-Path deps\shaders $name))) { throw "shader $name was not downloaded" }
+          }
+          curl.exe -L --fail --retry 3 -o deps\shaders\LICENSE-Anime4K.txt https://raw.githubusercontent.com/bloc97/Anime4K/master/LICENSE
+          Get-ChildItem deps\shaders | Select-Object Name, Length | Format-Table | Out-String | Write-Host
+
       - name: Set up MSVC
         uses: ilammy/msvc-dev-cmd@v1
         with:
@@ -96,7 +115,7 @@ jobs:
       - name: Stage the portable build
         shell: pwsh
         run: |
-          ./packaging/windows/package-portable.ps1 -BuildDir build -Config ${{ env.BUILD_TYPE }} -MpvDir deps/mpv -FfmpegDir deps/ffmpeg -OutDir dist/portable -Zip
+          ./packaging/windows/package-portable.ps1 -BuildDir build -Config ${{ env.BUILD_TYPE }} -MpvDir deps/mpv -FfmpegDir deps/ffmpeg -ShaderDir deps/shaders -OutDir dist/portable -Zip
 
       # Runs the packaged folder the way the user does: from another working
       # directory, with the runner's Qt removed from PATH, twice (native and

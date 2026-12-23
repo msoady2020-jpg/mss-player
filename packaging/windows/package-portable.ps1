@@ -13,6 +13,7 @@ param(
     [string]$MpvDir = "deps\mpv",
     [string]$OutDir = "dist\portable",
     [string]$FfmpegDir = "",
+    [string]$ShaderDir = "",
     [string]$Windeployqt = "",
     [switch]$Zip
 )
@@ -130,6 +131,14 @@ foreach ($dir in $pluginDirs) {
 # Tell Qt where its plugins are, whatever the working directory is.
 $qtConf = "[Paths]`r`nPrefix = .`r`nPlugins = plugins`r`nTranslations = .`r`n"
 Set-Content -Path (Join-Path $OutDir "qt.conf") -Value $qtConf -Encoding ASCII -NoNewline
+
+# mpv user shaders (upscaling) travel next to the exe.
+if ($ShaderDir -and (Test-Path $ShaderDir)) {
+    $shaderTarget = Join-Path $OutDir "shaders"
+    New-Item -ItemType Directory -Force -Path $shaderTarget | Out-Null
+    Copy-Item (Join-Path $ShaderDir "*") $shaderTarget -Force
+    Write-Host ("Shaders bundled: " + ((Get-ChildItem $shaderTarget).Count))
+}
 
 # windeployqt drops the redistributable installer; the DLLs themselves are what
 # this folder needs.

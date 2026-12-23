@@ -53,6 +53,8 @@ struct Settings {
     double zoom = 1.0;
     Effects effects;
     std::string picturePreset = "natural";
+    std::string toneMapping = "auto";
+    bool upscaleShaders = false;
     SubtitleStyle subtitle;
     std::array<double, 10> eq{0, 0, 0, 0, 0, 0, 0, 0, 0, 0};
     double bassDb = 0.0;

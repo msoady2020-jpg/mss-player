@@ -586,6 +586,27 @@ void MpvEngine::setSecondarySubtitle(int trackId) {
     impl_->setString("secondary-sub-visibility", "yes");
 }
 
+namespace {
+std::string shaderList() {
+    const std::string dir = fs::join(fs::executableDir(), "shaders");
+    const char* files[] = {"Anime4K_Clamp_Highlights.glsl", "Anime4K_Restore_CNN_M.glsl",
+                           "Anime4K_Upscale_CNN_x2_M.glsl"};
+#if defined(_WIN32)
+    const char* separator = ";";
+#else
+    const char* separator = ":";
+#endif
+    std::string list;
+    for (const char* file : files) {
+        const std::string path = fs::join(dir, file);
+        if (!fs::isRegularFile(path)) continue;
+        if (!list.empty()) list += separator;
+        list += path;
+    }
+    return list;
+}
+}  // namespace
+
 void MpvEngine::setPicture(const PictureSettings& picture) {
     auto format = [](double value) {
         char buffer[32];
@@ -593,6 +614,9 @@ void MpvEngine::setPicture(const PictureSettings& picture) {
         return std::string(buffer);
     };
 
+    impl_->setString("tone-mapping", picture.toneMapping.empty() ? std::string("auto") : picture.toneMapping);
+    impl_->setString("hdr-compute-peak", "yes");
+    impl_->setString("glsl-shaders", picture.upscale ? shaderList() : std::string());
     impl_->setString("brightness", format(picture.brightness.enabled ? picture.brightness.value : 0.0));
     impl_->setString("contrast", format(picture.contrast.enabled ? picture.contrast.value : 0.0));
     impl_->setString("saturation", format(picture.saturation.enabled ? picture.saturation.value : 0.0));
