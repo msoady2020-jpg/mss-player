@@ -107,5 +107,7 @@ TEST(fs_sidecar_subtitles) {
 
     const auto found = fs::findSidecarSubtitles(media);
     CHECK_EQ(found.size(), static_cast<size_t>(2));
-    CHECK_EQ(fs::subtitleSidecarFor(media, "ar"), root + "/Movie.ar.srt");
+    // The returned path uses the platform separator, so build the expectation
+    // with the same helper instead of hard-coding "/".
+    CHECK_EQ(fs::subtitleSidecarFor(media, "ar"), fs::join(root, "Movie.ar.srt"));
 }
