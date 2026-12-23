@@ -16,6 +16,7 @@
 
 #include "Application.h"
 #include "mss/adaptive/AdaptiveEngine.h"
+#include "mss/core/Fs.h"
 #include "mss/core/Str.h"
 #include "mss/media/HwDecPolicy.h"
 #include "mss/settings/Settings.h"

@@ -669,7 +669,7 @@ QWidget* SettingsPage::buildAdvanced() {
     info->setFont(Theme::instance().monoFont(10));
     info->setStyleSheet(QStringLiteral("color:%1;").arg(Theme::hex(Theme::instance().colors().mut)));
     info->setText(QStringLiteral("MSS Player %1\n%2\nGPU: %3\nffprobe: %4\nlibmpv: %5")
-                      .arg(QString::fromLatin1(MSS_VERSION), QString::fromStdString(app_.engine().backendName()),
+                      .arg(QString::fromLatin1(MSS_VERSION_STRING), QString::fromStdString(app_.engine().backendName()),
                            QString::fromStdString(app_.hardware().gpu.name),
                            QString::fromStdString(app_.probe().ffprobePath().empty() ? std::string("not found")
                                                                                     : app_.probe().ffprobePath()),

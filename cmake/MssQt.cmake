@@ -35,8 +35,6 @@ target_link_libraries(mss-player PRIVATE
     Qt6::Core Qt6::Gui Qt6::Widgets Qt6::OpenGLWidgets Qt6::Svg)
 target_include_directories(mss-player PRIVATE src include)
 target_compile_definitions(mss-player PRIVATE
-    QT_NO_CAST_FROM_ASCII
-    QT_NO_CAST_TO_ASCII
     MSS_APP_ID="com.mss.player")
 set_target_properties(mss-player PROPERTIES WIN32_EXECUTABLE TRUE MACOSX_BUNDLE FALSE)
 mss_set_warnings(mss-player)

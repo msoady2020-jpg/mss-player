@@ -5,6 +5,8 @@
 #include <QStyleFactory>
 
 #include "Application.h"
+#include "mss/Version.h"
+#include "mss/core/Fs.h"
 #include "mss/core/I18n.h"
 #include "mss/core/Log.h"
 #include "ui/Icons.h"
@@ -14,7 +16,7 @@
 int main(int argc, char** argv) {
     QApplication app(argc, argv);
     QApplication::setApplicationName(QStringLiteral("MSS Player"));
-    QApplication::setApplicationVersion(QStringLiteral(MSS_VERSION));
+    QApplication::setApplicationVersion(QStringLiteral(MSS_VERSION_STRING));
     QApplication::setOrganizationName(QStringLiteral("MSS"));
     QApplication::setOrganizationDomain(QStringLiteral("mss.player"));
     QApplication::setWindowIcon(QIcon(mss::ui::Icon::pixmap(QStringLiteral("mark"), 64, QColor("#e0a33e"))));
@@ -51,7 +53,7 @@ int main(int argc, char** argv) {
     if (!files.isEmpty()) window.openPath(files.first());
     else if (!core.settings().lastFile.empty() && mss::fs::isRegularFile(core.settings().lastFile)) {
         // Restoring the last session is a suggestion, never an autoplay.
-        logInfo("app", "last session: " + core.settings().lastFile);
+        mss::logInfo("app", "last session: " + core.settings().lastFile);
     }
 
     const int result = app.exec();
