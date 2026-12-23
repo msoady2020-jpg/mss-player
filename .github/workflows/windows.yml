@@ -74,7 +74,7 @@ jobs:
           $ErrorActionPreference = "Stop"
           New-Item -ItemType Directory -Force -Path deps\shaders | Out-Null
           $files = @(
-            "Clamp/Anime4K_Clamp_Highlights.glsl",
+            "Restore/Anime4K_Clamp_Highlights.glsl",
             "Restore/Anime4K_Restore_CNN_M.glsl",
             "Upscale/Anime4K_Upscale_CNN_x2_M.glsl"
           )
