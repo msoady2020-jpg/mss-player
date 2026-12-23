@@ -118,10 +118,10 @@ void MainWindow::buildUi() {
     offlineDot->setStyleSheet(QStringLiteral("color:%1;").arg(Theme::hex(Theme::instance().colors().amber)));
     offlineDot->setToolTip(app_.text("offlineHint"));
     titleLayout->addWidget(offlineDot);
-    auto* offlineText = new QLabel(app_.text("offline"), titleBar_);
-    offlineText->setFont(Theme::instance().monoFont(9));
-    offlineText->setStyleSheet(QStringLiteral("color:%1;").arg(Theme::hex(Theme::instance().colors().amber)));
-    titleLayout->addWidget(offlineText);
+    offlineLabel_ = new QLabel(app_.text("offline"), titleBar_);
+    offlineLabel_->setFont(Theme::instance().monoFont(9));
+    offlineLabel_->setStyleSheet(QStringLiteral("color:%1;").arg(Theme::hex(Theme::instance().colors().amber)));
+    titleLayout->addWidget(offlineLabel_);
 
     languageButton_ = new QPushButton(QStringLiteral("ع"), titleBar_);
     languageButton_->setFixedSize(28, 22);
@@ -409,11 +409,13 @@ void MainWindow::applyLanguage() {
     QApplication::setLayoutDirection(rtl ? Qt::RightToLeft : Qt::LeftToRight);
     setStyleSheet(Theme::instance().styleSheet());
     if (languageButton_) languageButton_->setText(rtl ? QStringLiteral("EN") : QStringLiteral("ع"));
+    if (offlineLabel_) offlineLabel_->setText(app_.text("offline"));
     // Called from the settings page's own signal, so rebuild once it returns.
     QTimer::singleShot(0, this, [this] {
         if (!pages_) return;
         createPages();
-        setPage(currentPage_);
+        // A rebuild must not pull the user out of the player.
+        if (!(playerHost_ && playerHost_->isVisible())) setPage(currentPage_);
     });
     updateHeader();
     app_.saveSettings();

@@ -11,6 +11,7 @@
 #include "mss/core/I18n.h"
 #include "mss/core/Log.h"
 #include "mss/core/Str.h"
+#include "Diagnostics.h"
 #include "platform/PlatformInfo.h"
 
 namespace mss::app {
@@ -50,6 +51,8 @@ bool Application::initialize(const QStringList& arguments, QString& error) {
     }
 
     probe_ = std::make_unique<media::MediaProbe>(media::MediaProbe::locate(paths_.ffmpegDir));
+    diag::note(probe_->available() ? "probe: ffprobe found next to the executable"
+                                   : "probe: ffprobe NOT found - durations and thumbnails will be empty");
     thumbnails_ = std::make_unique<media::Thumbnailer>(media::Thumbnailer::locate(paths_.ffmpegDir), paths_.cacheDir);
     scanner_ = std::make_unique<library::LibraryScanner>(*repository_, *probe_);
 

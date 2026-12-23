@@ -94,6 +94,13 @@ if (-not $mpvDll) { throw "libmpv runtime DLL (mpv-2.dll / libmpv-2.dll) not fou
 Copy-Item $mpvDll.FullName (Join-Path $OutDir "mpv-2.dll") -Force
 
 # FFmpeg helpers (optional but needed for probing and thumbnails)
+if ($FfmpegDir) {
+    foreach ($tool in @("ffmpeg.exe", "ffprobe.exe")) {
+        if (-not (Test-Path (Join-Path $FfmpegDir $tool))) {
+            throw "FFmpeg is incomplete: $tool is missing from $FfmpegDir"
+        }
+    }
+}
 if ($FfmpegDir -and (Test-Path $FfmpegDir)) {
     foreach ($tool in @("ffmpeg.exe", "ffprobe.exe")) {
         $found = Get-ChildItem -Path $FfmpegDir -Filter $tool -Recurse -ErrorAction SilentlyContinue |

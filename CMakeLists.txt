@@ -1,7 +1,7 @@
 cmake_minimum_required(VERSION 3.21)
 
 project(MSSPlayer
-    VERSION 2.1.2
+    VERSION 2.1.3
     DESCRIPTION "MSS Player - native offline media player"
     LANGUAGES C CXX)
 

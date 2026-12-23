@@ -70,6 +70,7 @@ private:
     SettingsPage* settings_ = nullptr;
     ToastHost* toasts_ = nullptr;
     QLabel* crumb_ = nullptr;
+    QLabel* offlineLabel_ = nullptr;
     QPushButton* languageButton_ = nullptr;
     QWidget* miniWindow_ = nullptr;
     int currentPage_ = 0;

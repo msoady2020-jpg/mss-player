@@ -53,6 +53,21 @@ jobs:
           if (-not $dll) { throw "libmpv runtime DLL (mpv-2.dll / libmpv-2.dll) missing after extraction" }
           Write-Host "Runtime DLL: $($dll.Name)"
 
+      - name: Fetch FFmpeg (ffmpeg.exe + ffprobe.exe)
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = "Stop"
+          New-Item -ItemType Directory -Force -Path deps\ffmpeg | Out-Null
+          $url = "https://www.gyan.dev/ffmpeg/builds/ffmpeg-release-essentials.zip"
+          curl.exe -L --fail --retry 4 --retry-delay 3 --retry-all-errors -o deps\ffmpeg.zip $url
+          Expand-Archive -Path deps\ffmpeg.zip -DestinationPath deps\ffmpeg-extract -Force
+          $ff = Get-ChildItem deps\ffmpeg-extract -Filter ffmpeg.exe -Recurse | Select-Object -First 1
+          $fp = Get-ChildItem deps\ffmpeg-extract -Filter ffprobe.exe -Recurse | Select-Object -First 1
+          if (-not $ff -or -not $fp) { throw "ffmpeg/ffprobe missing from the archive" }
+          Copy-Item $ff.FullName deps\ffmpeg\ffmpeg.exe -Force
+          Copy-Item $fp.FullName deps\ffmpeg\ffprobe.exe -Force
+          & deps\ffmpeg\ffprobe.exe -version | Select-Object -First 1
+
       - name: Set up MSVC
         uses: ilammy/msvc-dev-cmd@v1
         with:
@@ -81,7 +96,7 @@ jobs:
       - name: Stage the portable build
         shell: pwsh
         run: |
-          ./packaging/windows/package-portable.ps1 -BuildDir build -Config ${{ env.BUILD_TYPE }} -MpvDir deps/mpv -OutDir dist/portable -Zip
+          ./packaging/windows/package-portable.ps1 -BuildDir build -Config ${{ env.BUILD_TYPE }} -MpvDir deps/mpv -FfmpegDir deps/ffmpeg -OutDir dist/portable -Zip
 
       # Runs the packaged folder the way the user does: from another working
       # directory, with the runner's Qt removed from PATH, twice (native and
@@ -134,13 +149,7 @@ jobs:
           if (-not (Test-Path $video)) { throw "the sample video was not created" }
           ffmpeg -y -f lavfi -i "testsrc2=size=854x480:rate=25:duration=8" -c:v libx264 -pix_fmt yuv420p (Join-Path $media "second clip.mp4")
           ffmpeg -y -f lavfi -i "sine=frequency=220:duration=20" -c:a libmp3lame (Join-Path $media "tone.mp3")
-          foreach ($tool in @("ffmpeg.exe", "ffprobe.exe")) {
-            $found = (Get-Command ffmpeg -ErrorAction SilentlyContinue).Source
-            if ($found) {
-              $dir = Split-Path -Parent $found
-              if (Test-Path (Join-Path $dir $tool)) { Copy-Item (Join-Path $dir $tool) (Join-Path $dist $tool) -Force }
-            }
-          }
+
           $shots = Join-Path $PWD "shots"
           New-Item -ItemType Directory -Force -Path $shots | Out-Null
           $env:QT_OPENGL = "software"
