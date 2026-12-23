@@ -19,3 +19,13 @@
 - The Qt runtime is deployed by `windeployqt` into the portable folder and the
   installer; LGPL obligations (notices, relinking) apply to redistribution.
 - No telemetry, analytics or crash-reporting SDK is included, by design.
+
+## Bundled runtimes and assets
+
+| Component | Where it comes from | Licence | Notes |
+| --- | --- | --- | --- |
+| **FFmpeg** (`ffmpeg.exe`, `ffprobe.exe`) | gyan.dev essentials build, fetched by the Windows workflow | GPL v3 (the build enables GPL components) | Runs as a separate process for probing, thumbnails, preview strips and the audio spectrum tap. Distributed unmodified next to the exe. |
+| **Anime4K shaders** (`shaders/*.glsl`) | github.com/bloc97/Anime4K | MIT | Optional upscaling shaders, off by default. The licence text ships as `shaders/LICENSE-Anime4K.txt`. |
+| **MSVC runtime** (`vcruntime140*.dll`, `msvcp140*.dll`) | the Visual Studio redistributable that built the app | Microsoft redistributable terms | Copied next to the exe so the user installs nothing. |
+| **Qt 6** | official Qt binaries | LGPL v3 | Deployed by `windeployqt` from the exact Qt that compiled the app. |
+| **libmpv / mpv** | mpv-player-windows libmpv dev archive | GPLv2+ / LGPLv2.1+ | `mpv-2.dll` next to the exe. |

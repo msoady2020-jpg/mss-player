@@ -50,8 +50,8 @@ the first Windows build, and the first real playback test is the CI smoke test.
   No native code is loaded from plugins.
 - **Network streaming / DLNA / casting** — not implemented; the player is
   offline-first by design.
-- **Subtitle OCR from image-based subtitles (PGS/VobSub)** — not implemented.
-- **Audio passthrough (bitstreaming)** — not implemented; audio is decoded.
+- **Subtitle OCR from image-based subtitles (PGS/VobSub)** — not implemented. It needs an OCR runtime (Tesseract) and real PGS/VobSub samples to test against; neither exists in this environment, so it is deferred rather than half-built.
+- **Audio passthrough (bitstreaming)** — implemented in 2.2.0 as an option (`audio-spdif` for AC3/EAC3/DTS/TrueHD). Not verified on a receiver here.
 
 ## 4. Known limitations
 
