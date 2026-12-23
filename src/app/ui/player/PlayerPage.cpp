@@ -124,7 +124,7 @@ void PlayerPage::buildUi() {
     auto* videoLayout = new QVBoxLayout(videoHost_);
     videoLayout->setContentsMargins(0, 0, 0, 0);
     stageLayout->addWidget(videoHost_);
-    videoHint_ = new QLabel(QString::fromStdString(app_.text("noVideoSub")), videoHost_);
+    videoHint_ = new QLabel(app_.text("noVideoSub"), videoHost_);
     videoHint_->setAlignment(Qt::AlignCenter);
     videoHint_->setStyleSheet(QStringLiteral("color: #6b7280; font-size: 12px;"));
     videoLayout->addWidget(videoHint_);
