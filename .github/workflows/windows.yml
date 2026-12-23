@@ -104,7 +104,24 @@ jobs:
 
       - name: Build
         shell: pwsh
-        run: cmake --build build --parallel
+        run: |
+          cmake --build build --parallel 2>&1 | Tee-Object -FilePath build.log
+          if ($LASTEXITCODE -ne 0) { throw "the build failed; build.log is published to the ci-log branch" }
+
+      - name: Publish the build log when the build fails
+        if: failure()
+        shell: pwsh
+        run: |
+          if (-not (Test-Path build.log)) { exit 0 }
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git checkout --orphan ci-log
+          git rm -r --cached . -q
+          New-Item -ItemType Directory -Force -Path logs | Out-Null
+          Copy-Item build.log logs/build.log -Force
+          git add -f logs/build.log
+          git commit -q -m "build log $env:GITHUB_SHA"
+          git push -f origin HEAD:refs/heads/ci-log
 
       # Blocking on purpose: a red test must stop the build, not ship a green
       # artifact next to a warning nobody reads.
