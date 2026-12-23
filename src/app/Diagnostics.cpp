@@ -129,6 +129,16 @@ std::string timestamp() {
 }
 
 #if defined(_WIN32)
+std::string narrow(const wchar_t* text) {
+    if (!text || !*text) return {};
+    const int size = WideCharToMultiByte(CP_UTF8, 0, text, -1, nullptr, 0, nullptr, nullptr);
+    if (size <= 1) return {};
+    std::string out(static_cast<size_t>(size), '\0');
+    WideCharToMultiByte(CP_UTF8, 0, text, -1, out.data(), size, nullptr, nullptr);
+    out.resize(static_cast<size_t>(size - 1));
+    return out;
+}
+
 std::string moduleForAddress(void* address) {
     MEMORY_BASIC_INFORMATION info{};
     if (!address || VirtualQuery(address, &info, sizeof(info)) == 0 || !info.AllocationBase) return "unknown";
@@ -143,18 +153,18 @@ std::string moduleForAddress(void* address) {
 void dumpModules() {
     HANDLE snapshot = CreateToolhelp32Snapshot(TH32CS_SNAPMODULE | TH32CS_SNAPMODULE32, GetCurrentProcessId());
     if (snapshot == INVALID_HANDLE_VALUE) return;
-    MODULEENTRY32A entry{};
+    MODULEENTRY32 entry{};
     entry.dwSize = sizeof(entry);
     std::vector<std::string> lines;
-    if (Module32FirstA(snapshot, &entry)) {
+    if (Module32First(snapshot, &entry)) {
         do {
-            const std::string name(entry.szModule);
+            const std::string name = narrow(entry.szModule);
             const bool interesting = name.rfind("Qt6", 0) == 0 || name.find("mpv") != std::string::npos ||
                                      name.rfind("vcruntime", 0) == 0 || name.rfind("msvcp", 0) == 0 ||
                                      name.rfind("concrt", 0) == 0 || name == "opengl32.dll";
             if (!interesting) continue;
-            lines.push_back("  module " + name + " <- " + std::string(entry.szExePath));
-        } while (Module32NextA(snapshot, &entry));
+            lines.push_back("  module " + name + " <- " + narrow(entry.szExePath));
+        } while (Module32Next(snapshot, &entry));
     }
     CloseHandle(snapshot);
     for (const auto& line : lines) appendLine(line);

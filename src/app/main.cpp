@@ -1,4 +1,5 @@
 #include <QApplication>
+#include <QByteArray>
 #include <QColor>
 #include <QCommandLineParser>
 #include <QDir>
@@ -157,7 +158,7 @@ int main(int argc, char** argv) {
     if (!files.isEmpty()) window.openPath(files.first());
     else if (!core.settings().lastFile.empty() && mss::fs::isRegularFile(core.settings().lastFile)) {
         // Restoring the last session is a suggestion, never an autoplay.
-        logInfo("app", "last session: " + core.settings().lastFile);
+        mss::logInfo("app", "last session: " + core.settings().lastFile);
     }
 
     const int result = app.exec();
