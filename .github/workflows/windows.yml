@@ -15,6 +15,8 @@ jobs:
   build:
     runs-on: windows-latest
     timeout-minutes: 60
+    permissions:
+      contents: write
 
     steps:
       - uses: actions/checkout@v4
@@ -80,6 +82,22 @@ jobs:
         run: |
           ./packaging/windows/package-portable.ps1 -BuildDir build -Config ${{ env.BUILD_TYPE }} -MpvDir deps/mpv -OutDir dist/portable
           ./packaging/windows/package-portable.ps1 -BuildDir build -Config ${{ env.BUILD_TYPE }} -MpvDir deps/mpv -OutDir dist/portable -Zip
+
+      - name: Publish the portable archive to the ci-artifacts branch
+        if: github.event_name == 'push'
+        shell: pwsh
+        run: |
+          $zip = Get-ChildItem dist/*.zip | Select-Object -First 1
+          if (-not $zip) { throw "portable zip missing" }
+          New-Item -ItemType Directory -Force -Path artifacts | Out-Null
+          Copy-Item $zip.FullName "artifacts/MSS-Player-portable.zip" -Force
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git checkout --orphan ci-artifacts
+          git rm -r --cached . -q
+          git add -f artifacts/MSS-Player-portable.zip
+          git commit -q -m "CI portable build $env:GITHUB_SHA"
+          git push -f origin HEAD:refs/heads/ci-artifacts
 
       - name: Upload artifacts
         uses: actions/upload-artifact@v4
