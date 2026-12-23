@@ -35,6 +35,64 @@ namespace mss::ui {
 namespace {
 constexpr int kHudTimeoutMs = 2600;
 
+// Before/after wipe: the same frame with and without the picture effects.
+class CompareOverlay : public QWidget {
+public:
+    explicit CompareOverlay(QWidget* parent) : QWidget(parent) {
+        setCursor(Qt::SplitHCursor);
+        hide();
+    }
+
+    void setImages(const QPixmap& before, const QPixmap& after) {
+        before_ = before;
+        after_ = after;
+        split_ = 0.5;
+        show();
+        raise();
+        update();
+    }
+
+protected:
+    void paintEvent(QPaintEvent*) override {
+        if (before_.isNull() || after_.isNull()) return;
+        QPainter painter(this);
+        const QRect area = rect();
+        painter.fillRect(area, Qt::black);
+        painter.drawPixmap(area, after_, after_.rect());
+        const int splitX = static_cast<int>(area.width() * split_);
+        painter.save();
+        painter.setClipRect(QRect(area.x(), area.y(), splitX, area.height()));
+        painter.drawPixmap(area, before_, before_.rect());
+        painter.restore();
+        const QColor amber(224, 163, 62);
+        painter.setPen(QPen(amber, 2));
+        painter.drawLine(splitX, 0, splitX, area.height());
+        painter.setPen(QColor(240, 240, 240));
+        painter.drawText(QRect(10, 8, 120, 20), Qt::AlignLeft, QStringLiteral("BEFORE"));
+        painter.drawText(QRect(area.width() - 130, 8, 120, 20), Qt::AlignRight, QStringLiteral("AFTER"));
+    }
+
+    void mousePressEvent(QMouseEvent* event) override {
+        dragging_ = true;
+        moveSplit(event->position().x());
+    }
+    void mouseMoveEvent(QMouseEvent* event) override {
+        if (dragging_) moveSplit(event->position().x());
+    }
+    void mouseReleaseEvent(QMouseEvent*) override { dragging_ = false; }
+
+private:
+    void moveSplit(double x) {
+        split_ = std::clamp(x / std::max(1, width()), 0.0, 1.0);
+        update();
+    }
+
+    QPixmap before_;
+    QPixmap after_;
+    double split_ = 0.5;
+    bool dragging_ = false;
+};
+
 // Draws the bands the analyzer produced for the position being played.
 class SpectrumWidget : public QWidget {
 public:
@@ -358,6 +416,10 @@ void PlayerPage::buildUi() {
     auto* infoBtn = new IconBtn(QStringLiteral("info"), app_.text("info"), 16, hudBottom_);
     connect(infoBtn, &QToolButton::clicked, this, [this] { showPanel(3); });
     controls->addWidget(infoBtn);
+    auto* compareBtn = new IconBtn(QStringLiteral("columns"), app_.text("compare"), 16, hudBottom_);
+    connect(compareBtn, &QToolButton::clicked, this, &PlayerPage::startCompare);
+    controls->addWidget(compareBtn);
+
     auto* shotBtn = new IconBtn(QStringLiteral("camera"), app_.text("screenshot"), 16, hudBottom_);
     connect(shotBtn, &QToolButton::clicked, this, &PlayerPage::takeScreenshot);
     controls->addWidget(shotBtn);
@@ -558,7 +620,7 @@ QWidget* PlayerPage::buildSubtitlePanel() {
     dirRow->addStretch(1);
     layout->addLayout(dirRow);
 
-    auto* secondary = new Btn(app_.text("compare"), Btn::Default, page);
+    auto* secondary = new Btn(app_.text("secondSubtitle"), Btn::Default, page);
     secondary->setToolTip(QStringLiteral("Show a second subtitle track under the first"));
     connect(secondary, &QPushButton::clicked, this, [this] {
         const auto subtitleTracks = tracks_;
@@ -737,6 +799,7 @@ void PlayerPage::updateContentRect() {
     overlay_->setContentRect(videoHost_->rect());
     if (panel_ && panel_->isVisible()) panel_->setGeometry(width() - 344, 54, 330, height() - 120);
     if (errorOverlay_) errorOverlay_->setGeometry(videoHost_->geometry());
+    if (compareOverlay_) compareOverlay_->setGeometry(videoHost_->geometry());
 }
 
 void PlayerPage::resizeEvent(QResizeEvent* event) {
@@ -912,6 +975,39 @@ void PlayerPage::takeScreenshot() {
     } else {
         emit toastRequested(app_.text("failed"), QString::fromStdString(error), true);
     }
+}
+
+void PlayerPage::startCompare() {
+    if (currentPath_.isEmpty() || !app_.engine().isAvailable()) return;
+    if (!compareOverlay_) {
+        compareOverlay_ = new CompareOverlay(videoHost_ ? static_cast<QWidget*>(videoHost_) : this);
+    }
+    const QString afterPath = app_.screenshotPath(QStringLiteral("compare-after"));
+    const QString beforePath = app_.screenshotPath(QStringLiteral("compare-before"));
+    std::string error;
+    if (!app_.engine().captureScreenshot(afterPath.toStdString(), true, error)) {
+        emit toastRequested(app_.text("failed"), QString::fromStdString(error), true);
+        return;
+    }
+    // Same frame, this time without the picture stages, then put the user's
+    // settings back exactly as they were.
+    PictureSettings plain;
+    plain.fit = app_.settings().fit;
+    plain.zoom = app_.settings().zoom;
+    app_.engine().setPicture(plain);
+    QTimer::singleShot(260, this, [this, beforePath, afterPath] {
+        std::string captureError;
+        const bool ok = app_.engine().captureScreenshot(beforePath.toStdString(), true, captureError);
+        applyPicture();
+        if (!ok) {
+            emit toastRequested(app_.text("failed"), QString::fromStdString(captureError), true);
+            return;
+        }
+        auto* overlay = static_cast<CompareOverlay*>(compareOverlay_);
+        overlay->setImages(QPixmap(beforePath), QPixmap(afterPath));
+        overlay->setGeometry(videoHost_ ? videoHost_->geometry() : rect());
+        overlay->raise();
+    });
 }
 
 void PlayerPage::toggleAbLoop() {

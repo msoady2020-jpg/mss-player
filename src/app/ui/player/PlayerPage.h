@@ -64,6 +64,7 @@ public:
     void cycleSubtitleTrack();
     void takeScreenshot();
     void toggleAbLoop();
+    void startCompare();
     void toggleCinema();
     void setCinema(bool enabled);
     void setCompact(bool compact);
@@ -116,6 +117,7 @@ private:
     MpvVideoWidget* video_ = nullptr;
     QWidget* videoHost_ = nullptr;
     QWidget* spectrumWidget_ = nullptr;
+    QWidget* compareOverlay_ = nullptr;
     media::SpectrumAnalyzer* spectrum_ = nullptr;
     QTimer* spectrumTimer_ = nullptr;
     QLabel* videoHint_ = nullptr;
