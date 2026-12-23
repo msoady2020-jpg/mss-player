@@ -1,0 +1,417 @@
+#include "ui/MainWindow.h"
+
+#include <QApplication>
+#include <QCloseEvent>
+#include <QDragEnterEvent>
+#include <QDropEvent>
+#include <QFileDialog>
+#include <QHBoxLayout>
+#include <QKeyEvent>
+#include <QLabel>
+#include <QMimeData>
+#include <QPushButton>
+#include <QShortcut>
+#include <QStackedWidget>
+#include <QVBoxLayout>
+
+#include "Application.h"
+#include "mss/core/Fs.h"
+#include "ui/Icons.h"
+#include "ui/Pages.h"
+#include "ui/Theme.h"
+#include "ui/Widgets.h"
+#include "ui/player/PlayerPage.h"
+
+namespace mss::ui {
+namespace {
+
+QPushButton* railButton(const QString& icon, const QString& label, QWidget* parent, int height = 62) {
+    auto* button = new QPushButton(parent);
+    button->setCheckable(true);
+    button->setFixedHeight(height);
+    button->setCursor(Qt::PointingHandCursor);
+    button->setStyleSheet(QStringLiteral(
+                              "QPushButton { border: none; border-left: 2px solid transparent; color: %1; font-size: 9px; }"
+                              "QPushButton:hover { background: %2; color: %3; }"
+                              "QPushButton:checked { border-left: 2px solid %4; color: %4; background: %5; }")
+                              .arg(Theme::hex(Theme::instance().colors().mut),
+                                   Theme::hex(Theme::instance().colors().raised),
+                                   Theme::hex(Theme::instance().colors().txt),
+                                   Theme::hex(Theme::instance().colors().amber),
+                                   Theme::rgba(Theme::instance().colors().amber, 0.08)));
+    button->setIcon(Icon::icon(icon, 18, Theme::instance().colors().mut));
+    button->setIconSize(QSize(18, 18));
+    button->setText(label);
+    return button;
+}
+
+}  // namespace
+
+MainWindow::MainWindow(app::Application& app, QWidget* parent) : QMainWindow(parent), app_(app) {
+    setWindowTitle(QStringLiteral("MSS Player"));
+    setMinimumSize(1000, 620);
+    resize(1280, 780);
+    setAcceptDrops(true);
+    setStyleSheet(Theme::instance().styleSheet());
+
+    buildUi();
+    buildShortcuts();
+    applyLanguage();
+
+    connect(&app_, &app::Application::libraryChanged, this, [this] {
+        if (home_) home_->refresh();
+        if (library_) library_->refresh();
+        if (playlists_) playlists_->refresh();
+    });
+    connect(&app_, &app::Application::toast, this, [this](const QString& title, const QString& body, bool warning) {
+        if (toasts_) toasts_->showToast(title, body, warning);
+    });
+    connect(&app_, &app::Application::playbackRequested, this, [this](const QString& path, double start) {
+        enterPlayer(path, start);
+    });
+}
+
+MainWindow::~MainWindow() = default;
+
+void MainWindow::buildUi() {
+    root_ = new QWidget(this);
+    root_->setObjectName(QStringLiteral("Root"));
+    auto* rootLayout = new QVBoxLayout(root_);
+    rootLayout->setContentsMargins(0, 0, 0, 0);
+    rootLayout->setSpacing(0);
+
+    // ---- title bar ------------------------------------------------------
+    titleBar_ = new QWidget(root_);
+    titleBar_->setObjectName(QStringLiteral("TitleBar"));
+    titleBar_->setFixedHeight(38);
+    auto* titleLayout = new QHBoxLayout(titleBar_);
+    titleLayout->setContentsMargins(12, 0, 8, 0);
+    titleLayout->setSpacing(8);
+
+    auto* mark = new QLabel(titleBar_);
+    mark->setPixmap(Icon::pixmap(QStringLiteral("mark"), 18, Theme::instance().colors().amber));
+    titleLayout->addWidget(mark);
+    auto* brand = new QLabel(QStringLiteral("MSS"), titleBar_);
+    brand->setFont(Theme::instance().displayFont(12, QFont::Bold));
+    brand->setStyleSheet(QStringLiteral("color:%1; letter-spacing:2px;").arg(Theme::hex(Theme::instance().colors().amber)));
+    titleLayout->addWidget(brand);
+
+    auto* divider = new QFrame(titleBar_);
+    divider->setFixedSize(1, 16);
+    divider->setStyleSheet(QStringLiteral("background:%1;").arg(Theme::hex(Theme::instance().colors().line)));
+    titleLayout->addWidget(divider);
+
+    crumb_ = new QLabel(titleBar_);
+    crumb_->setFont(Theme::instance().uiFont(11));
+    crumb_->setStyleSheet(QStringLiteral("color:%1;").arg(Theme::hex(Theme::instance().colors().mut)));
+    titleLayout->addWidget(crumb_, 1);
+
+    auto* offlineDot = new QLabel(QStringLiteral("●"), titleBar_);
+    offlineDot->setStyleSheet(QStringLiteral("color:%1;").arg(Theme::hex(Theme::instance().colors().amber)));
+    offlineDot->setToolTip(app_.text("offlineHint"));
+    titleLayout->addWidget(offlineDot);
+    auto* offlineText = new QLabel(app_.text("offline"), titleBar_);
+    offlineText->setFont(Theme::instance().monoFont(9));
+    offlineText->setStyleSheet(QStringLiteral("color:%1;").arg(Theme::hex(Theme::instance().colors().amber)));
+    titleLayout->addWidget(offlineText);
+
+    languageButton_ = new QPushButton(QStringLiteral("ع"), titleBar_);
+    languageButton_->setFixedSize(28, 22);
+    languageButton_->setFont(Theme::instance().uiFont(11));
+    languageButton_->setToolTip(app_.text("language"));
+    connect(languageButton_, &QPushButton::clicked, this, [this] {
+        app_.setLanguage(app_.settings().language == Language::Arabic ? Language::English : Language::Arabic);
+        applyLanguage();
+    });
+    titleLayout->addWidget(languageButton_);
+
+    auto* miniButton = new IconBtn(QStringLiteral("mini"), app_.text("mini"), 13, titleBar_);
+    connect(miniButton, &QToolButton::clicked, this, &MainWindow::toggleMiniPlayer);
+    titleLayout->addWidget(miniButton);
+    auto* fullButton = new IconBtn(QStringLiteral("expand"), app_.text("fullscreen"), 13, titleBar_);
+    connect(fullButton, &QToolButton::clicked, this, &MainWindow::toggleFullscreen);
+    titleLayout->addWidget(fullButton);
+    auto* stopButton = new IconBtn(QStringLiteral("x"), app_.text("stop"), 13, titleBar_);
+    connect(stopButton, &QToolButton::clicked, this, [this] {
+        if (player_) player_->stopPlayback();
+        exitPlayer();
+    });
+    titleLayout->addWidget(stopButton);
+
+    rootLayout->addWidget(titleBar_);
+
+    // ---- body -----------------------------------------------------------
+    auto* body = new QWidget(root_);
+    auto* bodyLayout = new QHBoxLayout(body);
+    bodyLayout->setContentsMargins(0, 0, 0, 0);
+    bodyLayout->setSpacing(0);
+
+    rail_ = new QWidget(body);
+    rail_->setObjectName(QStringLiteral("Rail"));
+    rail_->setFixedWidth(76);
+    auto* railLayout = new QVBoxLayout(rail_);
+    railLayout->setContentsMargins(0, 6, 0, 10);
+    railLayout->setSpacing(0);
+
+    struct NavItem {
+        const char* icon;
+        const char* key;
+    };
+    const NavItem nav[] = {{"home", "home"}, {"film", "library"}, {"list", "playlists"}, {"gear", "settings"}};
+    for (int i = 0; i < 4; ++i) {
+        auto* button = railButton(QString::fromLatin1(nav[i].icon), app_.text(nav[i].key), rail_);
+        button->setProperty("page", i);
+        connect(button, &QPushButton::clicked, this, [this, i] { setPage(i); });
+        railLayout->addWidget(button);
+    }
+    railLayout->addStretch(1);
+
+    pages_ = new QStackedWidget(body);
+    home_ = new HomePage(app_, pages_);
+    library_ = new LibraryPage(app_, pages_);
+    playlists_ = new PlaylistsPage(app_, pages_);
+    settings_ = new SettingsPage(app_, pages_);
+    pages_->addWidget(home_);
+    pages_->addWidget(library_);
+    pages_->addWidget(playlists_);
+    pages_->addWidget(settings_);
+
+    connect(home_, &HomePage::playRequested, this, [this](qint64 id) { app_.playMedia(id); });
+    connect(home_, &HomePage::openFolderRequested, this, [this] {
+        const QString folder = QFileDialog::getExistingDirectory(this, app_.text("openFolder"));
+        if (folder.isEmpty()) return;
+        QString error;
+        if (app_.addFolder(folder, true, error)) {
+            toasts_->showToast(app_.text("addedFolder"), folder, false);
+        } else {
+            toasts_->showToast(app_.text("failed"), error, true);
+        }
+    });
+    connect(home_, &HomePage::openFileRequested, this, [this] {
+        const QString file = QFileDialog::getOpenFileName(
+            this, app_.text("openFile"), {},
+            QStringLiteral("Media (*.mp4 *.mkv *.avi *.mov *.webm *.m4v *.mp3 *.flac *.m4a *.wav *.ogg)"));
+        if (!file.isEmpty()) openPath(file);
+    });
+    connect(home_, &HomePage::navigateRequested, this, &MainWindow::setPage);
+    connect(library_, &LibraryPage::playRequested, this, [this](qint64 id) { app_.playMedia(id); });
+    connect(playlists_, &PlaylistsPage::playRequested, this, [this](qint64 id) { app_.playMedia(id); });
+    connect(settings_, &SettingsPage::languageChanged, this, &MainWindow::applyLanguage);
+    connect(settings_, &SettingsPage::libraryChanged, this, [this] { home_->refresh(); library_->refresh(); });
+
+    bodyLayout->addWidget(rail_);
+    bodyLayout->addWidget(pages_, 1);
+    rootLayout->addWidget(body, 1);
+
+    // ---- player overlay -------------------------------------------------
+    playerHost_ = new QWidget(root_);
+    playerHost_->setObjectName(QStringLiteral("PlayerHost"));
+    auto* playerLayout = new QVBoxLayout(playerHost_);
+    playerLayout->setContentsMargins(0, 0, 0, 0);
+    player_ = new PlayerPage(app_, playerHost_);
+    playerLayout->addWidget(player_);
+    playerHost_->hide();
+    rootLayout->addWidget(playerHost_, 1);
+
+    connect(player_, &PlayerPage::exitRequested, this, &MainWindow::exitPlayer);
+    connect(player_, &PlayerPage::fullscreenRequested, this, &MainWindow::toggleFullscreen);
+    connect(player_, &PlayerPage::miniRequested, this, &MainWindow::toggleMiniPlayer);
+    connect(player_, &PlayerPage::cinemaChanged, this, &MainWindow::applyCinema);
+    connect(player_, &PlayerPage::titleChanged, this, [this](const QString& title) {
+        crumb_->setText(title);
+        setWindowTitle(title.isEmpty() ? QStringLiteral("MSS Player") : QStringLiteral("%1 — MSS Player").arg(title));
+    });
+    connect(player_, &PlayerPage::toastRequested, this,
+            [this](const QString& title, const QString& body, bool warning) { toasts_->showToast(title, body, warning); });
+
+    toasts_ = new ToastHost(root_);
+    toasts_->raise();
+
+    setCentralWidget(root_);
+    setPage(0);
+    updateHeader();
+}
+
+void MainWindow::buildShortcuts() {
+    const Settings& settings = app_.settings();
+    auto add = [this](const QString& keys, std::function<void()> action) {
+        if (keys.isEmpty()) return;
+        auto* shortcut = new QShortcut(QKeySequence(keys), this);
+        shortcut->setContext(Qt::ApplicationShortcut);
+        connect(shortcut, &QShortcut::activated, this, std::move(action));
+    };
+
+    add(QKeySequence(settings.shortcutFor("playPause").c_str()).toString(), [this] {
+        if (player_) player_->togglePlayPause();
+    });
+    add(settings.shortcutFor("seekBack").c_str(), [this] { if (player_) player_->seekBy(-10.0); });
+    add(settings.shortcutFor("seekFwd").c_str(), [this] { if (player_) player_->seekBy(10.0); });
+    add(settings.shortcutFor("volUp").c_str(), [this] { if (player_) player_->setVolume(app_.settings().volume + 0.05); });
+    add(settings.shortcutFor("volDown").c_str(), [this] { if (player_) player_->setVolume(app_.settings().volume - 0.05); });
+    add(settings.shortcutFor("mute").c_str(), [this] { if (player_) player_->toggleMute(); });
+    add(settings.shortcutFor("fullscreen").c_str(), [this] { toggleFullscreen(); });
+    add(settings.shortcutFor("subs").c_str(), [this] { if (player_) player_->toggleSubtitles(); });
+    add(settings.shortcutFor("theatre").c_str(), [this] { if (player_) player_->toggleCinema(); });
+    add(settings.shortcutFor("mini").c_str(), [this] { toggleMiniPlayer(); });
+    add(settings.shortcutFor("screenshot").c_str(), [this] { if (player_) player_->takeScreenshot(); });
+    add(settings.shortcutFor("ab").c_str(), [this] { if (player_) player_->toggleAbLoop(); });
+    add(settings.shortcutFor("prev").c_str(), [this] { if (player_) player_->seekBy(-30.0); });
+    add(settings.shortcutFor("next").c_str(), [this] { if (player_) player_->seekBy(30.0); });
+    add(settings.shortcutFor("frameBack").c_str(), [this] { if (player_) player_->stepFrame(-1); });
+    add(settings.shortcutFor("frameFwd").c_str(), [this] { if (player_) player_->stepFrame(1); });
+    add(settings.shortcutFor("cycleSubs").c_str(), [this] { if (player_) player_->cycleSubtitleTrack(); });
+    add(settings.shortcutFor("cycleAudio").c_str(), [this] { if (player_) player_->cycleAudioTrack(); });
+    add(settings.shortcutFor("open").c_str(), [this] {
+        const QString file = QFileDialog::getOpenFileName(this, app_.text("openFile"));
+        if (!file.isEmpty()) openPath(file);
+    });
+}
+
+void MainWindow::setPage(int index) {
+    if (index < 0 || index > 3) return;
+    currentPage_ = index;
+    pages_->setCurrentIndex(index);
+    playerHost_->hide();
+    pages_->show();
+    rail_->show();
+    for (auto* button : rail_->findChildren<QPushButton*>()) {
+        button->setChecked(button->property("page").toInt() == index);
+    }
+    updateHeader();
+}
+
+void MainWindow::updateHeader() {
+    static const char* keys[] = {"home", "library", "playlists", "settings"};
+    if (playerHost_ && playerHost_->isVisible()) return;
+    crumb_->setText(app_.text(keys[std::min(3, std::max(0, currentPage_))]));
+    setWindowTitle(QStringLiteral("MSS Player"));
+}
+
+void MainWindow::enterPlayer(const QString& path, double startPosition) {
+    if (!player_) return;
+    if (mini_) toggleMiniPlayer();
+    pages_->hide();
+    playerHost_->show();
+    player_->show();
+    player_->raise();
+    player_->playPath(path, startPosition < 0.0 ? 0.0 : startPosition);
+    setWindowTitle(QStringLiteral("%1 — MSS Player").arg(player_->currentTitle()));
+}
+
+void MainWindow::exitPlayer() {
+    if (player_) player_->stopPlayback();
+    if (mini_) toggleMiniPlayer();
+    playerHost_->hide();
+    setPage(currentPage_);
+    if (home_) home_->refresh();
+}
+
+void MainWindow::openPath(const QString& path) {
+    if (!fs::isMediaFile(path.toStdString())) {
+        toasts_->showToast(app_.text("unsupported"), path, true);
+        return;
+    }
+    app_.playPath(path);
+}
+
+void MainWindow::toggleFullscreen() {
+    if (isFullScreen()) {
+        showNormal();
+        if (player_) player_->setCinema(cinema_);
+    } else {
+        showFullScreen();
+        if (player_) player_->setCinema(true);
+    }
+}
+
+void MainWindow::toggleMiniPlayer() {
+    if (!player_ || !player_->isVisible()) return;
+    mini_ = !mini_;
+    if (mini_) {
+        if (!miniWindow_) {
+            miniWindow_ = new QWidget(nullptr, Qt::Tool | Qt::FramelessWindowHint | Qt::WindowStaysOnTopHint);
+            miniWindow_->setStyleSheet(Theme::instance().styleSheet());
+            miniWindow_->resize(460, 280);
+            auto* layout = new QVBoxLayout(miniWindow_);
+            layout->setContentsMargins(0, 0, 0, 0);
+            layout->addWidget(player_);
+        }
+        playerHost_->hide();
+        pages_->show();
+        rail_->show();
+        miniWindow_->show();
+        player_->setCompact(true);
+        player_->show();
+        const QRect screen = QApplication::primaryScreen()->availableGeometry();
+        miniWindow_->move(screen.right() - miniWindow_->width() - 24, screen.bottom() - miniWindow_->height() - 24);
+        toasts_->showToast(app_.text("mini"), app_.text("mini"), false, 2500);
+    } else {
+        if (miniWindow_) miniWindow_->hide();
+        auto* layout = qobject_cast<QVBoxLayout*>(playerHost_->layout());
+        if (layout) layout->addWidget(player_);
+        player_->setCompact(false);
+        playerHost_->show();
+        pages_->hide();
+        player_->show();
+    }
+}
+
+void MainWindow::applyLanguage() {
+    const bool rtl = app_.settings().language == Language::Arabic;
+    Theme::instance().setRtl(rtl);
+    QApplication::setLayoutDirection(rtl ? Qt::RightToLeft : Qt::LeftToRight);
+    setStyleSheet(Theme::instance().styleSheet());
+    if (languageButton_) languageButton_->setText(rtl ? QStringLiteral("EN") : QStringLiteral("ع"));
+    if (home_) home_->refresh();
+    if (library_) library_->refresh();
+    if (playlists_) playlists_->refresh();
+    if (settings_) settings_->refresh();
+    updateHeader();
+    app_.saveSettings();
+}
+
+void MainWindow::applyCinema(bool enabled) {
+    cinema_ = enabled;
+    if (rail_) rail_->setVisible(!enabled);
+    if (titleBar_) titleBar_->setVisible(!enabled);
+}
+
+void MainWindow::closeEvent(QCloseEvent* event) {
+    app_.saveSettings();
+    if (player_) player_->stopPlayback();
+    QMainWindow::closeEvent(event);
+}
+
+void MainWindow::dragEnterEvent(QDragEnterEvent* event) {
+    if (event->mimeData()->hasUrls()) event->acceptProposedAction();
+}
+
+void MainWindow::dropEvent(QDropEvent* event) {
+    const auto urls = event->mimeData()->urls();
+    if (urls.isEmpty()) return;
+    const QString path = urls.first().toLocalFile();
+    if (QFileInfo(path).isDir()) {
+        QString error;
+        if (app_.addFolder(path, true, error)) toasts_->showToast(app_.text("addedFolder"), path, false);
+        else toasts_->showToast(app_.text("failed"), error, true);
+        return;
+    }
+    if (!path.isEmpty()) openPath(path);
+}
+
+void MainWindow::keyPressEvent(QKeyEvent* event) {
+    if (event->key() == Qt::Key_Escape) {
+        if (isFullScreen()) {
+            showNormal();
+            if (player_) player_->setCinema(cinema_);
+            return;
+        }
+        if (playerHost_ && playerHost_->isVisible()) {
+            exitPlayer();
+            return;
+        }
+    }
+    QMainWindow::keyPressEvent(event);
+}
+
+}  // namespace mss::ui

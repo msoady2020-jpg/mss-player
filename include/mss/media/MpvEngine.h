@@ -1,0 +1,73 @@
+#pragma once
+
+#include <memory>
+#include <string>
+#include <vector>
+
+#include "mss/media/IPlayerEngine.h"
+
+namespace mss::media {
+
+// libmpv implementation of IPlayerEngine. The library is loaded at runtime and
+// all mpv calls happen on a dedicated event thread, so a decoder problem can
+// never take the UI thread down with it.
+class MpvEngine final : public IPlayerEngine {
+public:
+    MpvEngine();
+    ~MpvEngine() override;
+
+    MpvEngine(const MpvEngine&) = delete;
+    MpvEngine& operator=(const MpvEngine&) = delete;
+
+    bool initialize(const EngineConfig& config, std::string& error) override;
+    void shutdown() override;
+    void setObserver(Observer* observer) override;
+    [[nodiscard]] bool isAvailable() const override;
+    [[nodiscard]] std::string backendName() const override;
+
+    bool open(const std::string& path, double startPositionSec, std::string& error) override;
+    void play() override;
+    void pause() override;
+    void togglePause() override;
+    void stop() override;
+    void seekTo(double seconds) override;
+    void seekBy(double deltaSeconds) override;
+    void stepFrame(int direction) override;
+
+    void setVolume(double volume) override;
+    void setMuted(bool muted) override;
+    void setSpeed(double speed) override;
+
+    void setAudioTrack(int trackId) override;
+    void setSubtitleTrack(int trackId) override;
+    bool addSubtitleFile(const std::string& path, const std::string& language, int& trackId,
+                         std::string& error) override;
+    void removeSubtitle(int trackId) override;
+    void setSubtitleDelay(double seconds) override;
+    void setSecondarySubtitle(int trackId) override;
+
+    void setPicture(const PictureSettings& picture) override;
+    void setAudioSettings(const AudioSettings& audio) override;
+    void setHwDec(HwDecMode mode) override;
+    void setFitMode(FitMode fit, double zoom) override;
+    void setLoopRange(double a, double b) override;
+    void clearLoopRange() override;
+    void setOption(const std::string& name, const std::string& value) override;
+    bool setProperty(const std::string& name, const std::string& value, std::string& error) override;
+
+    [[nodiscard]] PlayerSnapshot snapshot() const override;
+    [[nodiscard]] std::vector<TrackInfo> tracks() const override;
+    [[nodiscard]] std::vector<Chapter> chapters() const override;
+
+    bool captureScreenshot(const std::string& path, bool includeSubtitles, std::string& error) override;
+    bool isHwDecActive() const override;
+
+    // Raw mpv handle for the render-API video widget. Null when not initialized.
+    [[nodiscard]] void* nativeHandle() const;
+
+private:
+    struct Impl;
+    std::unique_ptr<Impl> impl_;
+};
+
+}  // namespace mss::media

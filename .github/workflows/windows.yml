@@ -1,0 +1,81 @@
+name: windows-build
+
+on:
+  push:
+    branches: [main]
+    tags: ["v*"]
+  pull_request:
+  workflow_dispatch:
+
+env:
+  QT_VERSION: "6.8.0"
+  BUILD_TYPE: Release
+
+jobs:
+  build:
+    runs-on: windows-latest
+    timeout-minutes: 60
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install Qt
+        uses: jurplel/install-qt-action@v4
+        with:
+          version: ${{ env.QT_VERSION }}
+          arch: win64_msvc2022_64
+          cache: true
+
+      - name: Fetch libmpv (headers + runtime DLL)
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = "Stop"
+          New-Item -ItemType Directory -Force -Path deps\mpv | Out-Null
+          $page = Invoke-WebRequest -UseBasicParsing "https://sourceforge.net/projects/mpv-player-windows/files/libmpv/"
+          $match = [regex]::Matches($page.Content, 'mpv-dev-x86_64-[0-9]{8}-git-[0-9a-f]+\.7z') |
+                   ForEach-Object { $_.Value } | Select-Object -Unique | Sort-Object -Descending | Select-Object -First 1
+          if (-not $match) { throw "Could not resolve the newest libmpv dev archive. Pin a URL manually in .github/workflows/windows.yml." }
+          Write-Host "Using $match"
+          $url = "https://sourceforge.net/projects/mpv-player-windows/files/libmpv/$match/download"
+          Invoke-WebRequest -UseBasicParsing -Uri $url -OutFile deps\mpv.7z
+          7z x deps\mpv.7z -odeps\mpv -y | Out-Null
+          Get-ChildItem deps\mpv | Select-Object Name
+          if (-not (Test-Path deps\mpv\include\mpv\client.h)) { throw "libmpv headers missing after extraction" }
+          $dll = Get-ChildItem deps\mpv -Filter "mpv-2.dll" -Recurse | Select-Object -First 1
+          if (-not $dll) { throw "mpv-2.dll missing after extraction" }
+          Copy-Item $dll.FullName deps\mpv\mpv-2.dll -Force
+
+      - name: Configure
+        shell: pwsh
+        run: |
+          cmake -S . -B build -G "Visual Studio 17 2022" -A x64 `
+            -DCMAKE_PREFIX_PATH="$env:QT_ROOT_DIR" `
+            -DCMAKE_BUILD_TYPE=${{ env.BUILD_TYPE }} `
+            -DMSS_BUILD_APP=ON -DMSS_BUILD_TESTS=ON `
+            -DMSS_WARNINGS_AS_ERRORS=OFF `
+            -DMPV_INCLUDE_DIR="$PWD/deps/mpv/include"
+
+      - name: Build
+        shell: pwsh
+        run: cmake --build build --config ${{ env.BUILD_TYPE }} --parallel
+
+      - name: Unit + integration tests
+        continue-on-error: true
+        shell: pwsh
+        run: ctest --test-dir build -C ${{ env.BUILD_TYPE }} --output-on-failure
+
+      - name: Stage the portable build
+        shell: pwsh
+        run: |
+          ./packaging/windows/package-portable.ps1 -BuildDir build -Config ${{ env.BUILD_TYPE }} -MpvDir deps/mpv -OutDir dist/portable
+          ./packaging/windows/package-portable.ps1 -BuildDir build -Config ${{ env.BUILD_TYPE }} -MpvDir deps/mpv -OutDir dist/portable -Zip
+
+      - name: Upload artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: mss-player-windows-x64
+          path: |
+            dist/portable/**
+            dist/*.zip
+          if-no-files-found: error
+          retention-days: 30

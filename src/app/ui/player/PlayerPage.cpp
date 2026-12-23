@@ -1,0 +1,913 @@
+#include "ui/player/PlayerPage.h"
+
+#include <QFileDialog>
+#include <QFileInfo>
+#include <QGridLayout>
+#include <QHBoxLayout>
+#include <QLabel>
+#include <QMenu>
+#include <QMouseEvent>
+#include <QPainter>
+#include <QPushButton>
+#include <QSlider>
+#include <QStackedWidget>
+#include <QTimer>
+#include <QVBoxLayout>
+
+#include "Application.h"
+#include "mss/adaptive/AdaptiveEngine.h"
+#include "mss/core/Str.h"
+#include "mss/media/HwDecPolicy.h"
+#include "mss/settings/Settings.h"
+#include "mss/subtitle/SubtitleParser.h"
+#include "ui/Icons.h"
+#include "ui/Theme.h"
+#include "ui/Widgets.h"
+#include "ui/player/MpvVideoWidget.h"
+#include "ui/player/SeekBar.h"
+#include "ui/player/SubtitleOverlay.h"
+
+namespace mss::ui {
+namespace {
+constexpr int kHudTimeoutMs = 2600;
+}
+
+// ------------------------------------------------------------------- bridge
+void EngineBridge::onSnapshot(const PlayerSnapshot& snapshot) {
+    QMetaObject::invokeMethod(this, [this, snapshot] { emit snapshotReady(snapshot); }, Qt::QueuedConnection);
+}
+
+void EngineBridge::onTracksChanged(const std::vector<TrackInfo>&) {
+    QMetaObject::invokeMethod(this, [this] { emit tracksChanged(); }, Qt::QueuedConnection);
+}
+
+void EngineBridge::onError(const EngineError& error) {
+    const QString message = QString::fromStdString(error.message);
+    const bool fatal = error.fatal;
+    QMetaObject::invokeMethod(this, [this, message, fatal] { emit engineError(message, fatal); }, Qt::QueuedConnection);
+}
+
+void EngineBridge::onEnded(EndReason reason) {
+    const int value = static_cast<int>(reason);
+    QMetaObject::invokeMethod(this, [this, value] { emit playbackEnded(value); }, Qt::QueuedConnection);
+}
+
+// --------------------------------------------------------------- PlayerPage
+PlayerPage::PlayerPage(app::Application& app, QWidget* parent) : QWidget(parent), app_(app) {
+    setObjectName(QStringLiteral("PlayerPage"));
+    setAutoFillBackground(true);
+    setMouseTracking(true);
+    setFocusPolicy(Qt::StrongFocus);
+
+    bridge_ = new EngineBridge(this);
+    app_.engine().setObserver(bridge_);
+
+    buildUi();
+
+    connect(bridge_, &EngineBridge::snapshotReady, this, &PlayerPage::applySnapshot);
+    connect(bridge_, &EngineBridge::tracksChanged, this, &PlayerPage::refreshTracks);
+    connect(bridge_, &EngineBridge::engineError, this, [this](const QString& message, bool fatal) {
+        if (errorLabel_) {
+            errorLabel_->setText(message);
+            errorOverlay_->setVisible(true);
+        }
+        emit toastRequested(app_.text("failed"), message, fatal);
+    });
+    connect(bridge_, &EngineBridge::playbackEnded, this, [this](int reason) {
+        // Auto-advance through the queue according to the repeat rules.
+        const EndAction action = app_.playback().onEnded();
+        if (action == EndAction::RepeatCurrent) {
+            playPath(currentPath_, 0.0);
+        } else if (action == EndAction::Advance || action == EndAction::LoopQueue) {
+            if (app_.playback().advance(true)) {
+                const PlaybackEntry* next = app_.playback().current();
+                if (next) playPath(QString::fromStdString(next->path), 0.0);
+            }
+        } else if (reason == static_cast<int>(EndReason::Eof)) {
+            emit exitRequested();
+        }
+    });
+
+    hudTimer_ = new QTimer(this);
+    hudTimer_->setSingleShot(true);
+    hudTimer_->setInterval(kHudTimeoutMs);
+    connect(hudTimer_, &QTimer::timeout, this, [this] {
+        if (snapshot_.state == PlaybackState::Playing && !compact_) {
+            hudVisible_ = false;
+            if (hudTop_) hudTop_->setVisible(false);
+            if (hudBottom_) hudBottom_->setVisible(false);
+            if (centerPlay_) centerPlay_->setVisible(false);
+        }
+    });
+}
+
+QString PlayerPage::formatTime(double seconds) const {
+    return QString::fromStdString(str::formatClock(seconds, snapshot_.durationSec >= 3600.0));
+}
+
+void PlayerPage::buildUi() {
+    auto* root = new QVBoxLayout(this);
+    root->setContentsMargins(0, 0, 0, 0);
+    root->setSpacing(0);
+
+    auto* stage = new QWidget(this);
+    stage->setObjectName(QStringLiteral("PlayerStage"));
+    stage->setStyleSheet(QStringLiteral("QWidget#PlayerStage { background: #000000; }"));
+    auto* stageLayout = new QVBoxLayout(stage);
+    stageLayout->setContentsMargins(0, 0, 0, 0);
+
+    video_ = new MpvVideoWidget(stage);
+    video_->setPlaceholderText(QString::fromStdString(app_.text("noVideoSub").toStdString()));
+    stageLayout->addWidget(video_);
+    video_->lower();
+
+    overlay_ = new SubtitleOverlay(stage);
+    overlay_->setStyle(app_.settings().subtitle);
+    overlay_->raise();
+
+    // ---- top bar -------------------------------------------------------
+    hudTop_ = new QWidget(stage);
+    hudTop_->setObjectName(QStringLiteral("HudTop"));
+    hudTop_->setStyleSheet(QStringLiteral("QWidget#HudTop { background: transparent; }"));
+    auto* topLayout = new QHBoxLayout(hudTop_);
+    topLayout->setContentsMargins(12, 8, 12, 8);
+    topLayout->setSpacing(10);
+
+    auto* back = new IconBtn(QStringLiteral("chevL"), app_.text("back"), 18, hudTop_);
+    connect(back, &QToolButton::clicked, this, &PlayerPage::exitRequested);
+    topLayout->addWidget(back);
+
+    auto* titleBox = new QVBoxLayout();
+    titleBox->setSpacing(1);
+    titleLabel_ = new QLabel(hudTop_);
+    titleLabel_->setFont(Theme::instance().uiFont(13, QFont::DemiBold));
+    titleLabel_->setStyleSheet(QStringLiteral("color:%1;").arg(Theme::hex(Theme::instance().colors().txt)));
+    metaLabel_ = new QLabel(hudTop_);
+    metaLabel_->setFont(Theme::instance().monoFont(9));
+    metaLabel_->setStyleSheet(QStringLiteral("color:%1;").arg(Theme::hex(Theme::instance().colors().mut2)));
+    titleBox->addWidget(titleLabel_);
+    titleBox->addWidget(metaLabel_);
+    topLayout->addLayout(titleBox, 1);
+
+    auto* offline = new QLabel(app_.text("offline"), hudTop_);
+    offline->setFont(Theme::instance().monoFont(9));
+    offline->setStyleSheet(QStringLiteral("color:%1;").arg(Theme::hex(Theme::instance().colors().amber)));
+    topLayout->addWidget(offline);
+
+    auto* miniBtn = new IconBtn(QStringLiteral("mini"), app_.text("mini"), 15, hudTop_);
+    connect(miniBtn, &QToolButton::clicked, this, &PlayerPage::miniRequested);
+    topLayout->addWidget(miniBtn);
+    auto* fullBtn = new IconBtn(QStringLiteral("expand"), app_.text("fullscreen"), 15, hudTop_);
+    connect(fullBtn, &QToolButton::clicked, this, &PlayerPage::fullscreenRequested);
+    topLayout->addWidget(fullBtn);
+
+    // ---- center play ---------------------------------------------------
+    centerPlay_ = new QWidget(stage);
+    auto* centerLayout = new QHBoxLayout(centerPlay_);
+    centerLayout->setContentsMargins(0, 0, 0, 0);
+    centerLayout->addStretch(1);
+    auto* bigPlay = new QPushButton(centerPlay_);
+    bigPlay->setFixedSize(74, 74);
+    bigPlay->setCursor(Qt::PointingHandCursor);
+    bigPlay->setIcon(Icon::icon(QStringLiteral("play"), 28, Theme::instance().colors().amber));
+    bigPlay->setIconSize(QSize(28, 28));
+    bigPlay->setStyleSheet(QStringLiteral(
+                               "QPushButton { background: rgba(0,0,0,0.55); border: 1px solid %1; }"
+                               "QPushButton:hover { background: %1; }")
+                               .arg(Theme::hex(Theme::instance().colors().amber)));
+    connect(bigPlay, &QPushButton::clicked, this, &PlayerPage::togglePlayPause);
+    centerLayout->addWidget(bigPlay, 0, Qt::AlignCenter);
+    centerLayout->addStretch(1);
+
+    // ---- bottom HUD ----------------------------------------------------
+    hudBottom_ = new QWidget(stage);
+    auto* bottomLayout = new QVBoxLayout(hudBottom_);
+    bottomLayout->setContentsMargins(14, 10, 14, 8);
+    bottomLayout->setSpacing(4);
+
+    seekBar_ = new SeekBar(hudBottom_);
+    seekBar_->setPreviewProvider([this](double time) -> QPixmap {
+        if (currentPath_.isEmpty()) return {};
+        const std::string path = app_.thumbnails().thumbnail(currentPath_.toStdString(), time, 240);
+        return path.empty() ? QPixmap() : QPixmap(QString::fromStdString(path));
+    });
+    connect(seekBar_, &SeekBar::seekRequested, this, &PlayerPage::seekTo);
+    connect(seekBar_, &SeekBar::scrubStarted, this, [this] { hudTimer_->stop(); });
+    connect(seekBar_, &SeekBar::scrubFinished, this, [this] { pokeHud(); });
+    bottomLayout->addWidget(seekBar_);
+
+    auto* controls = new QHBoxLayout();
+    controls->setSpacing(6);
+    auto* prev = new IconBtn(QStringLiteral("prev"), app_.text("prev"), 16, hudBottom_);
+    connect(prev, &QToolButton::clicked, this, [this] {
+        if (app_.playback().back(true)) {
+            const PlaybackEntry* entry = app_.playback().current();
+            if (entry) playPath(QString::fromStdString(entry->path), 0.0);
+        }
+    });
+    controls->addWidget(prev);
+
+    auto* rew = new IconBtn(QStringLiteral("rew"), app_.text("seekBack"), 16, hudBottom_);
+    connect(rew, &QToolButton::clicked, this, [this] { seekBy(-10.0); });
+    controls->addWidget(rew);
+
+    playButton_ = new QPushButton(hudBottom_);
+    playButton_->setFixedSize(36, 36);
+    playButton_->setCursor(Qt::PointingHandCursor);
+    playButton_->setIcon(Icon::icon(QStringLiteral("play"), 16, Theme::instance().colors().ink));
+    playButton_->setStyleSheet(QStringLiteral("QPushButton { background: %1; border: none; } QPushButton:hover { background: %2; }")
+                                   .arg(Theme::hex(Theme::instance().colors().amber),
+                                        Theme::hex(Theme::instance().colors().amber2)));
+    connect(playButton_, &QPushButton::clicked, this, &PlayerPage::togglePlayPause);
+    controls->addWidget(playButton_);
+
+    auto* fwd = new IconBtn(QStringLiteral("fwd"), app_.text("seekFwd"), 16, hudBottom_);
+    connect(fwd, &QToolButton::clicked, this, [this] { seekBy(10.0); });
+    controls->addWidget(fwd);
+
+    auto* next = new IconBtn(QStringLiteral("next"), app_.text("next"), 16, hudBottom_);
+    connect(next, &QToolButton::clicked, this, [this] {
+        if (app_.playback().advance(true)) {
+            const PlaybackEntry* entry = app_.playback().current();
+            if (entry) playPath(QString::fromStdString(entry->path), 0.0);
+        }
+    });
+    controls->addWidget(next);
+
+    timeLabel_ = new QLabel(QStringLiteral("0:00"), hudBottom_);
+    timeLabel_->setFont(Theme::instance().monoFont(11));
+    timeLabel_->setStyleSheet(QStringLiteral("color:%1;").arg(Theme::hex(Theme::instance().colors().amber)));
+    durationLabel_ = new QLabel(QStringLiteral("/ 0:00"), hudBottom_);
+    durationLabel_->setFont(Theme::instance().monoFont(11));
+    durationLabel_->setStyleSheet(QStringLiteral("color:%1;").arg(Theme::hex(Theme::instance().colors().mut)));
+    controls->addSpacing(8);
+    controls->addWidget(timeLabel_);
+    controls->addWidget(durationLabel_);
+    controls->addStretch(1);
+
+    auto* muteBtn = new IconBtn(QStringLiteral("volume"), app_.text("mute"), 16, hudBottom_);
+    connect(muteBtn, &QToolButton::clicked, this, &PlayerPage::toggleMute);
+    controls->addWidget(muteBtn);
+    volumeSlider_ = new QSlider(Qt::Horizontal, hudBottom_);
+    volumeSlider_->setRange(0, 100);
+    volumeSlider_->setValue(static_cast<int>(app_.settings().volume * 100));
+    volumeSlider_->setFixedWidth(84);
+    connect(volumeSlider_, &QSlider::valueChanged, this, [this](int value) { setVolume(value / 100.0); });
+    controls->addWidget(volumeSlider_);
+
+    auto* speedBtn = new QPushButton(QStringLiteral("1.0×"), hudBottom_);
+    speedBtn->setProperty("kind", "bare");
+    speedBtn->setFont(Theme::instance().monoFont(10));
+    auto* speedMenu = new QMenu(speedBtn);
+    for (const double rate : {0.5, 0.75, 1.0, 1.25, 1.5, 2.0}) {
+        auto* action = speedMenu->addAction(QStringLiteral("%1×").arg(rate));
+        connect(action, &QAction::triggered, this, [this, rate, speedBtn] {
+            app_.engine().setSpeed(rate);
+            app_.settings().speed = rate;
+            speedBtn->setText(QStringLiteral("%1×").arg(rate));
+        });
+    }
+    speedBtn->setMenu(speedMenu);
+    controls->addWidget(speedBtn);
+
+    auto* subsBtn = new IconBtn(QStringLiteral("subs"), app_.text("subtitles"), 16, hudBottom_);
+    connect(subsBtn, &QToolButton::clicked, this, [this] { showPanel(1); });
+    controls->addWidget(subsBtn);
+    auto* audioBtn = new IconBtn(QStringLiteral("volume"), app_.text("audio"), 16, hudBottom_);
+    connect(audioBtn, &QToolButton::clicked, this, [this] { showPanel(2); });
+    controls->addWidget(audioBtn);
+    auto* pictureBtn = new IconBtn(QStringLiteral("gauge"), app_.text("picture"), 16, hudBottom_);
+    connect(pictureBtn, &QToolButton::clicked, this, [this] { showPanel(0); });
+    controls->addWidget(pictureBtn);
+    auto* infoBtn = new IconBtn(QStringLiteral("info"), app_.text("info"), 16, hudBottom_);
+    connect(infoBtn, &QToolButton::clicked, this, [this] { showPanel(3); });
+    controls->addWidget(infoBtn);
+    auto* shotBtn = new IconBtn(QStringLiteral("camera"), app_.text("screenshot"), 16, hudBottom_);
+    connect(shotBtn, &QToolButton::clicked, this, &PlayerPage::takeScreenshot);
+    controls->addWidget(shotBtn);
+    auto* cinemaBtn = new IconBtn(QStringLiteral("theatre"), app_.text("theatre"), 16, hudBottom_);
+    connect(cinemaBtn, &QToolButton::clicked, this, &PlayerPage::toggleCinema);
+    controls->addWidget(cinemaBtn);
+
+    bottomLayout->addLayout(controls);
+
+    // ---- quick settings panel -----------------------------------------
+    panel_ = buildQuickPanel();
+    panel_->setParent(stage);
+    panel_->hide();
+
+    // ---- error overlay -------------------------------------------------
+    errorOverlay_ = new QWidget(stage);
+    errorOverlay_->setStyleSheet(QStringLiteral("background: rgba(0,0,0,0.86);"));
+    auto* errorLayout = new QVBoxLayout(errorOverlay_);
+    errorLayout->addStretch(1);
+    auto* errorTitle = new QLabel(app_.text("failed"), errorOverlay_);
+    errorTitle->setAlignment(Qt::AlignCenter);
+    errorTitle->setFont(Theme::instance().displayFont(15, QFont::DemiBold));
+    errorTitle->setStyleSheet(QStringLiteral("color:%1;").arg(Theme::hex(Theme::instance().colors().danger)));
+    errorLabel_ = new QLabel(errorOverlay_);
+    errorLabel_->setAlignment(Qt::AlignCenter);
+    errorLabel_->setWordWrap(true);
+    errorLabel_->setFont(Theme::instance().uiFont(12));
+    errorLabel_->setStyleSheet(QStringLiteral("color:%1;").arg(Theme::hex(Theme::instance().colors().mut)));
+    auto* dismiss = new Btn(app_.text("dismiss"), Btn::Default, errorOverlay_);
+    connect(dismiss, &QPushButton::clicked, this, [this] { errorOverlay_->hide(); });
+    auto* errorButtons = new QHBoxLayout();
+    errorButtons->addStretch(1);
+    errorButtons->addWidget(dismiss);
+    errorButtons->addStretch(1);
+    errorLayout->addWidget(errorTitle);
+    errorLayout->addWidget(errorLabel_);
+    errorLayout->addSpacing(12);
+    errorLayout->addLayout(errorButtons);
+    errorLayout->addStretch(1);
+    errorOverlay_->hide();
+
+    stageLayout->addWidget(hudTop_, 0, Qt::AlignTop);
+    hudTop_->raise();
+    hudBottom_->raise();
+    centerPlay_->raise();
+    errorOverlay_->raise();
+
+    root->addWidget(stage, 1);
+
+    connect(&app_, &app::Application::libraryChanged, this, [this] {
+        if (currentPath_.isEmpty()) return;
+        const auto record = app_.repository().findByPath(currentPath_.toStdString());
+        if (record) currentMediaId_ = record->id;
+    });
+}
+
+QWidget* PlayerPage::buildQuickPanel() {
+    auto* panel = new QFrame(this);
+    panel->setObjectName(QStringLiteral("Card"));
+    panel->setFixedWidth(330);
+    auto* layout = new QVBoxLayout(panel);
+    layout->setContentsMargins(14, 12, 14, 12);
+    layout->setSpacing(8);
+
+    auto* header = new QHBoxLayout();
+    auto* title = new QLabel(app_.text("settings"), panel);
+    title->setFont(Theme::instance().monoFont(9));
+    title->setStyleSheet(QStringLiteral("color:%1; letter-spacing:1.4px;").arg(Theme::hex(Theme::instance().colors().mut2)));
+    header->addWidget(title);
+    header->addStretch(1);
+    auto* close = new IconBtn(QStringLiteral("x"), app_.text("close"), 13, panel);
+    connect(close, &QToolButton::clicked, this, [this] { hidePanel(); });
+    header->addWidget(close);
+    layout->addLayout(header);
+
+    panelStack_ = new QStackedWidget(panel);
+    panelStack_->addWidget(buildPicturePanel());
+    panelStack_->addWidget(buildSubtitlePanel());
+    panelStack_->addWidget(buildAudioPanel());
+    panelStack_->addWidget(buildInfoPanel());
+    layout->addWidget(panelStack_, 1);
+    return panel;
+}
+
+QWidget* PlayerPage::buildPicturePanel() {
+    auto* page = new QWidget(this);
+    auto* layout = new QVBoxLayout(page);
+    layout->setContentsMargins(0, 0, 0, 0);
+    layout->setSpacing(6);
+    layout->addWidget(new SectionHead(app_.text("picture"), app_.text("enhancements")));
+
+    auto addKnob = [&](const QString& label, double min, double max, double value, bool on,
+                       std::function<void(double, bool)> apply) {
+        auto* row = new KnobRow(label, min, max, value, {}, page);
+        row->setEnabledKnob(on);
+        connect(row, &KnobRow::valueChanged, this, [apply, row](double v) { apply(v, row->knobEnabled()); });
+        connect(row, &KnobRow::toggled, this, [apply, row](bool enabled) { apply(row->value(), enabled); });
+        layout->addWidget(row);
+    };
+
+    const auto& effects = app_.settings().effects;
+    addKnob(app_.text("sharpen"), 0, 100, effects.sharpen.value, effects.sharpen.enabled,
+            [this](double v, bool on) { app_.settings().effects.sharpen = {on, v}; applyPicture(); });
+    addKnob(app_.text("denoise"), 0, 100, effects.denoise.value, effects.denoise.enabled,
+            [this](double v, bool on) { app_.settings().effects.denoise = {on, v}; applyPicture(); });
+    addKnob(app_.text("deband"), 0, 100, effects.deband.value, effects.deband.enabled,
+            [this](double v, bool on) { app_.settings().effects.deband = {on, v}; applyPicture(); });
+    addKnob(app_.text("brightness"), -100, 100, effects.brightness.value, effects.brightness.enabled,
+            [this](double v, bool on) { app_.settings().effects.brightness = {on, v}; applyPicture(); });
+    addKnob(app_.text("contrast"), -100, 100, effects.contrast.value, effects.contrast.enabled,
+            [this](double v, bool on) { app_.settings().effects.contrast = {on, v}; applyPicture(); });
+    addKnob(app_.text("saturation"), -100, 100, effects.saturation.value, effects.saturation.enabled,
+            [this](double v, bool on) { app_.settings().effects.saturation = {on, v}; applyPicture(); });
+    addKnob(app_.text("gamma"), -100, 100, effects.gamma.value, effects.gamma.enabled,
+            [this](double v, bool on) { app_.settings().effects.gamma = {on, v}; applyPicture(); });
+
+    layout->addStretch(1);
+    auto* adaptive = new QLabel(page);
+    adaptive->setWordWrap(true);
+    adaptive->setFont(Theme::instance().uiFont(11));
+    adaptive->setStyleSheet(QStringLiteral("color:%1;").arg(Theme::hex(Theme::instance().colors().mut2)));
+    adaptive->setText(app_.text("autoPictureNote"));
+    layout->addWidget(adaptive);
+    return page;
+}
+
+QWidget* PlayerPage::buildSubtitlePanel() {
+    auto* page = new QWidget(this);
+    auto* layout = new QVBoxLayout(page);
+    layout->setContentsMargins(0, 0, 0, 0);
+    layout->setSpacing(6);
+    layout->addWidget(new SectionHead(app_.text("subtitles"), app_.text("subDelay")));
+
+    auto* load = new Btn(app_.text("loadSub"), Btn::Default, page);
+    connect(load, &QPushButton::clicked, this, [this] {
+        const QString path = QFileDialog::getOpenFileName(this, app_.text("loadSub"), {},
+                                                          QStringLiteral("Subtitles (*.srt *.ass *.ssa *.vtt)"));
+        if (path.isEmpty()) return;
+        int trackId = -1;
+        std::string error;
+        if (app_.engine().addSubtitleFile(path.toStdString(), {}, trackId, error)) {
+            auto parsed = sub::parseFile(path.toStdString());
+            if (parsed) {
+                primaryCues_ = parsed.value().cues;
+                overlay_->setPrimaryTrack(primaryCues_, subtitleDelay_);
+                emit toastRequested(app_.text("subFound"), QFileInfo(path).fileName(), false);
+            }
+        } else {
+            emit toastRequested(app_.text("failed"), QString::fromStdString(error), true);
+        }
+    });
+    layout->addWidget(load);
+
+    auto addKnob = [&](const QString& label, double min, double max, double value,
+                       std::function<void(double)> apply) {
+        auto* row = new KnobRow(label, min, max, value, {}, page);
+        connect(row, &KnobRow::valueChanged, this, [apply](double v) { apply(v); });
+        layout->addWidget(row);
+    };
+    addKnob(app_.text("subSize"), 12, 120, app_.settings().subtitle.size, [this](double v) {
+        app_.settings().subtitle.size = static_cast<int>(v);
+        applySubtitleStyle();
+    });
+    addKnob(app_.text("subOutline"), 0, 8, app_.settings().subtitle.outline, [this](double v) {
+        app_.settings().subtitle.outline = static_cast<int>(v);
+        applySubtitleStyle();
+    });
+    addKnob(app_.text("subDelay"), -20, 20, app_.settings().subtitle.delaySec, [this](double v) {
+        subtitleDelay_ = v;
+        app_.settings().subtitle.delaySec = v;
+        app_.engine().setSubtitleDelay(v);
+        overlay_->setPrimaryTrack(primaryCues_, subtitleDelay_);
+        overlay_->setSecondaryTrack(secondaryCues_, subtitleDelay_);
+    });
+    addKnob(app_.text("subPosition"), 0, 300, app_.settings().subtitle.offset, [this](double v) {
+        app_.settings().subtitle.offset = static_cast<int>(v);
+        applySubtitleStyle();
+    });
+
+    auto* dirRow = new QHBoxLayout();
+    dirRow->addWidget(new QLabel(app_.text("subDir"), page));
+    auto* autoBtn = new Chip(QStringLiteral("Auto"), page);
+    auto* rtlBtn = new Chip(QStringLiteral("RTL"), page);
+    auto* ltrBtn = new Chip(QStringLiteral("LTR"), page);
+    autoBtn->setChecked(app_.settings().subtitle.direction == "auto");
+    rtlBtn->setChecked(app_.settings().subtitle.direction == "rtl");
+    ltrBtn->setChecked(app_.settings().subtitle.direction == "ltr");
+    for (auto* chip : {autoBtn, rtlBtn, ltrBtn}) {
+        dirRow->addWidget(chip);
+        connect(chip, &QPushButton::clicked, this, [this, chip, autoBtn, rtlBtn, ltrBtn] {
+            autoBtn->setChecked(chip == autoBtn);
+            rtlBtn->setChecked(chip == rtlBtn);
+            ltrBtn->setChecked(chip == ltrBtn);
+            app_.settings().subtitle.direction = chip == autoBtn ? "auto" : chip == rtlBtn ? "rtl" : "ltr";
+            applySubtitleStyle();
+        });
+    }
+    dirRow->addStretch(1);
+    layout->addLayout(dirRow);
+
+    auto* secondary = new Btn(app_.text("compare"), Btn::Default, page);
+    secondary->setToolTip(QStringLiteral("Show a second subtitle track under the first"));
+    connect(secondary, &QPushButton::clicked, this, [this] {
+        const auto subtitleTracks = tracks_;
+        int count = 0;
+        for (const auto& track : subtitleTracks) {
+            if (track.type != TrackType::Subtitle) continue;
+            ++count;
+        }
+        if (count < 2) {
+            emit toastRequested(app_.text("subNone"), app_.text("loadSub"), true);
+            return;
+        }
+        // Pick the first subtitle track that is not the active one.
+        int activeId = -1;
+        for (const auto& track : subtitleTracks) {
+            if (track.type == TrackType::Subtitle && track.selected) activeId = track.id;
+        }
+        for (const auto& track : subtitleTracks) {
+            if (track.type == TrackType::Subtitle && track.id != activeId) {
+                app_.engine().setSecondarySubtitle(track.id);
+                emit toastRequested(app_.text("subtitles"), QStringLiteral("%1 + %2").arg(track.lang.c_str(), track.title.c_str()), false);
+                break;
+            }
+        }
+    });
+    layout->addWidget(secondary);
+    layout->addStretch(1);
+    return page;
+}
+
+QWidget* PlayerPage::buildAudioPanel() {
+    auto* page = new QWidget(this);
+    auto* layout = new QVBoxLayout(page);
+    layout->setContentsMargins(0, 0, 0, 0);
+    layout->setSpacing(6);
+    layout->addWidget(new SectionHead(app_.text("audio"), app_.text("audioTrack")));
+
+    auto* trackList = new QVBoxLayout();
+    for (const auto& track : tracks_) {
+        if (track.type != TrackType::Audio) continue;
+        auto* button = new Btn(QStringLiteral("%1 · %2").arg(QString::fromStdString(track.lang),
+                                                             QString::fromStdString(track.title)),
+                               track.selected ? Btn::Primary : Btn::Default, page);
+        connect(button, &QPushButton::clicked, this, [this, track] { app_.engine().setAudioTrack(track.id); });
+        trackList->addWidget(button);
+    }
+    layout->addLayout(trackList);
+
+    auto* delay = new KnobRow(app_.text("audioDelay"), -5, 5, app_.settings().audioDelaySec, "s", page);
+    connect(delay, &KnobRow::valueChanged, this, [this](double v) {
+        app_.settings().audioDelaySec = v;
+        AudioSettings audio;
+        audio.volume = app_.settings().volume;
+        audio.muted = app_.settings().muted;
+        audio.speed = app_.settings().speed;
+        audio.audioDelaySec = v;
+        audio.eq = app_.settings().eq;
+        audio.bassDb = app_.settings().bassDb;
+        audio.trebleDb = app_.settings().trebleDb;
+        audio.normalize = app_.settings().normalize;
+        audio.dialogueBoost = app_.settings().dialogueBoost;
+        app_.engine().setAudioSettings(audio);
+    });
+    layout->addWidget(delay);
+    layout->addStretch(1);
+    return page;
+}
+
+QWidget* PlayerPage::buildInfoPanel() {
+    auto* page = new QWidget(this);
+    auto* layout = new QVBoxLayout(page);
+    layout->setContentsMargins(0, 0, 0, 0);
+    layout->setSpacing(4);
+    layout->addWidget(new SectionHead(app_.text("info"), app_.text("measured")));
+
+    auto* grid = new QGridLayout();
+    grid->setHorizontalSpacing(10);
+    grid->setVerticalSpacing(3);
+    int row = 0;
+    auto add = [&](const QString& key, const QString& value) {
+        auto* k = new QLabel(key, page);
+        k->setFont(Theme::instance().uiFont(11));
+        k->setStyleSheet(QStringLiteral("color:%1;").arg(Theme::hex(Theme::instance().colors().mut)));
+        auto* v = new QLabel(value, page);
+        v->setFont(Theme::instance().monoFont(11));
+        v->setStyleSheet(QStringLiteral("color:%1;").arg(Theme::hex(Theme::instance().colors().txt)));
+        grid->addWidget(k, row, 0);
+        grid->addWidget(v, row, 1);
+        ++row;
+    };
+    add(app_.text("file"), QFileInfo(currentPath_).fileName());
+    add(app_.text("resolution"), QStringLiteral("%1×%2").arg(snapshot_.width).arg(snapshot_.height));
+    add(app_.text("fps"), QString::number(snapshot_.fps, 'f', 3));
+    add(app_.text("duration"), formatTime(snapshot_.durationSec));
+    add(app_.text("decoder"), QString::fromStdString(media::HwDecPolicy::describe(snapshot_.hwdecActive)));
+    add(app_.text("dropped"), QString::number(snapshot_.droppedFrames));
+    add(app_.text("engine"), QString::fromStdString(app_.engine().backendName()));
+    layout->addLayout(grid);
+    layout->addStretch(1);
+    return page;
+}
+
+void PlayerPage::showPanel(int index) {
+    if (!panel_) return;
+    panelStack_->setCurrentIndex(index);
+    panel_->show();
+    panel_->raise();
+    panel_->setGeometry(width() - 344, 54, 330, height() - 120);
+}
+
+void PlayerPage::hidePanel() {
+    if (panel_) panel_->hide();
+}
+
+void PlayerPage::applyPicture() {
+    PictureSettings picture;
+    const auto& effects = app_.settings().effects;
+    picture.sharpen = {effects.sharpen.enabled, effects.sharpen.value};
+    picture.edge = {effects.edge.enabled, effects.edge.value};
+    picture.denoise = {effects.denoise.enabled, effects.denoise.value};
+    picture.deband = {effects.deband.enabled, effects.deband.value};
+    picture.brightness = {effects.brightness.enabled, effects.brightness.value};
+    picture.contrast = {effects.contrast.enabled, effects.contrast.value};
+    picture.saturation = {effects.saturation.enabled, effects.saturation.value};
+    picture.gamma = {effects.gamma.enabled, effects.gamma.value};
+    picture.fit = app_.settings().fit;
+    picture.zoom = app_.settings().zoom;
+    app_.engine().setPicture(picture);
+}
+
+void PlayerPage::applySubtitleStyle() {
+    overlay_->setStyle(app_.settings().subtitle);
+    app_.saveSettings();
+}
+
+void PlayerPage::updateContentRect() {
+    if (!overlay_ || !video_) return;
+    overlay_->setGeometry(video_->geometry());
+    overlay_->setContentRect(video_->rect());
+    if (panel_ && panel_->isVisible()) panel_->setGeometry(width() - 344, 54, 330, height() - 120);
+    if (errorOverlay_) errorOverlay_->setGeometry(video_->geometry());
+}
+
+void PlayerPage::resizeEvent(QResizeEvent* event) {
+    QWidget::resizeEvent(event);
+    if (hudTop_) hudTop_->setGeometry(0, 0, width(), 56);
+    if (hudBottom_) hudBottom_->setGeometry(0, height() - 108, width(), 108);
+    if (centerPlay_) centerPlay_->setGeometry(0, 0, width(), height());
+    updateContentRect();
+}
+
+void PlayerPage::mouseMoveEvent(QMouseEvent*) { pokeHud(); }
+
+void PlayerPage::mouseDoubleClickEvent(QMouseEvent*) { emit fullscreenRequested(); }
+
+void PlayerPage::enterEvent(QEnterEvent*) { pokeHud(); }
+
+void PlayerPage::leaveEvent(QEvent*) { hudTimer_->start(); }
+
+void PlayerPage::pokeHud() {
+    hudVisible_ = true;
+    if (hudTop_) hudTop_->setVisible(true);
+    if (hudBottom_) hudBottom_->setVisible(true);
+    if (centerPlay_) centerPlay_->setVisible(!isPlaying());
+    if (!compact_) hudTimer_->start();
+}
+
+void PlayerPage::playPath(const QString& path, double startPosition) {
+    currentPath_ = path;
+    const auto record = app_.repository().findByPath(path.toStdString());
+    currentMediaId_ = record ? record->id : 0;
+    title_ = record ? QString::fromStdString(record->displayTitle()) : QFileInfo(path).fileName();
+    emit titleChanged(title_);
+    if (titleLabel_) titleLabel_->setText(title_);
+    errorOverlay_->hide();
+    sidecarsLoaded_ = false;
+    loopAActive_ = false;
+    loopA_ = 0.0;
+    seekBar_->setLoopRange(std::nullopt, std::nullopt);
+
+    const auto& settings = app_.settings();
+    auto* engine = &app_.engine();
+    if (!engine->isAvailable()) {
+        errorLabel_->setText(QStringLiteral("libmpv runtime not found. Place mpv-2.dll next to mss-player.exe."));
+        errorOverlay_->setVisible(true);
+        return;
+    }
+    engine->setHwDec(settings.hwdec);
+    engine->setVolume(settings.volume);
+    engine->setMuted(settings.muted);
+    engine->setSubtitleDelay(settings.subtitle.delaySec);
+    subtitleDelay_ = settings.subtitle.delaySec;
+    applyPicture();
+
+    std::string error;
+    if (!engine->open(path.toStdString(), startPosition, error)) {
+        errorLabel_->setText(QString::fromStdString(error));
+        errorOverlay_->setVisible(true);
+        return;
+    }
+    engine->play();
+    video_->attach(engine->nativeHandle());
+    overlay_->clearTracks();
+    pokeHud();
+}
+
+void PlayerPage::stopPlayback() {
+    app_.engine().stop();
+    app_.engine().setObserver(nullptr);
+    video_->detach();
+    overlay_->clearTracks();
+    currentPath_.clear();
+    title_.clear();
+    currentMediaId_ = 0;
+}
+
+bool PlayerPage::isPlaying() const {
+    return snapshot_.state == PlaybackState::Playing || snapshot_.state == PlaybackState::Buffering;
+}
+
+void PlayerPage::togglePlayPause() {
+    app_.engine().togglePause();
+    pokeHud();
+}
+
+void PlayerPage::seekBy(double deltaSeconds) {
+    app_.engine().seekBy(deltaSeconds);
+    pokeHud();
+}
+
+void PlayerPage::seekTo(double seconds) {
+    app_.engine().seekTo(seconds);
+    pokeHud();
+}
+
+void PlayerPage::stepFrame(int direction) { app_.engine().stepFrame(direction); }
+
+void PlayerPage::setVolume(double volume) {
+    app_.settings().volume = std::min(1.0, std::max(0.0, volume));
+    app_.engine().setVolume(app_.settings().volume);
+    app_.engine().setMuted(false);
+    if (volumeSlider_ && std::abs(volumeSlider_->value() - static_cast<int>(volume * 100)) > 1) {
+        volumeSlider_->setValue(static_cast<int>(volume * 100));
+    }
+}
+
+void PlayerPage::toggleMute() {
+    app_.settings().muted = !app_.settings().muted;
+    app_.engine().setMuted(app_.settings().muted);
+}
+
+void PlayerPage::toggleSubtitles() {
+    if (primaryCues_.empty()) {
+        const auto record = app_.repository().findById(currentMediaId_);
+        if (record && !record->subtitles.empty()) {
+            const auto parsed = sub::parseFile(record->subtitles.front());
+            if (parsed) {
+                primaryCues_ = parsed.value().cues;
+                overlay_->setPrimaryTrack(primaryCues_, subtitleDelay_);
+                overlay_->setEnabled(true);
+                return;
+            }
+        }
+        return;
+    }
+    subtitlesVisible_ = !subtitlesVisible_;
+    overlay_->setEnabled(subtitlesVisible_);
+}
+
+void PlayerPage::cycleAudioTrack() {
+    int currentIndex = -1;
+    std::vector<TrackInfo> audio;
+    for (const auto& track : tracks_) {
+        if (track.type == TrackType::Audio) {
+            audio.push_back(track);
+            if (track.selected) currentIndex = static_cast<int>(audio.size()) - 1;
+        }
+    }
+    if (audio.size() < 2) return;
+    const int nextIndex = (currentIndex + 1) % static_cast<int>(audio.size());
+    app_.engine().setAudioTrack(audio[static_cast<size_t>(nextIndex)].id);
+}
+
+void PlayerPage::cycleSubtitleTrack() {
+    std::vector<TrackInfo> subtitles;
+    int currentIndex = -1;
+    for (const auto& track : tracks_) {
+        if (track.type == TrackType::Subtitle) {
+            subtitles.push_back(track);
+            if (track.selected) currentIndex = static_cast<int>(subtitles.size()) - 1;
+        }
+    }
+    if (subtitles.empty()) return;
+    const int nextIndex = (currentIndex + 1) % (static_cast<int>(subtitles.size()) + 1);
+    if (nextIndex == static_cast<int>(subtitles.size())) {
+        app_.engine().setSubtitleTrack(-1);
+    } else {
+        app_.engine().setSubtitleTrack(subtitles[static_cast<size_t>(nextIndex)].id);
+    }
+}
+
+void PlayerPage::takeScreenshot() {
+    if (currentPath_.isEmpty()) return;
+    const QString path = app_.screenshotPath(QFileInfo(currentPath_).baseName());
+    std::string error;
+    if (app_.engine().captureScreenshot(path.toStdString(), true, error)) {
+        emit toastRequested(app_.text("saved"), QFileInfo(path).fileName(), false);
+    } else {
+        emit toastRequested(app_.text("failed"), QString::fromStdString(error), true);
+    }
+}
+
+void PlayerPage::toggleAbLoop() {
+    if (!loopAActive_) {
+        loopA_ = snapshot_.positionSec;
+        loopAActive_ = true;
+        app_.engine().setLoopRange(loopA_, loopA_);
+        seekBar_->setLoopRange(loopA_, std::nullopt);
+        emit toastRequested(app_.text("abLoop"), formatTime(loopA_), false);
+    } else {
+        const double b = snapshot_.positionSec;
+        if (b > loopA_ + 0.5) {
+            app_.engine().setLoopRange(loopA_, b);
+            seekBar_->setLoopRange(loopA_, b);
+            emit toastRequested(app_.text("abLoop"), QStringLiteral("%1 → %2").arg(formatTime(loopA_), formatTime(b)), false);
+        }
+        loopAActive_ = false;
+    }
+}
+
+void PlayerPage::toggleCinema() { setCinema(!cinema_); }
+
+void PlayerPage::setCinema(bool enabled) {
+    cinema_ = enabled;
+    if (hudTop_) hudTop_->setVisible(!enabled || hudVisible_);
+    emit cinemaChanged(enabled);
+    pokeHud();
+}
+
+void PlayerPage::setCompact(bool compact) {
+    compact_ = compact;
+    if (compact) {
+        if (hudTop_) hudTop_->setVisible(false);
+        if (hudBottom_) hudBottom_->setVisible(false);
+        if (centerPlay_) centerPlay_->setVisible(false);
+        hudTimer_->stop();
+    } else {
+        pokeHud();
+    }
+}
+
+void PlayerPage::refreshTracks() {
+    tracks_ = app_.engine().tracks();
+    if (panelStack_) {
+        // Rebuild the audio page with the current track list.
+        QWidget* audioPage = buildAudioPanel();
+        QWidget* old = panelStack_->widget(2);
+        panelStack_->insertWidget(2, audioPage);
+        panelStack_->removeWidget(old);
+        old->deleteLater();
+    }
+}
+
+void PlayerPage::loadSidecarSubtitles(const QString& mediaPath) {
+    if (sidecarsLoaded_) return;
+    sidecarsLoaded_ = true;
+    const auto files = fs::findSidecarSubtitles(mediaPath.toStdString());
+    if (files.empty()) return;
+    // Prefer an Arabic sidecar, then the first available file.
+    std::string chosen = files.front();
+    for (const auto& file : files) {
+        if (file.find(".ar.") != std::string::npos) {
+            chosen = file;
+            break;
+        }
+    }
+    const auto parsed = sub::parseFile(chosen);
+    if (!parsed) return;
+    primaryCues_ = parsed.value().cues;
+    overlay_->setPrimaryTrack(primaryCues_, subtitleDelay_);
+    overlay_->setEnabled(true);
+    int trackId = -1;
+    std::string error;
+    app_.engine().addSubtitleFile(chosen, {}, trackId, error);
+    emit toastRequested(app_.text("subFound"), QFileInfo(QString::fromStdString(chosen)).fileName(), false);
+}
+
+void PlayerPage::applySnapshot(const PlayerSnapshot& snapshot) {
+    snapshot_ = snapshot;
+
+    if (titleLabel_ && !title_.isEmpty() && titleLabel_->text() != title_) titleLabel_->setText(title_);
+    if (metaLabel_) {
+        const QString resolution = snapshot.width > 0 ? QStringLiteral("%1×%2").arg(snapshot.width).arg(snapshot.height)
+                                                      : app_.text("noVideo");
+        metaLabel_->setText(QStringLiteral("%1 · %2 · %3")
+                                .arg(resolution, QString::fromStdString(media::HwDecPolicy::describe(snapshot.hwdecActive)),
+                                     app_.text("offline")));
+    }
+
+    if (seekBar_) {
+        seekBar_->setDuration(snapshot.durationSec);
+        seekBar_->setPosition(snapshot.positionSec);
+        seekBar_->setBuffered(snapshot.positionSec + snapshot.cachedSec);
+        seekBar_->setSeekEnabled(snapshot.durationSec > 0.0);
+    }
+    if (timeLabel_) timeLabel_->setText(formatTime(snapshot.positionSec));
+    if (durationLabel_) durationLabel_->setText(QStringLiteral("/ %1").arg(formatTime(snapshot.durationSec)));
+    if (overlay_) overlay_->setPosition(snapshot.positionSec);
+    if (playButton_) {
+        playButton_->setIcon(Icon::icon(isPlaying() ? QStringLiteral("pause") : QStringLiteral("play"), 16,
+                                        Theme::instance().colors().ink));
+    }
+    if (centerPlay_) centerPlay_->setVisible(!isPlaying() && !compact_ && snapshot.state != PlaybackState::Idle);
+
+    // Persist progress every ~5 s so a crash never loses more than that.
+    if (currentMediaId_ > 0 && snapshot.durationSec > 0.0 &&
+        std::abs(snapshot.positionSec - lastSavedPosition_) > 5.0) {
+        lastSavedPosition_ = snapshot.positionSec;
+        app_.recordProgress(currentMediaId_, snapshot.positionSec, snapshot.durationSec);
+    }
+
+    if (!sidecarsLoaded_ && snapshot.state != PlaybackState::Idle && !currentPath_.isEmpty()) {
+        loadSidecarSubtitles(currentPath_);
+    }
+    if (snapshot.state == PlaybackState::Ended) hudTimer_->stop();
+}
+
+}  // namespace mss::ui

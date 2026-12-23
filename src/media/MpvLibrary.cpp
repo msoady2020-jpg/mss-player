@@ -1,0 +1,154 @@
+#include "mss/media/MpvLibrary.h"
+
+#include <cstdint>
+#include <type_traits>
+#include <vector>
+
+#include "mss/core/Fs.h"
+#include "mss/core/Log.h"
+
+#if defined(_WIN32)
+#include <windows.h>
+#else
+#include <dlfcn.h>
+#endif
+
+namespace mss::media {
+namespace {
+
+void* openLibrary(const std::string& path) {
+#if defined(_WIN32)
+    const std::wstring wide(path.begin(), path.end());
+    return reinterpret_cast<void*>(LoadLibraryW(wide.c_str()));
+#else
+    return dlopen(path.c_str(), RTLD_NOW | RTLD_LOCAL);
+#endif
+}
+
+void* resolve(void* handle, const char* name) {
+#if defined(_WIN32)
+    return reinterpret_cast<void*>(GetProcAddress(reinterpret_cast<HMODULE>(handle), name));
+#else
+    return dlsym(handle, name);
+#endif
+}
+
+std::string lastLoadError() {
+#if defined(_WIN32)
+    return "LoadLibrary failed (error " + std::to_string(GetLastError()) + ")";
+#else
+    const char* message = dlerror();
+    return message ? message : "dlopen failed";
+#endif
+}
+
+std::string executableSuffix() {
+#if defined(_WIN32)
+    return ".dll";
+#else
+    return "";
+#endif
+}
+
+}  // namespace
+
+MpvLibrary& MpvLibrary::instance() {
+    static MpvLibrary library;
+    return library;
+}
+
+bool MpvLibrary::load(const std::string& explicitPath) {
+    if (handle_) return true;
+    error_.clear();
+
+    std::vector<std::string> candidates;
+    if (!explicitPath.empty()) candidates.push_back(explicitPath);
+#if defined(_WIN32)
+    const std::string dir = fs::executableDir();
+    for (const char* name : {"mpv-2.dll", "libmpv-2.dll", "mpv-1.dll", "libmpv.dll"}) {
+        candidates.push_back(fs::join(dir, name));
+    }
+    for (const char* name : {"mpv-2.dll", "libmpv-2.dll", "mpv-1.dll", "libmpv.dll"}) candidates.push_back(name);
+#elif defined(__APPLE__)
+    const std::string dir = fs::executableDir();
+    candidates.push_back(fs::join(dir, "libmpv.2.dylib"));
+    candidates.push_back("libmpv.2.dylib");
+    candidates.push_back("libmpv.dylib");
+    candidates.push_back("/opt/homebrew/lib/libmpv.dylib");
+    candidates.push_back("/usr/local/lib/libmpv.dylib");
+#else
+    const std::string dir = fs::executableDir();
+    for (const char* name : {"libmpv.so.2", "libmpv.so.1", "libmpv.so"}) {
+        candidates.push_back(fs::join(dir, name));
+        candidates.push_back(name);
+    }
+    candidates.push_back("/usr/lib/x86_64-linux-gnu/libmpv.so.2");
+    candidates.push_back("/usr/local/lib/libmpv.so");
+#endif
+
+    for (const auto& candidate : candidates) {
+        void* handle = openLibrary(candidate);
+        if (!handle) continue;
+        handle_ = handle;
+        path_ = candidate;
+        break;
+    }
+    if (!handle_) {
+        error_ = "libmpv not found (" + lastLoadError() + "). Place mpv-2.dll beside the executable.";
+        logError("mpv", error_);
+        return false;
+    }
+
+    auto bind = [&](auto& slot, const char* name) {
+        slot = reinterpret_cast<std::decay_t<decltype(slot)>>(resolve(handle_, name));
+        return slot != nullptr;
+    };
+
+    bool ok = true;
+    ok &= bind(create, "mpv_create");
+    ok &= bind(initialize, "mpv_initialize");
+    ok &= bind(terminateDestroy, "mpv_terminate_destroy");
+    ok &= bind(setOptionString, "mpv_set_option_string");
+    ok &= bind(setPropertyString, "mpv_set_property_string");
+    ok &= bind(setProperty, "mpv_set_property");
+    ok &= bind(getProperty, "mpv_get_property");
+    ok &= bind(getPropertyString, "mpv_get_property_string");
+    ok &= bind(command, "mpv_command");
+    ok &= bind(observeProperty, "mpv_observe_property");
+    ok &= bind(unobserveProperty, "mpv_unobserve_property");
+    ok &= bind(waitEvent, "mpv_wait_event");
+    ok &= bind(requestLogMessages, "mpv_request_log_messages");
+    ok &= bind(errorString, "mpv_error_string");
+    ok &= bind(clientApiVersion, "mpv_client_api_version");
+    ok &= bind(free, "mpv_free");
+
+    // Optional render API; absence only downgrades the video output path.
+    bind(renderContextCreate, "mpv_render_context_create");
+    bind(renderContextSetUpdateCallback, "mpv_render_context_set_update_callback");
+    bind(renderContextUpdate, "mpv_render_context_update");
+    bind(renderContextRender, "mpv_render_context_render");
+    bind(renderContextReportSwap, "mpv_render_context_report_swap");
+    bind(renderContextFree, "mpv_render_context_free");
+
+    if (!ok) {
+        error_ = "libmpv is missing required client API symbols: " + path_;
+        logError("mpv", error_);
+#if defined(_WIN32)
+        FreeLibrary(reinterpret_cast<HMODULE>(handle_));
+#else
+        dlclose(handle_);
+#endif
+        handle_ = nullptr;
+        return false;
+    }
+
+    if (clientApiVersion) {
+        const unsigned long version = clientApiVersion();
+        const unsigned long major = version >> 16;
+        version_ = std::to_string(major) + "." + std::to_string(version & 0xFFFF);
+    }
+    logInfo("mpv", "loaded libmpv " + version_ + " from " + path_);
+    return true;
+}
+
+}  // namespace mss::media

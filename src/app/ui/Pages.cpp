@@ -1,0 +1,716 @@
+#include "ui/Pages.h"
+
+#include <QCheckBox>
+#include <QComboBox>
+#include <QFileDialog>
+#include <QHBoxLayout>
+#include <QInputDialog>
+#include <QLabel>
+#include <QLineEdit>
+#include <QListWidget>
+#include <QMenu>
+#include <QPushButton>
+#include <QScrollArea>
+#include <QStandardPaths>
+#include <QTimer>
+#include <QVBoxLayout>
+
+#include "Application.h"
+#include "mss/adaptive/AdaptiveEngine.h"
+#include "mss/core/Fs.h"
+#include "mss/core/Str.h"
+#include "mss/Version.h"
+#include "mss/core/Time.h"
+#include "ui/Icons.h"
+#include "ui/Theme.h"
+#include "platform/PlatformInfo.h"
+#include "ui/Widgets.h"
+
+namespace mss::ui {
+namespace {
+
+QLabel* heading(const QString& text, QWidget* parent) {
+    auto* label = new QLabel(text, parent);
+    label->setFont(Theme::instance().displayFont(24, QFont::Bold));
+    label->setStyleSheet(QStringLiteral("color:%1;").arg(Theme::hex(Theme::instance().colors().txt)));
+    return label;
+}
+
+QLabel* muted(const QString& text, QWidget* parent) {
+    auto* label = new QLabel(text, parent);
+    label->setFont(Theme::instance().uiFont(12));
+    label->setStyleSheet(QStringLiteral("color:%1;").arg(Theme::hex(Theme::instance().colors().mut)));
+    return label;
+}
+
+QWidget* row(const QString& label, QWidget* control, QWidget* parent) {
+    auto* widget = new QWidget(parent);
+    auto* layout = new QHBoxLayout(widget);
+    layout->setContentsMargins(0, 4, 0, 4);
+    auto* name = new QLabel(label, widget);
+    name->setFont(Theme::instance().uiFont(12));
+    name->setMinimumWidth(190);
+    layout->addWidget(name);
+    layout->addWidget(control, 1);
+    return widget;
+}
+
+}  // namespace
+
+// ---------------------------------------------------------------- HomePage
+HomePage::HomePage(app::Application& app, QWidget* parent) : QWidget(parent), app_(app) {
+    setObjectName(QStringLiteral("Page"));
+    auto* root = new QVBoxLayout(this);
+    root->setContentsMargins(0, 0, 0, 0);
+    root->setSpacing(0);
+
+    auto* scroll = new QScrollArea(this);
+    scroll->setWidgetResizable(true);
+    scroll->setFrameShape(QFrame::NoFrame);
+    auto* content = new QWidget(scroll);
+    auto* layout = new QVBoxLayout(content);
+    layout->setContentsMargins(28, 22, 28, 28);
+    layout->setSpacing(14);
+
+    // hero
+    auto* hero = new QFrame(content);
+    hero->setObjectName(QStringLiteral("Card"));
+    hero->setMinimumHeight(200);
+    auto* heroLayout = new QVBoxLayout(hero);
+    heroLayout->setContentsMargins(24, 22, 24, 22);
+
+    auto* tag = new QLabel(QStringLiteral("● %1").arg(app_.text("tagline")), hero);
+    tag->setFont(Theme::instance().monoFont(9));
+    tag->setStyleSheet(QStringLiteral("color:%1;").arg(Theme::hex(Theme::instance().colors().amber)));
+    heroLayout->addWidget(tag);
+
+    auto* title = new QLabel(QStringLiteral("MSS"), hero);
+    title->setFont(Theme::instance().displayFont(52, QFont::Bold));
+    title->setStyleSheet(QStringLiteral("color:%1;").arg(Theme::hex(Theme::instance().colors().txt)));
+    auto* title2 = new QLabel(QStringLiteral("PLAYER"), hero);
+    title2->setFont(Theme::instance().displayFont(52, QFont::Bold));
+    title2->setStyleSheet(QStringLiteral("color:transparent; -webkit-text-stroke: 1px %1;")
+                              .arg(Theme::hex(Theme::instance().colors().amber)));
+    heroLayout->addWidget(title);
+    heroLayout->addWidget(title2);
+
+    auto* heroText = muted(app_.text("privacyNote"), hero);
+    heroText->setWordWrap(true);
+    heroLayout->addWidget(heroText);
+    heroLayout->addSpacing(8);
+
+    auto* actions = new QHBoxLayout();
+    auto* openFile = new Btn(app_.text("openFile"), Btn::Primary, hero);
+    openFile->setIconName(QStringLiteral("file"));
+    connect(openFile, &QPushButton::clicked, this, &HomePage::openFileRequested);
+    auto* openFolder = new Btn(app_.text("openFolder"), Btn::Default, hero);
+    openFolder->setIconName(QStringLiteral("folder"));
+    connect(openFolder, &QPushButton::clicked, this, &HomePage::openFolderRequested);
+    actions->addWidget(openFile);
+    actions->addWidget(openFolder);
+    actions->addStretch(1);
+    heroLayout->addLayout(actions);
+    layout->addWidget(hero);
+
+    layout->addWidget(new SectionHead(app_.text("continueWatching"), app_.text("resume")));
+    continueRow_ = new QWidget(content);
+    auto* continueLayout = new QHBoxLayout(continueRow_);
+    continueLayout->setContentsMargins(0, 0, 0, 0);
+    continueLayout->setSpacing(10);
+    layout->addWidget(continueRow_);
+
+    layout->addWidget(new SectionHead(app_.text("recentlyPlayed")));
+    recentRow_ = new QWidget(content);
+    auto* recentLayout = new QHBoxLayout(recentRow_);
+    recentLayout->setContentsMargins(0, 0, 0, 0);
+    recentLayout->setSpacing(10);
+    layout->addWidget(recentRow_);
+
+    layout->addWidget(new SectionHead(app_.text("systemProfile"), app_.text("measured")));
+    profileBox_ = new QFrame(content);
+    profileBox_->setObjectName(QStringLiteral("Card"));
+    auto* profileLayout = new QVBoxLayout(profileBox_);
+    profileLayout->setContentsMargins(16, 12, 16, 12);
+    const auto& hardware = app_.hardware();
+    const auto recommendation = adaptive::AdaptiveEngine::recommend(hardware, adaptive::MediaLoad{1920, 1080, 24.0, 8, false, "h264"});
+    auto addLine = [&](const QString& key, const QString& value) {
+        auto* line = new QLabel(QStringLiteral("%1   %2").arg(key, value), profileBox_);
+        line->setFont(Theme::instance().monoFont(10));
+        line->setStyleSheet(QStringLiteral("color:%1;").arg(Theme::hex(Theme::instance().colors().mut)));
+        profileLayout->addWidget(line);
+    };
+    addLine(app_.text("cpu"), QStringLiteral("%1 · %2 %3").arg(QString::fromStdString(hardware.cpuName),
+                                                             QString::number(hardware.logicalCores), app_.text("cores")));
+    addLine(app_.text("memory"), QStringLiteral("%1 MB").arg(hardware.ramMb));
+    addLine(app_.text("gpu"), QString::fromStdString(hardware.gpu.name));
+    addLine(app_.text("playbackMode"), QString::fromStdString(adaptive::AdaptiveEngine::describe(recommendation)));
+    layout->addWidget(profileBox_);
+    layout->addStretch(1);
+
+    scroll->setWidget(content);
+    root->addWidget(scroll);
+    refresh();
+}
+
+void HomePage::refresh() {
+    if (!continueRow_) return;
+    auto clear = [](QWidget* widget) {
+        if (!widget) return;
+        auto* layout = widget->layout();
+        while (QLayoutItem* item = layout->takeAt(0)) {
+            if (item->widget()) item->widget()->deleteLater();
+            delete item;
+        }
+    };
+    clear(continueRow_);
+    clear(recentRow_);
+
+    const auto resumable = app_.repository().continueWatching(8);
+    auto* continueLayout = qobject_cast<QHBoxLayout*>(continueRow_->layout());
+    if (resumable.empty()) {
+        continueLayout->addWidget(muted(app_.text("noneYetSub"), continueRow_));
+    } else {
+        for (const auto& item : resumable) {
+            auto* card = new PosterCard(QString::fromStdString(item.displayTitle()),
+                                        QString::fromStdString(str::formatDurationShort(item.duration)),
+                                        QString::fromStdString(item.thumb), item.progressPercent(), item.favorite,
+                                        continueRow_);
+            const int64_t id = item.id;
+            connect(card, &PosterCard::activated, this, [this, id] { emit playRequested(id); });
+            continueLayout->addWidget(card);
+        }
+    }
+    continueLayout->addStretch(1);
+
+    auto* recentLayout = qobject_cast<QHBoxLayout*>(recentRow_->layout());
+    const auto recent = app_.repository().recentlyPlayed(8);
+    if (recent.empty()) {
+        recentLayout->addWidget(muted(app_.text("noneYet"), recentRow_));
+    } else {
+        for (const auto& item : recent) {
+            auto* card = new PosterCard(QString::fromStdString(item.displayTitle()),
+                                        QString::fromStdString(timeutil::formatDate(item.lastPlayed)),
+                                        QString::fromStdString(item.thumb), item.progressPercent(), item.favorite,
+                                        recentRow_);
+            const int64_t id = item.id;
+            connect(card, &PosterCard::activated, this, [this, id] { emit playRequested(id); });
+            recentLayout->addWidget(card);
+        }
+    }
+    recentLayout->addStretch(1);
+}
+
+// ------------------------------------------------------------- LibraryPage
+LibraryPage::LibraryPage(app::Application& app, QWidget* parent) : QWidget(parent), app_(app) {
+    setObjectName(QStringLiteral("Page"));
+    auto* root = new QVBoxLayout(this);
+    root->setContentsMargins(28, 20, 28, 20);
+    root->setSpacing(10);
+
+    auto* header = new QHBoxLayout();
+    auto* titles = new QVBoxLayout();
+    auto* tag = new QLabel(app_.text("library"), this);
+    tag->setFont(Theme::instance().monoFont(9));
+    tag->setStyleSheet(QStringLiteral("color:%1; letter-spacing:1.6px;").arg(Theme::hex(Theme::instance().colors().amber)));
+    titles->addWidget(tag);
+    counter_ = new Label(QStringLiteral("0"), this);
+    titles->addWidget(counter_->label());
+    header->addLayout(titles);
+    header->addStretch(1);
+
+    auto* addFolder = new Btn(app_.text("openFolder"), Btn::Default, this);
+    addFolder->setIconName(QStringLiteral("folder"));
+    connect(addFolder, &QPushButton::clicked, this, [this] {
+        const QString folder = QFileDialog::getExistingDirectory(this, app_.text("openFolder"));
+        if (folder.isEmpty()) return;
+        QString error;
+        if (app_.addFolder(folder, true, error)) refresh();
+    });
+    header->addWidget(addFolder);
+    root->addLayout(header);
+
+    auto* toolbar = new QHBoxLayout();
+    search_ = new QLineEdit(this);
+    search_->setPlaceholderText(app_.text("search"));
+    search_->setClearButtonEnabled(true);
+    connect(search_, &QLineEdit::textChanged, this, [this] { applyFilter(); });
+    toolbar->addWidget(search_, 2);
+
+    const struct {
+        const char* key;
+        const char* label;
+    } filters[] = {{"all", "all"}, {"video", "video"}, {"audio", "audio"}, {"fav", "favorites"}, {"unplayed", "unplayed"}};
+    for (const auto& filter : filters) {
+        auto* chip = new Chip(app_.text(filter.label), this);
+        chip->setProperty("filter", filter.key);
+        chip->setChecked(filter_ == QLatin1String(filter.key));
+        connect(chip, &QPushButton::clicked, this, [this, chip] {
+            filter_ = chip->property("filter").toString();
+            for (auto* other : findChildren<QPushButton*>()) {
+                if (other->property("filter").isValid()) other->setChecked(other == chip);
+            }
+            applyFilter();
+        });
+        toolbar->addWidget(chip);
+    }
+
+    auto* sortBox = new QComboBox(this);
+    sortBox->addItem(app_.text("added"), QStringLiteral("added"));
+    sortBox->addItem(app_.text("name"), QStringLiteral("name"));
+    sortBox->addItem(app_.text("duration"), QStringLiteral("duration"));
+    sortBox->addItem(app_.text("size"), QStringLiteral("size"));
+    connect(sortBox, &QComboBox::currentIndexChanged, this, [this, sortBox] {
+        sort_ = sortBox->currentData().toString();
+        applyFilter();
+    });
+    toolbar->addWidget(sortBox);
+    root->addLayout(toolbar);
+
+    list_ = new QListWidget(this);
+    list_->setAlternatingRowColors(false);
+    list_->setUniformItemSizes(true);
+    list_->setContextMenuPolicy(Qt::CustomContextMenu);
+    connect(list_, &QListWidget::itemDoubleClicked, this, [this](QListWidgetItem* item) {
+        const int row = list_->row(item);
+        if (row >= 0 && row < static_cast<int>(visibleIds_.size())) emit playRequested(visibleIds_[static_cast<size_t>(row)]);
+    });
+    connect(list_, &QListWidget::customContextMenuRequested, this, [this](const QPoint& pos) {
+        auto* item = list_->itemAt(pos);
+        if (!item) return;
+        const int row = list_->row(item);
+        if (row < 0 || row >= static_cast<int>(visibleIds_.size())) return;
+        const int64_t id = visibleIds_[static_cast<size_t>(row)];
+        const auto record = app_.repository().findById(id);
+        if (!record) return;
+        QMenu menu(this);
+        auto* play = menu.addAction(app_.text("play"));
+        auto* favorite = menu.addAction(record->favorite ? app_.text("delete") : app_.text("favorites"));
+        auto* reveal = menu.addAction(app_.text("file"));
+        auto* remove = menu.addAction(app_.text("clearLibrary"));
+        auto* chosen = menu.exec(list_->mapToGlobal(pos));
+        if (chosen == play) emit playRequested(id);
+        else if (chosen == favorite) {
+            app_.repository().setFavorite(id, !record->favorite);
+            refresh();
+        } else if (chosen == reveal) {
+            platform::revealInFileManager(QString::fromStdString(record->path));
+        } else if (chosen == remove) {
+            app_.repository().remove(id);
+            refresh();
+        }
+    });
+    root->addWidget(list_, 1);
+
+    QTimer::singleShot(0, this, [this] { refresh(); });
+}
+
+void LibraryPage::refresh() { applyFilter(); }
+
+void LibraryPage::applyFilter() {
+    if (!list_) return;
+    library::LibraryFilter filter;
+    filter.query = search_ ? search_->text().toStdString() : std::string();
+    if (filter_ == "video") filter.kind = MediaKind::Video;
+    else if (filter_ == "audio") filter.kind = MediaKind::Audio;
+    else if (filter_ == "fav") filter.favoritesOnly = true;
+    else if (filter_ == "unplayed") filter.unplayedOnly = true;
+    filter.sortBy = sort_.toStdString();
+    filter.descending = sort_ != "name";
+
+    const auto rows = app_.repository().list(filter);
+    visibleIds_.clear();
+    list_->clear();
+    for (const auto& record : rows) {
+        visibleIds_.push_back(record.id);
+        const QString title = QString::fromStdString(record.displayTitle());
+        const QString meta = QStringLiteral("%1  ·  %2  ·  %3")
+                                 .arg(QString::fromStdString(str::formatClock(record.duration, true)),
+                                      QString::fromStdString(str::formatBytes(record.size)),
+                                      QString::fromStdString(record.quality.empty() ? record.videoCodec : record.quality));
+        auto* item = new QListWidgetItem(QStringLiteral("%1\n%2").arg(title, meta), list_);
+        item->setFont(Theme::instance().uiFont(12));
+        if (record.favorite) item->setForeground(Theme::instance().colors().amber);
+        if (record.missing) item->setForeground(Theme::instance().colors().danger);
+    }
+    if (counter_) {
+        counter_->setText(QStringLiteral("%1 / %2").arg(app_.repository().count()).arg(rows.size()));
+    }
+}
+
+// ----------------------------------------------------------- PlaylistsPage
+PlaylistsPage::PlaylistsPage(app::Application& app, QWidget* parent) : QWidget(parent), app_(app) {
+    setObjectName(QStringLiteral("Page"));
+    auto* root = new QVBoxLayout(this);
+    root->setContentsMargins(28, 20, 28, 20);
+    root->setSpacing(10);
+
+    auto* header = new QHBoxLayout();
+    header->addWidget(heading(app_.text("playlists"), this));
+    header->addStretch(1);
+    auto* create = new Btn(app_.text("newPlaylist"), Btn::Primary, this);
+    create->setIconName(QStringLiteral("plus"));
+    connect(create, &QPushButton::clicked, this, [this] {
+        bool ok = false;
+        const QString name = QInputDialog::getText(this, app_.text("newPlaylist"), app_.text("name"), QLineEdit::Normal,
+                                                   {}, &ok);
+        if (!ok || name.isEmpty()) return;
+        app_.repository().createPlaylist(name.toStdString());
+        refresh();
+    });
+    header->addWidget(create);
+    root->addLayout(header);
+
+    auto* body = new QHBoxLayout();
+    playlists_ = new QListWidget(this);
+    playlists_->setFixedWidth(240);
+    items_ = new QListWidget(this);
+    body->addWidget(playlists_);
+    body->addWidget(items_, 1);
+    root->addLayout(body, 1);
+
+    connect(playlists_, &QListWidget::currentRowChanged, this, [this](int row) {
+        items_->clear();
+        const auto all = app_.repository().playlists();
+        if (row < 0 || row >= static_cast<int>(all.size())) return;
+        for (const auto& record : app_.repository().playlistItems(all[static_cast<size_t>(row)].id)) {
+            auto* item = new QListWidgetItem(QString::fromStdString(record.displayTitle()), items_);
+            item->setData(Qt::UserRole, static_cast<qlonglong>(record.id));
+        }
+    });
+    connect(items_, &QListWidget::itemDoubleClicked, this, [this](QListWidgetItem* item) {
+        emit playRequested(item->data(Qt::UserRole).toLongLong());
+    });
+    refresh();
+}
+
+void PlaylistsPage::refresh() {
+    if (!playlists_) return;
+    const int current = playlists_->currentRow();
+    playlists_->clear();
+    for (const auto& playlist : app_.repository().playlists()) {
+        auto* item = new QListWidgetItem(QString::fromStdString(playlist.name), playlists_);
+        item->setData(Qt::UserRole, static_cast<qlonglong>(playlist.id));
+        item->setToolTip(QStringLiteral("%1 %2").arg(playlist.items.size()).arg(app_.text("items")));
+    }
+    if (current >= 0 && current < playlists_->count()) playlists_->setCurrentRow(current);
+}
+
+// ------------------------------------------------------------ SettingsPage
+SettingsPage::SettingsPage(app::Application& app, QWidget* parent) : QWidget(parent), app_(app) {
+    setObjectName(QStringLiteral("Page"));
+    auto* root = new QHBoxLayout(this);
+    root->setContentsMargins(0, 0, 0, 0);
+    root->setSpacing(0);
+
+    categories_ = new QListWidget(this);
+    categories_->setFixedWidth(220);
+    categories_->addItems({app_.text("general"), app_.text("playback"), app_.text("subtitles"), app_.text("library"),
+                           app_.text("advanced")});
+    root->addWidget(categories_);
+
+    auto* scroll = new QScrollArea(this);
+    scroll->setWidgetResizable(true);
+    scroll->setFrameShape(QFrame::NoFrame);
+    stack_ = new QWidget(scroll);
+    stackLayout_ = new QVBoxLayout(stack_);
+    stackLayout_->setContentsMargins(26, 20, 26, 26);
+    stackLayout_->setSpacing(10);
+    scroll->setWidget(stack_);
+    root->addWidget(scroll, 1);
+
+    connect(categories_, &QListWidget::currentRowChanged, this, [this](int row) {
+        current_ = row;
+        refresh();
+    });
+    categories_->setCurrentRow(0);
+    refresh();
+}
+
+void SettingsPage::refresh() {
+    if (!stackLayout_) return;
+    while (QLayoutItem* item = stackLayout_->takeAt(0)) {
+        if (item->widget()) item->widget()->deleteLater();
+        delete item;
+    }
+    QWidget* page = nullptr;
+    switch (current_) {
+        case 0: page = buildGeneral(); break;
+        case 1: page = buildPlayback(); break;
+        case 2: page = buildSubtitles(); break;
+        case 3: page = buildLibrary(); break;
+        default: page = buildAdvanced(); break;
+    }
+    if (page) stackLayout_->addWidget(page);
+    stackLayout_->addStretch(1);
+}
+
+QWidget* SettingsPage::buildGeneral() {
+    auto* page = new QWidget(stack_);
+    auto* layout = new QVBoxLayout(page);
+    layout->setContentsMargins(0, 0, 0, 0);
+    layout->addWidget(heading(app_.text("general"), page));
+    layout->addWidget(new SectionHead(app_.text("interface")));
+
+    auto* language = new QComboBox(page);
+    language->addItem(app_.text("lang_en"), QStringLiteral("en"));
+    language->addItem(app_.text("lang_ar"), QStringLiteral("ar"));
+    language->setCurrentIndex(app_.settings().language == Language::Arabic ? 1 : 0);
+    connect(language, &QComboBox::currentIndexChanged, this, [this, language] {
+        app_.setLanguage(language->currentData().toString() == QLatin1String("ar") ? Language::Arabic : Language::English);
+        emit languageChanged();
+    });
+    layout->addWidget(row(app_.text("language"), language, page));
+
+    auto* mode = new QComboBox(page);
+    mode->addItem(app_.text("simple") + QStringLiteral(" / ") + app_.text("general"), QStringLiteral("simple"));
+    mode->addItem(app_.text("advanced"), QStringLiteral("advanced"));
+    mode->addItem(QStringLiteral("Studio"), QStringLiteral("studio"));
+    mode->setCurrentIndex(app_.settings().uiMode == UiMode::Simple ? 0 : app_.settings().uiMode == UiMode::Studio ? 2 : 1);
+    connect(mode, &QComboBox::currentIndexChanged, this, [this, mode] {
+        const QString value = mode->currentData().toString();
+        app_.settings().uiMode = value == QLatin1String("simple") ? UiMode::Simple
+                               : value == QLatin1String("studio") ? UiMode::Studio
+                                                                  : UiMode::Advanced;
+        app_.saveSettings();
+    });
+    layout->addWidget(row(QStringLiteral("Experience profile"), mode, page));
+
+    auto* contrast = new Toggle(app_.settings().highContrast, page);
+    connect(contrast, &QPushButton::toggled, this, [this](bool on) {
+        app_.settings().highContrast = on;
+        Theme::instance().setHighContrast(on);
+        app_.saveSettings();
+    });
+    layout->addWidget(row(QStringLiteral("High contrast"), contrast, page));
+
+    layout->addWidget(new SectionHead(app_.text("session")));
+    auto* resume = new Toggle(app_.settings().autoResume, page);
+    connect(resume, &QPushButton::toggled, this, [this](bool on) {
+        app_.settings().autoResume = on;
+        app_.saveSettings();
+    });
+    layout->addWidget(row(app_.text("autoResume"), resume, page));
+
+    auto* autoplay = new Toggle(app_.settings().autoplayNext, page);
+    connect(autoplay, &QPushButton::toggled, this, [this](bool on) {
+        app_.settings().autoplayNext = on;
+        app_.saveSettings();
+    });
+    layout->addWidget(row(app_.text("autoplayNext"), autoplay, page));
+    return page;
+}
+
+QWidget* SettingsPage::buildPlayback() {
+    auto* page = new QWidget(stack_);
+    auto* layout = new QVBoxLayout(page);
+    layout->setContentsMargins(0, 0, 0, 0);
+    layout->addWidget(heading(app_.text("playback"), page));
+    layout->addWidget(new SectionHead(app_.text("performance")));
+
+    auto* perf = new QComboBox(page);
+    for (const auto mode : {PerfMode::Low, PerfMode::Balanced, PerfMode::Quality, PerfMode::Performance}) {
+        perf->addItem(QString::fromLatin1(perfModeName(mode)), static_cast<int>(mode));
+    }
+    perf->setCurrentIndex(static_cast<int>(app_.settings().perfMode));
+    connect(perf, &QComboBox::currentIndexChanged, this, [this, perf] {
+        app_.settings().perfMode = static_cast<PerfMode>(perf->currentData().toInt());
+        app_.saveSettings();
+    });
+    layout->addWidget(row(app_.text("playbackMode"), perf, page));
+
+    auto* hwdec = new QComboBox(page);
+    for (const auto mode : {HwDecMode::AutoSafe, HwDecMode::D3D11, HwDecMode::DXVA2, HwDecMode::NvDec, HwDecMode::Off}) {
+        hwdec->addItem(QString::fromLatin1(hwdecName(mode)), static_cast<int>(mode));
+    }
+    hwdec->setCurrentIndex(static_cast<int>(app_.settings().hwdec));
+    connect(hwdec, &QComboBox::currentIndexChanged, this, [this, hwdec] {
+        app_.settings().hwdec = static_cast<HwDecMode>(hwdec->currentData().toInt());
+        app_.engine().setHwDec(app_.settings().hwdec);
+        app_.saveSettings();
+    });
+    layout->addWidget(row(QStringLiteral("Hardware decoding"), hwdec, page));
+
+    auto* fit = new QComboBox(page);
+    for (const auto mode : {FitMode::Contain, FitMode::Cover, FitMode::Stretch, FitMode::Original}) {
+        fit->addItem(QString::fromLatin1(fitModeName(mode)), static_cast<int>(mode));
+    }
+    fit->setCurrentIndex(static_cast<int>(app_.settings().fit));
+    connect(fit, &QComboBox::currentIndexChanged, this, [this, fit] {
+        app_.settings().fit = static_cast<FitMode>(fit->currentData().toInt());
+        app_.saveSettings();
+    });
+    layout->addWidget(row(app_.text("scaling"), fit, page));
+
+    auto* repeat = new QComboBox(page);
+    repeat->addItem(app_.text("repeatOff"), QStringLiteral("off"));
+    repeat->addItem(app_.text("repeatOne"), QStringLiteral("one"));
+    repeat->addItem(app_.text("repeatAll"), QStringLiteral("all"));
+    repeat->setCurrentIndex(app_.settings().repeat == RepeatMode::One ? 1 : app_.settings().repeat == RepeatMode::All ? 2 : 0);
+    connect(repeat, &QComboBox::currentIndexChanged, this, [this, repeat] {
+        const QString value = repeat->currentData().toString();
+        app_.settings().repeat = value == QLatin1String("one") ? RepeatMode::One
+                               : value == QLatin1String("all") ? RepeatMode::All
+                                                              : RepeatMode::Off;
+        app_.playback().setRepeat(app_.settings().repeat);
+        app_.saveSettings();
+    });
+    layout->addWidget(row(app_.text("repeat"), repeat, page));
+
+    auto* cache = new KnobRow(app_.text("videoCache"), 64, 4096, static_cast<double>(app_.settings().demuxerCacheMb), " MB", page);
+    connect(cache, &KnobRow::valueChanged, this, [this](double value) {
+        app_.settings().demuxerCacheMb = static_cast<int64_t>(value);
+        app_.saveSettings();
+    });
+    layout->addWidget(cache);
+    return page;
+}
+
+QWidget* SettingsPage::buildSubtitles() {
+    auto* page = new QWidget(stack_);
+    auto* layout = new QVBoxLayout(page);
+    layout->setContentsMargins(0, 0, 0, 0);
+    layout->addWidget(heading(app_.text("subtitles"), page));
+    layout->addWidget(new SectionHead(app_.text("subtitles"), app_.text("subDelay")));
+
+    auto* size = new KnobRow(app_.text("subSize"), 12, 120, app_.settings().subtitle.size, " px", page);
+    connect(size, &KnobRow::valueChanged, this, [this](double value) {
+        app_.settings().subtitle.size = static_cast<int>(value);
+        app_.saveSettings();
+    });
+    layout->addWidget(size);
+
+    auto* offset = new KnobRow(app_.text("subPosition"), 0, 300, app_.settings().subtitle.offset, " px", page);
+    connect(offset, &KnobRow::valueChanged, this, [this](double value) {
+        app_.settings().subtitle.offset = static_cast<int>(value);
+        app_.saveSettings();
+    });
+    layout->addWidget(offset);
+
+    auto* delay = new KnobRow(app_.text("subDelay"), -20, 20, app_.settings().subtitle.delaySec, " s", page);
+    connect(delay, &KnobRow::valueChanged, this, [this](double value) {
+        app_.settings().subtitle.delaySec = value;
+        app_.saveSettings();
+    });
+    layout->addWidget(delay);
+
+    auto* dir = new QComboBox(page);
+    dir->addItem(app_.text("subAuto"), QStringLiteral("auto"));
+    dir->addItem(app_.text("subRtl"), QStringLiteral("rtl"));
+    dir->addItem(app_.text("subLtr"), QStringLiteral("ltr"));
+    const QString current = QString::fromStdString(app_.settings().subtitle.direction);
+    dir->setCurrentIndex(current == QLatin1String("rtl") ? 1 : current == QLatin1String("ltr") ? 2 : 0);
+    connect(dir, &QComboBox::currentIndexChanged, this, [this, dir] {
+        app_.settings().subtitle.direction = dir->currentData().toString().toStdString();
+        app_.saveSettings();
+    });
+    layout->addWidget(row(app_.text("subDir"), dir, page));
+    return page;
+}
+
+QWidget* SettingsPage::buildLibrary() {
+    auto* page = new QWidget(stack_);
+    auto* layout = new QVBoxLayout(page);
+    layout->setContentsMargins(0, 0, 0, 0);
+    layout->addWidget(heading(app_.text("library"), page));
+    layout->addWidget(new SectionHead(app_.text("library"), app_.text("addedFolder")));
+
+    for (const auto& folder : app_.repository().folders()) {
+        auto* line = new QHBoxLayout();
+        auto* label = new QLabel(QString::fromStdString(folder.path), page);
+        label->setFont(Theme::instance().monoFont(10));
+        line->addWidget(label, 1);
+        auto* remove = new Btn(app_.text("delete"), Btn::Danger, page);
+        const int64_t id = folder.id;
+        const QString path = QString::fromStdString(folder.path);
+        connect(remove, &QPushButton::clicked, this, [this, id, path] {
+            app_.repository().removeFolder(id);
+            auto& folders = app_.settings().folders;
+            folders.erase(std::remove(folders.begin(), folders.end(), path.toStdString()), folders.end());
+            app_.saveSettings();
+            refresh();
+            emit libraryChanged();
+        });
+        line->addWidget(remove);
+        layout->addLayout(line);
+    }
+
+    auto* scan = new Btn(app_.text("refresh"), Btn::Default, page);
+    connect(scan, &QPushButton::clicked, this, [this] {
+        app_.scanAllFolders();
+        emit libraryChanged();
+    });
+    layout->addWidget(scan);
+
+    auto* thumbs = new KnobRow(app_.text("thumbCache"), 0, 2048, app_.settings().thumbCacheMb, " MB", page);
+    connect(thumbs, &KnobRow::valueChanged, this, [this](double value) {
+        app_.settings().thumbCacheMb = static_cast<int>(value);
+        app_.saveSettings();
+    });
+    layout->addWidget(thumbs);
+
+    auto* watcher = new Toggle(app_.settings().watchFolders, page);
+    connect(watcher, &QPushButton::toggled, this, [this](bool on) {
+        app_.settings().watchFolders = on;
+        app_.saveSettings();
+    });
+    layout->addWidget(row(QStringLiteral("Folder watching"), watcher, page));
+    return page;
+}
+
+QWidget* SettingsPage::buildAdvanced() {
+    auto* page = new QWidget(stack_);
+    auto* layout = new QVBoxLayout(page);
+    layout->setContentsMargins(0, 0, 0, 0);
+    layout->addWidget(heading(app_.text("advanced"), page));
+    layout->addWidget(new SectionHead(app_.text("engine"), QStringLiteral("C++20 · Qt 6 · libmpv · FFmpeg · SQLite · CMake")));
+
+    auto* info = new QLabel(page);
+    info->setWordWrap(true);
+    info->setFont(Theme::instance().monoFont(10));
+    info->setStyleSheet(QStringLiteral("color:%1;").arg(Theme::hex(Theme::instance().colors().mut)));
+    info->setText(QStringLiteral("MSS Player %1\n%2\nGPU: %3\nffprobe: %4\nlibmpv: %5")
+                      .arg(QString::fromLatin1(MSS_VERSION), QString::fromStdString(app_.engine().backendName()),
+                           QString::fromStdString(app_.hardware().gpu.name),
+                           QString::fromStdString(app_.probe().ffprobePath().empty() ? std::string("not found")
+                                                                                    : app_.probe().ffprobePath()),
+                           QString::fromStdString(app_.engine().backendName())));
+    layout->addWidget(info);
+
+    auto* logging = new Toggle(app_.settings().logging, page);
+    connect(logging, &QPushButton::toggled, this, [this](bool on) {
+        app_.settings().logging = on;
+        app_.saveSettings();
+    });
+    layout->addWidget(row(app_.text("logging"), logging, page));
+
+    auto* exportBtn = new Btn(app_.text("export"), Btn::Default, page);
+    connect(exportBtn, &QPushButton::clicked, this, [this] {
+        const QString path = QFileDialog::getSaveFileName(this, app_.text("export"), QStringLiteral("mss-settings.json"));
+        if (path.isEmpty()) return;
+        app_.settingsStore().exportTo(path.toStdString());
+    });
+    layout->addWidget(exportBtn);
+
+    auto* importBtn = new Btn(app_.text("import"), Btn::Default, page);
+    connect(importBtn, &QPushButton::clicked, this, [this] {
+        const QString path = QFileDialog::getOpenFileName(this, app_.text("import"));
+        if (path.isEmpty()) return;
+        app_.settingsStore().importFrom(path.toStdString());
+        app_.saveSettings();
+        refresh();
+        emit languageChanged();
+    });
+    layout->addWidget(importBtn);
+
+    auto* resetBtn = new Btn(app_.text("restoreDefaults"), Btn::Danger, page);
+    connect(resetBtn, &QPushButton::clicked, this, [this] {
+        app_.settingsStore().reset();
+        app_.saveSettings();
+        refresh();
+        emit languageChanged();
+    });
+    layout->addWidget(resetBtn);
+    return page;
+}
+
+}  // namespace mss::ui

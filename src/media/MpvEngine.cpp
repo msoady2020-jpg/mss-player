@@ -1,0 +1,738 @@
+#include "mss/media/MpvEngine.h"
+
+#include <mpv/client.h>
+
+#include <algorithm>
+#include <atomic>
+#include <chrono>
+#include <cmath>
+#include <cstdio>
+#include <cstring>
+#include <mutex>
+#include <thread>
+
+#include "mss/core/Fs.h"
+#include "mss/core/Log.h"
+#include "mss/core/Str.h"
+#include "mss/media/HwDecPolicy.h"
+#include "mss/media/MpvLibrary.h"
+
+namespace mss::media {
+namespace {
+
+std::string nodeToString(const mpv_node& node) {
+    switch (node.format) {
+        case MPV_FORMAT_STRING: return node.u.string ? node.u.string : "";
+        case MPV_FORMAT_INT64: return std::to_string(node.u.int64);
+        case MPV_FORMAT_DOUBLE: return std::to_string(node.u.double_);
+        case MPV_FORMAT_FLAG: return node.u.flag ? "yes" : "no";
+        default: return {};
+    }
+}
+
+double nodeToDouble(const mpv_node& node, double fallback = 0.0) {
+    switch (node.format) {
+        case MPV_FORMAT_DOUBLE: return node.u.double_;
+        case MPV_FORMAT_INT64: return static_cast<double>(node.u.int64);
+        case MPV_FORMAT_STRING: {
+            double value = 0.0;
+            return str::toDouble(node.u.string ? node.u.string : "", value) ? value : fallback;
+        }
+        default: return fallback;
+    }
+}
+
+const mpv_node* mapValue(const mpv_node& map, const char* key) {
+    if (map.format != MPV_FORMAT_NODE_MAP || !map.u.list || !map.u.list->keys) return nullptr;
+    for (int i = 0; i < map.u.list->num; ++i) {
+        if (map.u.list->keys[i] && std::strcmp(map.u.list->keys[i], key) == 0) return &map.u.list->values[i];
+    }
+    return nullptr;
+}
+
+}  // namespace
+
+struct MpvEngine::Impl {
+    mpv_handle* mpv = nullptr;
+    std::thread thread;
+    std::atomic<bool> running{false};
+    std::atomic<bool> initialized{false};
+    Observer* observer = nullptr;
+    mutable std::mutex mutex;
+    PlayerSnapshot snapshot;
+    std::vector<TrackInfo> tracks;
+    std::vector<Chapter> chapters;
+    EngineConfig config;
+    HwDecState hwdec;
+    double pendingStart = 0.0;
+    bool fileLoaded = false;
+    bool opening = false;
+    double lastEmitMs = 0.0;
+    std::string lastError;
+    bool softwareFallbackApplied = false;
+
+    bool getDouble(const char* name, double& out) const {
+        return MpvLibrary::instance().getProperty(mpv, name, MPV_FORMAT_DOUBLE, &out) >= 0;
+    }
+    bool getFlag(const char* name, bool& out) const {
+        int flag = 0;
+        if (MpvLibrary::instance().getProperty(mpv, name, MPV_FORMAT_FLAG, &flag) < 0) return false;
+        out = flag != 0;
+        return true;
+    }
+    bool getInt64(const char* name, int64_t& out) const {
+        return MpvLibrary::instance().getProperty(mpv, name, MPV_FORMAT_INT64, &out) >= 0;
+    }
+    std::string getString(const char* name) const {
+        char* value = MpvLibrary::instance().getPropertyString(mpv, name);
+        if (!value) return {};
+        std::string out(value);
+        MpvLibrary::instance().free(value);
+        return out;
+    }
+
+    bool command(const std::vector<std::string>& args) {
+        std::vector<const char*> raw;
+        raw.reserve(args.size() + 1);
+        for (const auto& arg : args) raw.push_back(arg.c_str());
+        raw.push_back(nullptr);
+        const int rc = MpvLibrary::instance().command(mpv, raw.data());
+        if (rc < 0) {
+            logWarn("mpv", "command failed: " + args.front() + " (" +
+                               MpvLibrary::instance().errorString(rc) + ")");
+            return false;
+        }
+        return true;
+    }
+
+    bool setString(const char* name, const std::string& value) {
+        const int rc = MpvLibrary::instance().setPropertyString(mpv, name, value.c_str());
+        if (rc < 0) {
+            logDebug("mpv", std::string("set ") + name + " failed: " + MpvLibrary::instance().errorString(rc));
+            return false;
+        }
+        return true;
+    }
+
+    void readTracks() {
+        std::vector<TrackInfo> parsed;
+        mpv_node node{};
+        if (MpvLibrary::instance().getProperty(mpv, "track-list", MPV_FORMAT_NODE, &node) >= 0) {
+            if (node.format == MPV_FORMAT_NODE_ARRAY && node.u.list) {
+                for (int i = 0; i < node.u.list->num; ++i) {
+                    const mpv_node& item = node.u.list->values[i];
+                    TrackInfo track;
+                    if (const mpv_node* id = mapValue(item, "id")) track.id = static_cast<int>(nodeToDouble(*id, -1));
+                    if (const mpv_node* type = mapValue(item, "type")) {
+                        const std::string kind = nodeToString(*type);
+                        track.type = kind == "video" ? TrackType::Video
+                                     : kind == "audio" ? TrackType::Audio
+                                     : kind == "sub"   ? TrackType::Subtitle
+                                                       : TrackType::Unknown;
+                    }
+                    if (const mpv_node* title = mapValue(item, "title")) track.title = nodeToString(*title);
+                    if (const mpv_node* lang = mapValue(item, "lang")) track.lang = nodeToString(*lang);
+                    if (const mpv_node* codec = mapValue(item, "codec")) track.codec = nodeToString(*codec);
+                    if (const mpv_node* channels = mapValue(item, "demux-channel-count")) {
+                        track.channels = static_cast<int>(nodeToDouble(*channels, 0));
+                    }
+                    if (const mpv_node* selected = mapValue(item, "selected")) {
+                        track.selected = nodeToString(*selected) == "yes" || nodeToDouble(*selected, 0) > 0;
+                    }
+                    if (const mpv_node* external = mapValue(item, "external")) {
+                        track.external = nodeToString(*external) == "yes" || nodeToDouble(*external, 0) > 0;
+                    }
+                    if (const mpv_node* externalPath = mapValue(item, "external-filename")) {
+                        track.externalPath = nodeToString(*externalPath);
+                    }
+                    if (const mpv_node* def = mapValue(item, "default")) {
+                        track.isDefault = nodeToString(*def) == "yes" || nodeToDouble(*def, 0) > 0;
+                    }
+                    if (const mpv_node* forced = mapValue(item, "forced")) {
+                        track.forced = nodeToString(*forced) == "yes" || nodeToDouble(*forced, 0) > 0;
+                    }
+                    if (track.type != TrackType::Unknown) parsed.push_back(track);
+                }
+            }
+            MpvLibrary::instance().freeNodeContents(&node);
+        }
+        {
+            std::lock_guard<std::mutex> lock(mutex);
+            tracks = parsed;
+        }
+        if (observer) observer->onTracksChanged(parsed);
+    }
+
+    void readChapters() {
+        std::vector<Chapter> parsed;
+        mpv_node node{};
+        if (MpvLibrary::instance().getProperty(mpv, "chapter-list", MPV_FORMAT_NODE, &node) >= 0) {
+            if (node.format == MPV_FORMAT_NODE_ARRAY && node.u.list) {
+                for (int i = 0; i < node.u.list->num; ++i) {
+                    const mpv_node& item = node.u.list->values[i];
+                    Chapter chapter;
+                    if (const mpv_node* title = mapValue(item, "title")) chapter.title = nodeToString(*title);
+                    if (const mpv_node* time = mapValue(item, "time")) chapter.startSec = nodeToDouble(*time);
+                    parsed.push_back(chapter);
+                }
+            }
+            MpvLibrary::instance().freeNodeContents(&node);
+        }
+        std::lock_guard<std::mutex> lock(mutex);
+        chapters = parsed;
+    }
+
+    void refresh(bool forceEmit) {
+        PlayerSnapshot next;
+        double value = 0.0;
+        if (getDouble("time-pos", value)) next.positionSec = value;
+        if (getDouble("duration", value)) next.durationSec = value;
+        if (getDouble("demuxer-cache-time", value)) next.cachedSec = std::max(0.0, value - next.positionSec);
+        if (getDouble("volume", value)) next.volume = value / 100.0;
+        if (getDouble("speed", value)) next.speed = value;
+        if (getDouble("estimated-vf-fps", value)) next.fps = value;
+        bool flag = false;
+        if (getFlag("pause", flag)) next.paused = flag;
+        if (getFlag("mute", flag)) next.muted = flag;
+        if (getFlag("seeking", flag)) next.seeking = flag;
+        if (getFlag("eof-reached", flag)) next.eof = flag;
+        int64_t drops = 0;
+        if (getInt64("frame-drop-count", drops)) next.droppedFrames = static_cast<int>(drops);
+        if (getInt64("decoder-frame-drop-count", drops)) next.decoderFrameDrops = drops;
+        next.hwdecActive = getString("hwdec-current");
+        next.hwdecRequested = getString("hwdec");
+        next.videoFormat = getString("video-format");
+        next.audioFormat = getString("audio-codec-name");
+        next.mediaTitle = getString("media-title");
+        next.path = getString("path");
+
+        mpv_node params{};
+        if (MpvLibrary::instance().getProperty(mpv, "video-params", MPV_FORMAT_NODE, &params) >= 0) {
+            if (params.format == MPV_FORMAT_NODE_MAP) {
+                if (const mpv_node* w = mapValue(params, "w")) next.width = static_cast<int>(nodeToDouble(*w));
+                if (const mpv_node* h = mapValue(params, "h")) next.height = static_cast<int>(nodeToDouble(*h));
+                if (const mpv_node* pixfmt = mapValue(params, "pixelformat")) next.videoFormat = nodeToString(*pixfmt);
+            }
+            MpvLibrary::instance().freeNodeContents(&params);
+        }
+
+        if (!lastError.empty()) {
+            next.state = PlaybackState::Failed;
+            next.error = lastError;
+        } else if (next.eof) {
+            next.state = PlaybackState::Ended;
+        } else if (opening) {
+            next.state = PlaybackState::Opening;
+        } else if (next.seeking || (next.cachedSec < 0.5 && next.durationSec > 0.0 && !next.paused && fileLoaded &&
+                                    next.positionSec < 0.5)) {
+            next.state = PlaybackState::Buffering;
+        } else if (!fileLoaded) {
+            next.state = PlaybackState::Idle;
+        } else if (next.paused) {
+            next.state = PlaybackState::Paused;
+        } else {
+            next.state = PlaybackState::Playing;
+        }
+
+        bool changed = false;
+        {
+            std::lock_guard<std::mutex> lock(mutex);
+            const PlayerSnapshot previous = snapshot;
+            snapshot = next;
+            changed = previous.state != next.state || previous.path != next.path ||
+                      std::fabs(previous.positionSec - next.positionSec) > 0.05 ||
+                      std::fabs(previous.durationSec - next.durationSec) > 0.05 || previous.paused != next.paused ||
+                      previous.volume != next.volume || previous.muted != next.muted || previous.speed != next.speed ||
+                      previous.hwdecActive != next.hwdecActive || previous.error != next.error;
+        }
+        if ((changed || forceEmit) && observer) observer->onSnapshot(next);
+    }
+
+    void handleEndFile(const mpv_event_end_file* end) {
+        fileLoaded = false;
+        opening = false;
+        EndReason reason = EndReason::Eof;
+        if (end) {
+            if (end->reason == MPV_END_FILE_REASON_ERROR) {
+                reason = EndReason::Error;
+                const char* message = MpvLibrary::instance().errorString(end->error);
+                EngineError error;
+                error.code = end->error;
+                error.message = message ? message : "playback error";
+                error.detail = snapshot.path;
+                error.fatal = false;
+                lastError = error.message;
+                if (observer) observer->onError(error);
+            } else if (end->reason == MPV_END_FILE_REASON_STOP || end->reason == MPV_END_FILE_REASON_QUIT) {
+                reason = EndReason::Stopped;
+            }
+        }
+        refresh(true);
+        if (observer) observer->onEnded(reason);
+    }
+
+    void handleLogMessage(const mpv_event_log_message* message) {
+        if (!message || !message->text) return;
+        const std::string level = message->level ? message->level : "";
+        const std::string text = str::trim(message->text);
+        if (text.empty()) return;
+        if (level == "error" || level == "fatal") logError("mpv", text);
+        else if (level == "warn") logWarn("mpv", text);
+        else logDebug("mpv", text);
+        if (observer) observer->onLog(text);
+
+        const HwDecAction action = HwDecPolicy::decideOnError(hwdec, text);
+        if (action == HwDecAction::RetryAutoSafe) {
+            ++hwdec.failures;
+            logWarn("mpv", "hardware decoder failed, retrying with auto-safe");
+            setString("hwdec", "auto-safe");
+            hwdec.requested = HwDecMode::AutoSafe;
+        } else if (action == HwDecAction::FallbackToSoftware && !softwareFallbackApplied) {
+            softwareFallbackApplied = true;
+            logWarn("mpv", "hardware decoding unavailable, continuing with software decoding");
+            setString("hwdec", "no");
+            EngineError error;
+            error.message = "Hardware decoding unavailable - playing with software decoding";
+            error.detail = text;
+            error.fatal = false;
+            if (observer) observer->onError(error);
+        }
+    }
+
+    void onFileLoaded() {
+        fileLoaded = true;
+        opening = false;
+        lastError.clear();
+        softwareFallbackApplied = false;
+        if (pendingStart > 0.5) {
+            char buffer[32];
+            std::snprintf(buffer, sizeof buffer, "%.3f", pendingStart);
+            command({"seek", buffer, "absolute+exact"});
+        }
+        pendingStart = 0.0;
+        readTracks();
+        readChapters();
+
+        // Verify what the hardware decoder actually produced.
+        hwdec.active = getString("hwdec-current");
+        hwdec.hardwareAttempted = config.hwdec != HwDecMode::Off;
+        const HwDecAction action = HwDecPolicy::decide(hwdec);
+        if (action == HwDecAction::RetryAutoSafe) {
+            ++hwdec.failures;
+            setString("hwdec", "auto-safe");
+        } else if (action == HwDecAction::FallbackToSoftware) {
+            softwareFallbackApplied = true;
+            setString("hwdec", "no");
+            logWarn("mpv", "decoder reported software decoding; keeping it (no crash, no retry loop)");
+        }
+        refresh(true);
+    }
+
+    void eventLoop() {
+        auto& lib = MpvLibrary::instance();
+        while (running.load()) {
+            mpv_event* event = static_cast<mpv_event*>(lib.waitEvent(mpv, 0.05));
+            if (!running.load()) break;
+            if (!event) continue;
+            switch (event->event_id) {
+                case MPV_EVENT_NONE:
+                    refresh(false);
+                    break;
+                case MPV_EVENT_PROPERTY_CHANGE:
+                    refresh(true);
+                    break;
+                case MPV_EVENT_FILE_LOADED:
+                    onFileLoaded();
+                    break;
+                case MPV_EVENT_END_FILE:
+                    handleEndFile(static_cast<mpv_event_end_file*>(event->data));
+                    break;
+                case MPV_EVENT_LOG_MESSAGE:
+                    handleLogMessage(static_cast<mpv_event_log_message*>(event->data));
+                    break;
+                case MPV_EVENT_SHUTDOWN:
+                    running.store(false);
+                    break;
+                default:
+                    break;
+            }
+        }
+    }
+
+    void observe(const char* name, mpv_format format, uint64_t id) {
+        MpvLibrary::instance().observeProperty(mpv, id, name, format);
+    }
+};
+
+MpvEngine::MpvEngine() : impl_(std::make_unique<Impl>()) {}
+
+MpvEngine::~MpvEngine() { shutdown(); }
+
+bool MpvEngine::isAvailable() const { return MpvLibrary::instance().loaded(); }
+
+std::string MpvEngine::backendName() const {
+    const auto& lib = MpvLibrary::instance();
+    return lib.loaded() ? "libmpv " + lib.version() : std::string("libmpv (not loaded)");
+}
+
+void* MpvEngine::nativeHandle() const { return impl_ ? impl_->mpv : nullptr; }
+
+void MpvEngine::setObserver(Observer* observer) { impl_->observer = observer; }
+
+bool MpvEngine::initialize(const EngineConfig& config, std::string& error) {
+    if (impl_->initialized.load()) return true;
+    auto& lib = MpvLibrary::instance();
+    if (!lib.load()) {
+        error = lib.error();
+        return false;
+    }
+
+    impl_->config = config;
+    impl_->mpv = lib.create();
+    if (!impl_->mpv) {
+        error = "mpv_create failed";
+        return false;
+    }
+
+    lib.setOptionString(impl_->mpv, "vo", "libmpv");
+    lib.setOptionString(impl_->mpv, "idle", "yes");
+    lib.setOptionString(impl_->mpv, "keep-open", "yes");
+    lib.setOptionString(impl_->mpv, "osc", "no");
+    lib.setOptionString(impl_->mpv, "input-default-bindings", "no");
+    lib.setOptionString(impl_->mpv, "input-vo-keyboard", "no");
+    lib.setOptionString(impl_->mpv, "sub-auto", "no");          // sidecars are managed by the app
+    lib.setOptionString(impl_->mpv, "audio-file-auto", "fuzzy");
+    lib.setOptionString(impl_->mpv, "screenshot-format", "png");
+    lib.setOptionString(impl_->mpv, "screenshot-sw", "no");
+    lib.setOptionString(impl_->mpv, "hwdec", HwDecPolicy::mpvValue(config.hwdec).c_str());
+    lib.setOptionString(impl_->mpv, "cache", "yes");
+    const std::string maxBytes = std::to_string(config.demuxerMaxBytes);
+    const std::string backBytes = std::to_string(config.demuxerMaxBackBytes);
+    lib.setOptionString(impl_->mpv, "demuxer-max-bytes", maxBytes.c_str());
+    lib.setOptionString(impl_->mpv, "demuxer-max-back-bytes", backBytes.c_str());
+    lib.setOptionString(impl_->mpv, "demuxer-readahead-secs", "30");
+    lib.setOptionString(impl_->mpv, "vd-lavc-dr", "yes");
+    lib.setOptionString(impl_->mpv, "gpu-api", "auto");
+    lib.setOptionString(impl_->mpv, "osd-level", "0");
+    lib.setOptionString(impl_->mpv, "audio-normalize-downmix", "yes");
+    if (!config.audioDevice.empty()) lib.setOptionString(impl_->mpv, "audio-device", config.audioDevice.c_str());
+    if (!config.audioNormalize) lib.setOptionString(impl_->mpv, "af", "");
+
+    const int rc = lib.initialize(impl_->mpv);
+    if (rc < 0) {
+        error = std::string("mpv_initialize failed: ") + lib.errorString(rc);
+        lib.terminateDestroy(impl_->mpv);
+        impl_->mpv = nullptr;
+        return false;
+    }
+
+    lib.requestLogMessages(impl_->mpv, config.logLevel.empty() ? "warn" : config.logLevel.c_str());
+
+    uint64_t id = 1;
+    impl_->observe("time-pos", MPV_FORMAT_DOUBLE, id++);
+    impl_->observe("duration", MPV_FORMAT_DOUBLE, id++);
+    impl_->observe("pause", MPV_FORMAT_FLAG, id++);
+    impl_->observe("volume", MPV_FORMAT_DOUBLE, id++);
+    impl_->observe("mute", MPV_FORMAT_FLAG, id++);
+    impl_->observe("speed", MPV_FORMAT_DOUBLE, id++);
+    impl_->observe("hwdec-current", MPV_FORMAT_STRING, id++);
+    impl_->observe("eof-reached", MPV_FORMAT_FLAG, id++);
+    impl_->observe("seeking", MPV_FORMAT_FLAG, id++);
+    impl_->observe("demuxer-cache-time", MPV_FORMAT_DOUBLE, id++);
+    impl_->observe("video-params", MPV_FORMAT_NODE, id++);
+    impl_->observe("track-list", MPV_FORMAT_NODE, id++);
+    impl_->observe("chapter-list", MPV_FORMAT_NODE, id++);
+    impl_->observe("media-title", MPV_FORMAT_STRING, id++);
+    impl_->observe("path", MPV_FORMAT_STRING, id++);
+    impl_->observe("frame-drop-count", MPV_FORMAT_INT64, id++);
+    impl_->observe("decoder-frame-drop-count", MPV_FORMAT_INT64, id++);
+    impl_->observe("estimated-vf-fps", MPV_FORMAT_DOUBLE, id);
+
+    impl_->hwdec.requested = config.hwdec;
+    impl_->hwdec.allowSoftwareFallback = true;
+    impl_->running.store(true);
+    impl_->thread = std::thread([this] { impl_->eventLoop(); });
+    impl_->initialized.store(true);
+    logInfo("mpv", "engine initialized (" + backendName() + ")");
+    return true;
+}
+
+void MpvEngine::shutdown() {
+    if (!impl_ || !impl_->initialized.load()) return;
+    impl_->running.store(false);
+    if (impl_->thread.joinable()) impl_->thread.join();
+    auto& lib = MpvLibrary::instance();
+    if (impl_->mpv) {
+        lib.terminateDestroy(impl_->mpv);
+        impl_->mpv = nullptr;
+    }
+    impl_->initialized.store(false);
+    impl_->fileLoaded = false;
+}
+
+bool MpvEngine::open(const std::string& path, double startPositionSec, std::string& error) {
+    if (!impl_->initialized.load() || !impl_->mpv) {
+        error = "engine not initialized";
+        return false;
+    }
+    if (!fs::isRegularFile(path)) {
+        error = "file not found: " + path;
+        return false;
+    }
+    impl_->pendingStart = std::max(0.0, startPositionSec);
+    impl_->lastError.clear();
+    impl_->opening = true;
+    impl_->fileLoaded = false;
+    if (!impl_->command({"loadfile", path, "replace"})) {
+        error = "mpv rejected the file";
+        impl_->opening = false;
+        return false;
+    }
+    return true;
+}
+
+void MpvEngine::play() { impl_->setString("pause", "no"); }
+void MpvEngine::pause() { impl_->setString("pause", "yes"); }
+
+void MpvEngine::togglePause() {
+    bool paused = true;
+    if (impl_->getFlag("pause", paused)) impl_->setString("pause", paused ? "no" : "yes");
+    else impl_->setString("pause", "no");
+}
+
+void MpvEngine::stop() {
+    impl_->fileLoaded = false;
+    impl_->command({"stop"});
+}
+
+void MpvEngine::seekTo(double seconds) {
+    char buffer[32];
+    std::snprintf(buffer, sizeof buffer, "%.3f", std::max(0.0, seconds));
+    impl_->command({"seek", buffer, "absolute+exact"});
+}
+
+void MpvEngine::seekBy(double deltaSeconds) {
+    char buffer[32];
+    std::snprintf(buffer, sizeof buffer, "%.3f", deltaSeconds);
+    impl_->command({"seek", buffer, "relative+exact"});
+}
+
+void MpvEngine::stepFrame(int direction) {
+    impl_->command({"frame-step"});
+    (void)direction;
+}
+
+void MpvEngine::setVolume(double volume) {
+    char buffer[32];
+    std::snprintf(buffer, sizeof buffer, "%.2f", std::min(100.0, std::max(0.0, volume * 100.0)));
+    impl_->setString("volume", buffer);
+}
+
+void MpvEngine::setMuted(bool muted) { impl_->setString("mute", muted ? "yes" : "no"); }
+
+void MpvEngine::setSpeed(double speed) {
+    char buffer[32];
+    std::snprintf(buffer, sizeof buffer, "%.3f", std::min(4.0, std::max(0.1, speed)));
+    impl_->setString("speed", buffer);
+}
+
+void MpvEngine::setAudioTrack(int trackId) {
+    impl_->setString("aid", trackId > 0 ? std::to_string(trackId) : std::string("no"));
+}
+
+void MpvEngine::setSubtitleTrack(int trackId) {
+    impl_->setString("sid", trackId > 0 ? std::to_string(trackId) : std::string("no"));
+}
+
+bool MpvEngine::addSubtitleFile(const std::string& path, const std::string& language, int& trackId,
+                                std::string& error) {
+    if (!fs::isRegularFile(path)) {
+        error = "subtitle file not found";
+        return false;
+    }
+    std::vector<std::string> args{"sub-add", path, "select"};
+    if (!language.empty()) args.push_back(language);
+    if (!impl_->command(args)) {
+        error = "mpv could not load the subtitle";
+        return false;
+    }
+    std::this_thread::sleep_for(std::chrono::milliseconds(60));
+    for (const auto& track : tracks()) {
+        if (track.type == TrackType::Subtitle && track.selected) {
+            trackId = track.id;
+            return true;
+        }
+    }
+    trackId = -1;
+    return true;
+}
+
+void MpvEngine::removeSubtitle(int trackId) {
+    impl_->command({"sub-remove", std::to_string(trackId)});
+}
+
+void MpvEngine::setSubtitleDelay(double seconds) {
+    char buffer[32];
+    std::snprintf(buffer, sizeof buffer, "%.3f", seconds);
+    impl_->setString("sub-delay", buffer);
+}
+
+void MpvEngine::setSecondarySubtitle(int trackId) {
+    if (trackId <= 0) {
+        impl_->setString("secondary-sub-visibility", "no");
+        return;
+    }
+    impl_->setString("secondary-sid", std::to_string(trackId));
+    impl_->setString("secondary-sub-visibility", "yes");
+}
+
+void MpvEngine::setPicture(const PictureSettings& picture) {
+    auto format = [](double value) {
+        char buffer[32];
+        std::snprintf(buffer, sizeof buffer, "%.3f", value);
+        return std::string(buffer);
+    };
+
+    impl_->setString("brightness", format(picture.brightness.enabled ? picture.brightness.value : 0.0));
+    impl_->setString("contrast", format(picture.contrast.enabled ? picture.contrast.value : 0.0));
+    impl_->setString("saturation", format(picture.saturation.enabled ? picture.saturation.value : 0.0));
+    impl_->setString("gamma", format(picture.gamma.enabled ? picture.gamma.value : 0.0));
+    impl_->setString("hue", format(picture.hue.enabled ? picture.hue.value : 0.0));
+
+    std::vector<std::string> filters;
+    if (picture.sharpen.enabled && picture.sharpen.value > 0.0) {
+        filters.push_back("unsharp=5:5:" + format(picture.sharpen.value / 50.0));
+    }
+    if (picture.edge.enabled && picture.edge.value > 0.0) {
+        filters.push_back("unsharp=3:3:" + format(picture.edge.value / 40.0));
+    }
+    if (picture.denoise.enabled && picture.denoise.value > 0.0) {
+        const std::string strength = format(picture.denoise.value / 25.0);
+        filters.push_back("hqdn3d=" + strength + ":" + strength + ":" + strength + ":" + strength);
+    }
+    if (picture.deband.enabled && picture.deband.value > 0.0) {
+        filters.push_back("gradfun=strength=" + format(1.0 + picture.deband.value / 25.0));
+    }
+    std::string chain;
+    for (const auto& filter : filters) {
+        if (!chain.empty()) chain.push_back(',');
+        chain += filter;
+    }
+    impl_->setString("vf", chain);
+}
+
+void MpvEngine::setAudioSettings(const AudioSettings& audio) {
+    setVolume(audio.volume);
+    setMuted(audio.muted);
+    setSpeed(audio.speed);
+    char buffer[32];
+    std::snprintf(buffer, sizeof buffer, "%.3f", audio.audioDelaySec);
+    impl_->setString("audio-delay", buffer);
+
+    std::vector<std::string> filters;
+    static const double kFrequencies[10] = {31, 62, 125, 250, 500, 1000, 2000, 4000, 8000, 16000};
+    for (size_t i = 0; i < 10; ++i) {
+        if (std::fabs(audio.eq[i]) < 0.05) continue;
+        char band[96];
+        std::snprintf(band, sizeof band, "equalizer=f=%.0f:width_type=o:width=1:g=%.1f", kFrequencies[i], audio.eq[i]);
+        filters.emplace_back(band);
+    }
+    if (std::fabs(audio.bassDb) > 0.05) {
+        char band[64];
+        std::snprintf(band, sizeof band, "bass=g=%.1f", audio.bassDb);
+        filters.emplace_back(band);
+    }
+    if (std::fabs(audio.trebleDb) > 0.05) {
+        char band[64];
+        std::snprintf(band, sizeof band, "treble=g=%.1f", audio.trebleDb);
+        filters.emplace_back(band);
+    }
+    if (audio.dialogueBoost) filters.emplace_back("equalizer=f=2500:width_type=o:width=1:g=3");
+    if (audio.normalize) filters.emplace_back("dynaudnorm=f=250:g=15");
+
+    std::string chain;
+    for (const auto& filter : filters) {
+        if (!chain.empty()) chain.push_back(',');
+        chain += filter;
+    }
+    impl_->setString("af", chain);
+}
+
+void MpvEngine::setHwDec(HwDecMode mode) {
+    impl_->hwdec.requested = mode;
+    impl_->hwdec.failures = 0;
+    impl_->softwareFallbackApplied = false;
+    impl_->setString("hwdec", HwDecPolicy::mpvValue(mode));
+}
+
+void MpvEngine::setFitMode(FitMode fit, double zoom) {
+    impl_->setString("keepaspect", fit == FitMode::Stretch ? "no" : "yes");
+    impl_->setString("panscan", fit == FitMode::Cover ? "1.0" : "0.0");
+    char buffer[32];
+    std::snprintf(buffer, sizeof buffer, "%.2f", std::max(0.1, zoom));
+    impl_->setString("video-zoom", buffer);
+}
+
+void MpvEngine::setLoopRange(double a, double b) {
+    char bufferA[32];
+    char bufferB[32];
+    std::snprintf(bufferA, sizeof bufferA, "%.3f", a);
+    std::snprintf(bufferB, sizeof bufferB, "%.3f", b);
+    impl_->setString("ab-loop-a", bufferA);
+    impl_->setString("ab-loop-b", bufferB);
+}
+
+void MpvEngine::clearLoopRange() {
+    impl_->setString("ab-loop-a", "no");
+    impl_->setString("ab-loop-b", "no");
+}
+
+void MpvEngine::setOption(const std::string& name, const std::string& value) {
+    MpvLibrary::instance().setOptionString(impl_->mpv, name.c_str(), value.c_str());
+}
+
+bool MpvEngine::setProperty(const std::string& name, const std::string& value, std::string& error) {
+    if (!impl_->mpv) {
+        error = "engine not initialized";
+        return false;
+    }
+    const int rc = MpvLibrary::instance().setPropertyString(impl_->mpv, name.c_str(), value.c_str());
+    if (rc < 0) {
+        error = MpvLibrary::instance().errorString(rc);
+        return false;
+    }
+    return true;
+}
+
+PlayerSnapshot MpvEngine::snapshot() const {
+    std::lock_guard<std::mutex> lock(impl_->mutex);
+    return impl_->snapshot;
+}
+
+std::vector<TrackInfo> MpvEngine::tracks() const {
+    std::lock_guard<std::mutex> lock(impl_->mutex);
+    return impl_->tracks;
+}
+
+std::vector<Chapter> MpvEngine::chapters() const {
+    std::lock_guard<std::mutex> lock(impl_->mutex);
+    return impl_->chapters;
+}
+
+bool MpvEngine::captureScreenshot(const std::string& path, bool includeSubtitles, std::string& error) {
+    if (!impl_->mpv) {
+        error = "engine not initialized";
+        return false;
+    }
+    fs::ensureDirectory(fs::parentDir(path));
+    const char* mode = includeSubtitles ? "subtitles" : "video";
+    if (!impl_->command({"screenshot-to-file", path, mode})) {
+        error = "screenshot command failed";
+        return false;
+    }
+    return true;
+}
+
+bool MpvEngine::isHwDecActive() const { return HwDecPolicy::isHardware(impl_->snapshot.hwdecActive); }
+
+}  // namespace mss::media

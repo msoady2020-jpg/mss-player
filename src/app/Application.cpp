@@ -1,0 +1,229 @@
+#include "Application.h"
+
+#include <QDateTime>
+#include <QRegularExpression>
+#include <QDir>
+#include <QFileInfo>
+#include <QTimer>
+
+#include "mss/adaptive/AdaptiveEngine.h"
+#include "mss/core/Fs.h"
+#include "mss/core/I18n.h"
+#include "mss/core/Log.h"
+#include "mss/core/Str.h"
+#include "platform/PlatformInfo.h"
+
+namespace mss::app {
+namespace {
+
+bool hasArg(const QStringList& arguments, const QString& flag) {
+    return arguments.contains(flag);
+}
+
+}  // namespace
+
+Application& Application::instance() {
+    static Application app;
+    return app;
+}
+
+bool Application::initialize(const QStringList& arguments, QString& error) {
+    const bool portable = hasArg(arguments, QStringLiteral("--portable"));
+    paths_ = platform::resolvePaths(portable);
+    hardware_ = adaptive::HardwareProbe::probe();
+
+    Log::instance().setLevel(LogLevel::Info);
+    Log::instance().openFile(paths_.logDir + "/mss-player.log");
+
+    settingsStore_ = std::make_unique<SettingsStore>(paths_.configDir + "/settings.json");
+    std::string settingsError;
+    if (!settingsStore_->load(&settingsError) && !settingsError.empty()) {
+        logWarn("app", "settings: " + settingsError);
+    }
+    I18n::instance().setLanguage(settings().language);
+
+    repository_ = std::make_unique<library::Repository>();
+    std::string dbError;
+    if (!repository_->open(paths_.dataDir + "/library.db", dbError)) {
+        error = QString::fromStdString("Cannot open the library database: " + dbError);
+        return false;
+    }
+
+    probe_ = std::make_unique<media::MediaProbe>(media::MediaProbe::locate(paths_.ffmpegDir));
+    thumbnails_ = std::make_unique<media::Thumbnailer>(media::Thumbnailer::locate(paths_.ffmpegDir), paths_.cacheDir);
+    scanner_ = std::make_unique<library::LibraryScanner>(*repository_, *probe_);
+
+    engine_ = std::make_unique<media::MpvEngine>();
+    EngineConfig config;
+    config.hwdec = settings().hwdec;
+    config.demuxerMaxBytes = settings().demuxerCacheMb * 1024 * 1024;
+    std::string engineError;
+    if (!engine_->initialize(config, engineError)) {
+        // Not fatal: the UI still opens, and the player reports the reason.
+        logError("app", "engine: " + engineError);
+    }
+    engine_->setVolume(settings().volume);
+    engine_->setMuted(settings().muted);
+
+    watcher_ = std::make_unique<library::FolderWatcher>();
+    watcher_->setIntervalSeconds(std::max(30, settings().scanIntervalMinutes * 60));
+    watcher_->setCallback([this](const std::string& root) {
+        Q_UNUSED(root);
+        QTimer::singleShot(0, this, [this] { scanAllFolders(); });
+    });
+
+    for (const auto& folder : settings().folders) {
+        repository_->addFolder(folder, true);
+    }
+    if (settings().watchFolders && !settings().folders.empty()) {
+        watcher_->setRoots(settings().folders);
+        watcher_->start();
+    }
+
+    logInfo("app", "initialized: " + paths_.dataDir + (portable ? " (portable)" : ""));
+    return true;
+}
+
+void Application::shutdown() {
+    if (watcher_) watcher_->stop();
+    saveSettings();
+    if (engine_) engine_->shutdown();
+    if (repository_) repository_->close();
+    Log::instance().closeFile();
+}
+
+QString Application::text(const char* key) const {
+    return QString::fromStdString(I18n::instance().tr(key));
+}
+
+void Application::setLanguage(Language language) {
+    I18n::instance().setLanguage(language);
+    settings().language = language;
+    saveSettings();
+    emit languageChanged();
+}
+
+void Application::saveSettings() {
+    if (!settingsStore_) return;
+    std::string error;
+    if (!settingsStore_->save(&error) && !error.empty()) logWarn("app", "settings save: " + error);
+}
+
+bool Application::addFolder(const QString& path, bool scanNow, QString& error) {
+    if (!QFileInfo(path).isDir()) {
+        error = QStringLiteral("Not a folder: %1").arg(path);
+        return false;
+    }
+    std::string dbError;
+    repository_->addFolder(path.toStdString(), true, &dbError);
+    if (!dbError.empty()) {
+        error = QString::fromStdString(dbError);
+        return false;
+    }
+    auto& folders = settings().folders;
+    const std::string value = path.toStdString();
+    if (std::find(folders.begin(), folders.end(), value) == folders.end()) folders.push_back(value);
+    saveSettings();
+    if (scanNow) {
+        scanner_->scanFolder(value, true);
+        emit libraryChanged();
+    }
+    return true;
+}
+
+void Application::scanAllFolders() {
+    scanner_->scanAll();
+    emit libraryChanged();
+}
+
+void Application::refreshThumbnail(int64_t mediaId) {
+    const auto record = repository_->findById(mediaId);
+    if (!record || !settings().generateThumbnails) return;
+    const double at = record->duration > 120.0 ? record->duration * 0.15 : 5.0;
+    const std::string path = thumbnails_->thumbnail(record->path, at, 480);
+    if (!path.empty()) {
+        repository_->setThumbnail(mediaId, path);
+        emit libraryChanged();
+    }
+}
+
+void Application::recordProgress(int64_t mediaId, double position, double duration) {
+    if (mediaId <= 0) return;
+    repository_->updateProgress(mediaId, position, duration, std::time(nullptr));
+}
+
+void Application::playMedia(int64_t mediaId) {
+    const auto record = repository_->findById(mediaId);
+    if (!record) return;
+    // Build the queue from the same series/season when possible, else the folder.
+    std::vector<PlaybackEntry> queue;
+    size_t index = 0;
+    if (record->isEpisode()) {
+        const auto episodes = repository_->episodesOf(record->normalizedTitle, record->season);
+        for (const auto& episode : episodes) {
+            PlaybackEntry entry;
+            entry.id = episode.id;
+            entry.path = episode.path;
+            entry.title = episode.displayTitle();
+            entry.duration = episode.duration;
+            entry.startPosition = episode.position;
+            if (episode.id == mediaId) index = queue.size();
+            queue.push_back(entry);
+        }
+    }
+    if (queue.empty()) {
+        for (const auto& item : repository_->list()) {
+            PlaybackEntry entry;
+            entry.id = item.id;
+            entry.path = item.path;
+            entry.title = item.displayTitle();
+            entry.duration = item.duration;
+            entry.startPosition = item.position;
+            if (item.id == mediaId) index = queue.size();
+            queue.push_back(entry);
+        }
+    }
+    if (queue.empty()) return;
+    playQueue(queue, index);
+}
+
+void Application::playPath(const QString& path) {
+    if (!fs::isRegularFile(path.toStdString())) return;
+    std::string error;
+    const int64_t id = scanner_->probeAndUpsert(path.toStdString(), true, &error) ? 0 : 0;
+    Q_UNUSED(id);
+    std::vector<PlaybackEntry> queue;
+    PlaybackEntry entry;
+    entry.path = path.toStdString();
+    entry.title = fs::stem(path.toStdString());
+    entry.id = 0;
+    const auto found = repository_->findByPath(fs::absolute(path.toStdString()));
+    if (found) {
+        entry.id = found->id;
+        entry.title = found->displayTitle();
+        entry.startPosition = found->position;
+        entry.duration = found->duration;
+    }
+    queue.push_back(entry);
+    playQueue(queue, 0);
+    emit libraryChanged();
+}
+
+void Application::playQueue(const std::vector<PlaybackEntry>& queue, size_t index) {
+    playback_.setQueue(queue, index);
+    const PlaybackEntry* current = playback_.current();
+    if (!current) return;
+    const double start = settings().autoResume ? current->startPosition : 0.0;
+    emit playbackRequested(QString::fromStdString(current->path), start);
+}
+
+QString Application::screenshotPath(const QString& title) {
+    QString safe = title;
+    safe.replace(QRegularExpression(QStringLiteral("[^\\w\\- ]+")), QStringLiteral("_"));
+    const QString stamp = QDateTime::currentDateTime().toString(QStringLiteral("yyyyMMdd-HHmmss"));
+    const QString extension = QString::fromStdString(settings().screenshotFormat);
+    return QDir(QString::fromStdString(paths_.screenshotsDir))
+        .filePath(QStringLiteral("%1-%2.%3").arg(safe.left(60), stamp, extension));
+}
+
+}  // namespace mss::app

@@ -1,0 +1,137 @@
+#pragma once
+
+#include <array>
+#include <map>
+#include <string>
+#include <vector>
+
+#include "mss/core/I18n.h"
+#include "mss/core/Json.h"
+#include "mss/core/Types.h"
+
+namespace mss {
+
+struct EffectKnob {
+    bool enabled = false;
+    double value = 0.0;
+};
+
+struct Effects {
+    EffectKnob sharpen{false, 30};
+    EffectKnob edge{false, 30};
+    EffectKnob denoise{false, 25};
+    EffectKnob deband{false, 30};
+    EffectKnob brightness{true, 1};
+    EffectKnob contrast{true, 1};
+    EffectKnob saturation{true, 1};
+    EffectKnob gamma{true, 1};
+    EffectKnob temperature{true, 0};
+
+    [[nodiscard]] bool anyHeavyStage() const { return sharpen.enabled || edge.enabled || denoise.enabled || deband.enabled; }
+};
+
+// Everything the user can change. Serialized to settings.json next to the
+// database (or beside the executable in portable mode).
+struct Settings {
+    int schemaVersion = 2;
+
+    // interface
+    Language language = Language::English;
+    UiMode uiMode = UiMode::Advanced;
+    std::string theme = "graphite-amber";
+    bool highContrast = false;
+    bool reduceMotion = false;
+    std::map<std::string, bool> sections{{"continueWatching", true}, {"recent", true}, {"favorites", true},
+                                         {"quick", true}, {"system", true}};
+    std::map<std::string, std::string> shortcuts;
+
+    // playback
+    PerfMode perfMode = PerfMode::Balanced;
+    HwDecMode hwdec = HwDecMode::AutoSafe;
+    bool allowSoftwareFallback = true;
+    FitMode fit = FitMode::Contain;
+    double zoom = 1.0;
+    Effects effects;
+    std::string picturePreset = "natural";
+    SubtitleStyle subtitle;
+    std::array<double, 10> eq{0, 0, 0, 0, 0, 0, 0, 0, 0, 0};
+    double bassDb = 0.0;
+    double trebleDb = 0.0;
+    bool normalize = false;
+    bool dialogueBoost = false;
+    double audioDelaySec = 0.0;
+    double volume = 0.9;
+    bool muted = false;
+    double speed = 1.0;
+    RepeatMode repeat = RepeatMode::Off;
+    bool autoplayNext = true;
+    bool autoResume = true;
+    bool restoreSession = true;
+    int64_t demuxerCacheMb = 512;
+
+    // library
+    std::vector<std::string> folders;
+    bool watchFolders = true;
+    int scanIntervalMinutes = 30;
+    int thumbCacheMb = 256;
+    bool generateThumbnails = true;
+    std::string organizerLayout = "movies/{title} ({year})/{filename}";
+    bool organizerDryRun = true;
+
+    // diagnostics / advanced
+    bool logging = true;
+    bool adaptiveAsked = false;
+    bool seen = false;
+    std::string screenshotFormat = "png";
+    int screenshotQuality = 92;
+    bool screenshotProcessed = true;
+    std::string updateChannel = "stable";
+    bool checkUpdates = false;
+    std::string lastFile;
+    std::string lastFolder;
+    std::string lastView = "home";
+
+    [[nodiscard]] JsonValue toJson() const;
+    // Applies a JSON object on top of the defaults, clamping every value.
+    static Settings fromJson(const JsonValue& json);
+    static Settings defaults();
+
+    [[nodiscard]] std::string shortcutFor(const std::string& action) const;
+    void setShortcut(const std::string& action, const std::string& keys);
+
+    static const std::map<std::string, std::string>& defaultShortcuts();
+    static const std::vector<std::string>& shortcutActions();
+};
+
+// Reads and writes settings.json. Missing or corrupt files fall back to
+// defaults instead of failing the application start.
+class SettingsStore {
+public:
+    explicit SettingsStore(std::string path);
+
+    bool load(std::string* error = nullptr);
+    bool save(std::string* error = nullptr) const;
+
+    [[nodiscard]] Settings& settings() { return settings_; }
+    [[nodiscard]] const Settings& settings() const { return settings_; }
+    [[nodiscard]] const std::string& path() const { return path_; }
+    void setPath(std::string path) { path_ = std::move(path); }
+
+    bool exportTo(const std::string& path, std::string* error = nullptr) const;
+    bool importFrom(const std::string& path, std::string* error = nullptr);
+    void reset();
+
+private:
+    std::string path_;
+    Settings settings_ = Settings::defaults();
+};
+
+const char* uiModeName(UiMode mode);
+const char* perfModeName(PerfMode mode);
+const char* hwdecName(HwDecMode mode);
+HwDecMode hwdecFromName(const std::string& name);
+const char* fitModeName(FitMode mode);
+FitMode fitModeFromName(const std::string& name);
+const char* repeatModeName(RepeatMode mode);
+
+}  // namespace mss

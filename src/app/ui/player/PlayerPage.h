@@ -1,0 +1,144 @@
+#pragma once
+
+#include <QWidget>
+
+#include <vector>
+
+#include "mss/core/Types.h"
+#include "mss/media/IPlayerEngine.h"
+
+class QLabel;
+class QPushButton;
+class QSlider;
+class QTimer;
+class QStackedWidget;
+class QVBoxLayout;
+
+namespace mss::app {
+class Application;
+}
+
+namespace mss::ui {
+
+class MpvVideoWidget;
+class SeekBar;
+class SubtitleOverlay;
+
+// Qt-side observer adapter: libmpv events arrive on the engine thread and are
+// bounced onto the GUI thread before any widget is touched.
+class EngineBridge : public QObject, public media::IPlayerEngine::Observer {
+    Q_OBJECT
+public:
+    explicit EngineBridge(QObject* parent = nullptr) : QObject(parent) {}
+    void onSnapshot(const PlayerSnapshot& snapshot) override;
+    void onTracksChanged(const std::vector<TrackInfo>& tracks) override;
+    void onError(const EngineError& error) override;
+    void onEnded(EndReason reason) override;
+
+signals:
+    void snapshotReady(PlayerSnapshot snapshot);
+    void tracksChanged();
+    void engineError(QString message, bool fatal);
+    void playbackEnded(int reason);
+};
+
+class PlayerPage : public QWidget {
+    Q_OBJECT
+public:
+    explicit PlayerPage(app::Application& app, QWidget* parent = nullptr);
+
+    void playPath(const QString& path, double startPosition);
+    void togglePlayPause();
+    void seekBy(double deltaSeconds);
+    void seekTo(double seconds);
+    void stepFrame(int direction);
+    void setVolume(double volume);
+    void toggleMute();
+    void toggleSubtitles();
+    void cycleAudioTrack();
+    void cycleSubtitleTrack();
+    void takeScreenshot();
+    void toggleAbLoop();
+    void toggleCinema();
+    void setCinema(bool enabled);
+    void setCompact(bool compact);
+    void stopPlayback();
+
+    [[nodiscard]] bool isPlaying() const;
+    [[nodiscard]] bool cinema() const { return cinema_; }
+    [[nodiscard]] QString currentTitle() const { return title_; }
+    [[nodiscard]] QString currentPath() const { return currentPath_; }
+
+signals:
+    void exitRequested();
+    void miniRequested();
+    void fullscreenRequested();
+    void cinemaChanged(bool enabled);
+    void titleChanged(const QString& title);
+    void toastRequested(const QString& title, const QString& body, bool warning);
+
+protected:
+    void resizeEvent(QResizeEvent* event) override;
+    void mouseMoveEvent(QMouseEvent* event) override;
+    void mouseDoubleClickEvent(QMouseEvent* event) override;
+    void enterEvent(QEnterEvent* event) override;
+    void leaveEvent(QEvent* event) override;
+
+private:
+    void buildUi();
+    QWidget* buildQuickPanel();
+    QWidget* buildPicturePanel();
+    QWidget* buildSubtitlePanel();
+    QWidget* buildAudioPanel();
+    QWidget* buildInfoPanel();
+    void applySnapshot(const PlayerSnapshot& snapshot);
+    void refreshTracks();
+    void loadSidecarSubtitles(const QString& mediaPath);
+    void showPanel(int index);
+    void hidePanel();
+    void pokeHud();
+    void applyPicture();
+    void applySubtitleStyle();
+    void updateContentRect();
+    [[nodiscard]] QString formatTime(double seconds) const;
+
+    app::Application& app_;
+    EngineBridge* bridge_ = nullptr;
+    MpvVideoWidget* video_ = nullptr;
+    SubtitleOverlay* overlay_ = nullptr;
+    SeekBar* seekBar_ = nullptr;
+    QWidget* hudTop_ = nullptr;
+    QWidget* hudBottom_ = nullptr;
+    QWidget* centerPlay_ = nullptr;
+    QWidget* panel_ = nullptr;
+    QWidget* errorOverlay_ = nullptr;
+    QStackedWidget* panelStack_ = nullptr;
+    QLabel* titleLabel_ = nullptr;
+    QLabel* metaLabel_ = nullptr;
+    QLabel* timeLabel_ = nullptr;
+    QLabel* durationLabel_ = nullptr;
+    QLabel* errorLabel_ = nullptr;
+    QPushButton* playButton_ = nullptr;
+    QSlider* volumeSlider_ = nullptr;
+    QTimer* hudTimer_ = nullptr;
+
+    PlayerSnapshot snapshot_;
+    std::vector<TrackInfo> tracks_;
+    std::vector<SubtitleCue> primaryCues_;
+    std::vector<SubtitleCue> secondaryCues_;
+    std::vector<Chapter> chapters_;
+    double subtitleDelay_ = 0.0;
+    double lastSavedPosition_ = -1.0;
+    int64_t currentMediaId_ = 0;
+    QString currentPath_;
+    QString title_;
+    bool cinema_ = false;
+    bool compact_ = false;
+    bool hudVisible_ = true;
+    bool sidecarsLoaded_ = false;
+    bool loopAActive_ = false;
+    bool subtitlesVisible_ = true;
+    double loopA_ = 0.0;
+};
+
+}  // namespace mss::ui

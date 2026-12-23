@@ -1,0 +1,74 @@
+#pragma once
+
+#include <QMainWindow>
+
+class QStackedWidget;
+class QLabel;
+class QPushButton;
+
+namespace mss::app {
+class Application;
+}
+
+namespace mss::ui {
+
+class PlayerPage;
+class HomePage;
+class LibraryPage;
+class PlaylistsPage;
+class SettingsPage;
+class ToastHost;
+
+// Main shell: MSS title bar, the four-section rail, the page stack and the
+// player overlay. The player keeps running while minimised into the floating
+// mini window, so switching screens never restarts playback.
+class MainWindow : public QMainWindow {
+    Q_OBJECT
+public:
+    explicit MainWindow(app::Application& app, QWidget* parent = nullptr);
+    ~MainWindow() override;
+
+    void openPath(const QString& path);
+    void toggleFullscreen();
+    void toggleMiniPlayer();
+
+signals:
+    void windowTitleChanged(const QString& title);
+
+protected:
+    void closeEvent(QCloseEvent* event) override;
+    void dragEnterEvent(QDragEnterEvent* event) override;
+    void dropEvent(QDropEvent* event) override;
+    void keyPressEvent(QKeyEvent* event) override;
+
+private:
+    void buildUi();
+    void buildShortcuts();
+    void setPage(int index);
+    void enterPlayer(const QString& path, double startPosition = -1.0);
+    void exitPlayer();
+    void applyLanguage();
+    void applyCinema(bool enabled);
+    void updateHeader();
+
+    app::Application& app_;
+    QWidget* root_ = nullptr;
+    QWidget* titleBar_ = nullptr;
+    QWidget* rail_ = nullptr;
+    QStackedWidget* pages_ = nullptr;
+    QWidget* playerHost_ = nullptr;
+    PlayerPage* player_ = nullptr;
+    HomePage* home_ = nullptr;
+    LibraryPage* library_ = nullptr;
+    PlaylistsPage* playlists_ = nullptr;
+    SettingsPage* settings_ = nullptr;
+    ToastHost* toasts_ = nullptr;
+    QLabel* crumb_ = nullptr;
+    QPushButton* languageButton_ = nullptr;
+    QWidget* miniWindow_ = nullptr;
+    int currentPage_ = 0;
+    bool cinema_ = false;
+    bool mini_ = false;
+};
+
+}  // namespace mss::ui

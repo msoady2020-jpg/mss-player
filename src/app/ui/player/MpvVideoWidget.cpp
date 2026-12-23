@@ -1,0 +1,165 @@
+#include "ui/player/MpvVideoWidget.h"
+
+#include <mpv/client.h>
+#include <mpv/render_gl.h>
+
+#include <QOpenGLContext>
+#include <QOpenGLFunctions>
+#include <QPainter>
+#include <QTimer>
+
+#include "mss/core/Log.h"
+#include "mss/media/MpvLibrary.h"
+#include "ui/Theme.h"
+
+namespace mss::ui {
+namespace {
+
+void* getProcAddress(void* context, const char* name) {
+    auto* qtContext = static_cast<QOpenGLContext*>(context);
+    if (!qtContext) return nullptr;
+    return reinterpret_cast<void*>(qtContext->getProcAddress(name));
+}
+
+void onMpvRenderUpdate(void* data) {
+    auto* widget = static_cast<MpvVideoWidget*>(data);
+    if (!widget) return;
+    QMetaObject::invokeMethod(widget, "onMpvUpdate", Qt::QueuedConnection);
+}
+
+}  // namespace
+
+MpvVideoWidget::MpvVideoWidget(QWidget* parent) : QOpenGLWidget(parent) {
+    setAttribute(Qt::WA_OpaquePaintEvent, true);
+    setAutoFillBackground(false);
+    setMouseTracking(true);
+    setFocusPolicy(Qt::NoFocus);
+}
+
+MpvVideoWidget::~MpvVideoWidget() { detach(); }
+
+void MpvVideoWidget::attach(void* mpvHandle) {
+    detach();
+    mpv_ = mpvHandle;
+    if (!mpv_) return;
+    if (isValid()) setupRenderContext();
+}
+
+void MpvVideoWidget::detach() {
+    teardownRenderContext();
+    mpv_ = nullptr;
+    fallbackEmbedded_ = false;
+    ready_ = false;
+    update();
+}
+
+void MpvVideoWidget::setPlaceholderText(const QString& text) {
+    placeholder_ = text;
+    update();
+}
+
+void MpvVideoWidget::setFitMode(FitMode fit, double zoom) {
+    fit_ = fit;
+    zoom_ = zoom;
+    update();
+}
+
+void MpvVideoWidget::showEvent(QShowEvent* event) {
+    QOpenGLWidget::showEvent(event);
+    if (!renderContext_ && mpv_ && !media::MpvLibrary::instance().hasRenderApi() && !fallbackEmbedded_) {
+        // Fallback: let mpv draw into this widget's native window.
+        auto& lib = media::MpvLibrary::instance();
+        const auto winId = static_cast<int64_t>(this->winId());
+        if (lib.setPropertyString(static_cast<mpv_handle*>(mpv_), "wid", std::to_string(winId).c_str()) >= 0) {
+            fallbackEmbedded_ = true;
+            ready_ = true;
+            logWarn("video", "render API unavailable; using window embedding");
+        }
+    }
+}
+
+void MpvVideoWidget::initializeGL() {
+    QOpenGLWidget::initializeGL();
+    if (mpv_) setupRenderContext();
+}
+
+void MpvVideoWidget::setupRenderContext() {
+    auto& lib = media::MpvLibrary::instance();
+    if (!mpv_ || renderContext_ || !lib.hasRenderApi()) return;
+    if (!context()) return;
+
+    mpv_opengl_init_params glInit{};
+    glInit.get_proc_address = &getProcAddress;
+    glInit.get_proc_address_ctx = context();
+
+    int advanced = 1;
+    mpv_render_param params[] = {
+        {MPV_RENDER_PARAM_API_TYPE, const_cast<char*>(MPV_RENDER_API_TYPE_OPENGL)},
+        {MPV_RENDER_PARAM_OPENGL_INIT_PARAMS, &glInit},
+        {MPV_RENDER_PARAM_ADVANCED_CONTROL, &advanced},
+        {MPV_RENDER_PARAM_INVALID, nullptr},
+    };
+    if (lib.renderContextCreate(&renderContext_, static_cast<mpv_handle*>(mpv_), params) < 0) {
+        logError("video", "mpv render context creation failed");
+        renderContext_ = nullptr;
+        return;
+    }
+    lib.renderContextSetUpdateCallback(renderContext_, &onMpvRenderUpdate, this);
+    ready_ = true;
+    logInfo("video", "mpv OpenGL render context ready");
+}
+
+void MpvVideoWidget::teardownRenderContext() {
+    auto& lib = media::MpvLibrary::instance();
+    if (renderContext_ && lib.renderContextFree) {
+        makeCurrent();
+        lib.renderContextFree(renderContext_);
+        doneCurrent();
+    }
+    renderContext_ = nullptr;
+}
+
+void MpvVideoWidget::resizeGL(int width, int height) {
+    QOpenGLWidget::resizeGL(width, height);
+    if (renderContext_) onMpvUpdate();
+}
+
+void MpvVideoWidget::onMpvUpdate() {
+    if (!renderContext_) return;
+    const uint64_t flags = media::MpvLibrary::instance().renderContextUpdate(renderContext_);
+    if (flags & MPV_RENDER_UPDATE_FRAME) update();
+}
+
+void MpvVideoWidget::paintGL() {
+    if (!renderContext_) {
+        QPainter painter(this);
+        painter.fillRect(rect(), Theme::instance().colors().ink);
+        if (!placeholder_.isEmpty()) {
+            painter.setPen(Theme::instance().colors().mut2);
+            painter.setFont(Theme::instance().monoFont(10));
+            painter.drawText(rect().adjusted(24, 24, -24, -24), Qt::AlignCenter | Qt::TextWordWrap, placeholder_);
+        }
+        return;
+    }
+
+    auto& lib = media::MpvLibrary::instance();
+    const qreal dpr = devicePixelRatioF();
+    const int width = static_cast<int>(this->width() * dpr);
+    const int height = static_cast<int>(this->height() * dpr);
+
+    mpv_opengl_fbo fbo{};
+    fbo.fbo = static_cast<int>(defaultFramebufferObject());
+    fbo.w = width;
+    fbo.h = height;
+    int flipY = 1;
+    mpv_render_param params[] = {
+        {MPV_RENDER_PARAM_OPENGL_FBO, &fbo},
+        {MPV_RENDER_PARAM_FLIP_Y, &flipY},
+        {MPV_RENDER_PARAM_INVALID, nullptr},
+    };
+    lib.renderContextRender(renderContext_, params);
+    lib.renderContextReportSwap(renderContext_);
+    emit frameReady();
+}
+
+}  // namespace mss::ui
