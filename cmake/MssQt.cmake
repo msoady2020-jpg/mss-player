@@ -33,7 +33,7 @@ add_executable(mss-player ${MSS_APP_SOURCES})
 target_link_libraries(mss-player PRIVATE
     mss_core
     Qt6::Core Qt6::Gui Qt6::Widgets Qt6::OpenGLWidgets Qt6::Svg)
-target_include_directories(mss-player PRIVATE src include)
+target_include_directories(mss-player PRIVATE src src/app include)
 target_compile_definitions(mss-player PRIVATE
     MSS_APP_ID="com.mss.player")
 set_target_properties(mss-player PROPERTIES WIN32_EXECUTABLE TRUE MACOSX_BUNDLE FALSE)
