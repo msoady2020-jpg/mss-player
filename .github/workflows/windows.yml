@@ -37,7 +37,11 @@ jobs:
           if (-not $match) { throw "Could not resolve the newest libmpv dev archive. Pin a URL manually in .github/workflows/windows.yml." }
           Write-Host "Using $match"
           $url = "https://sourceforge.net/projects/mpv-player-windows/files/libmpv/$match/download"
-          Invoke-WebRequest -UseBasicParsing -Uri $url -OutFile deps\mpv.7z
+          curl.exe -L --fail --retry 4 --retry-delay 3 --retry-all-errors -o deps\mpv.7z "$url"
+          $head = [System.IO.File]::ReadAllBytes("deps\mpv.7z")[0..5]
+          if ($head[0] -ne 0x37 -or $head[1] -ne 0x7A) {
+            throw ("Download is not a 7z archive (first bytes: " + ($head -join ",") + "). SourceForge served a page instead of the file.")
+          }
           7z x deps\mpv.7z -odeps\mpv -y | Out-Null
           Get-ChildItem deps\mpv | Select-Object Name
           if (-not (Test-Path deps\mpv\include\mpv\client.h)) { throw "libmpv headers missing after extraction" }
