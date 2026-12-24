@@ -276,6 +276,20 @@ jobs:
             Write-Host "::warning::no settings.json next to the exe; portable settings not verified"
           }
 
+          # The package ships ffmpeg.exe and no ffprobe.exe. It has to run from
+          # the packaged folder and print the stream header the probe reads,
+          # otherwise the library and the quality passport would come up empty.
+          $packagedFfmpeg = Join-Path $dist "ffmpeg.exe"
+          if (-not (Test-Path $packagedFfmpeg)) { throw "ffmpeg.exe is missing from the package" }
+          if (Test-Path (Join-Path $dist "ffprobe.exe")) { throw "ffprobe.exe should not be in the package" }
+          $header = (& $packagedFfmpeg -hide_banner -i $video 2>&1 | Out-String)
+          if ($header -notmatch "Stream #") {
+            Write-Host $header
+            throw "the packaged ffmpeg.exe did not print a stream header"
+          }
+          Write-Host "packaged ffmpeg.exe prints a stream header (probe source: ffmpeg)"
+          Set-Content -Path (Join-Path $shots "packaged-ffmpeg.txt") -Value $header -Encoding UTF8
+
           New-Item -ItemType Directory -Force -Path dist/screens | Out-Null
           Get-ChildItem $shots -Filter "selftest*.json" -ErrorAction SilentlyContinue |
             Copy-Item -Destination "dist/screens/" -Force -ErrorAction SilentlyContinue

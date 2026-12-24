@@ -94,20 +94,16 @@ $mpvDll = Get-ChildItem -Path $MpvDir -Filter "*.dll" -Recurse -ErrorAction Sile
 if (-not $mpvDll) { throw "libmpv runtime DLL (mpv-2.dll / libmpv-2.dll) not found in $MpvDir." }
 Copy-Item $mpvDll.FullName (Join-Path $OutDir "mpv-2.dll") -Force
 
-# FFmpeg helpers (optional but needed for probing and thumbnails)
+# FFmpeg helper (optional but needed for probing, thumbnails and the toolbox).
+# Only ffmpeg.exe ships: it prints the same container and stream header that
+# ffprobe reports as JSON, so the second 105 MB binary bought nothing here.
 if ($FfmpegDir) {
-    foreach ($tool in @("ffmpeg.exe", "ffprobe.exe")) {
-        if (-not (Test-Path (Join-Path $FfmpegDir $tool))) {
-            throw "FFmpeg is incomplete: $tool is missing from $FfmpegDir"
-        }
+    if (-not (Test-Path (Join-Path $FfmpegDir "ffmpeg.exe"))) {
+        throw "FFmpeg is incomplete: ffmpeg.exe is missing from $FfmpegDir"
     }
-}
-if ($FfmpegDir -and (Test-Path $FfmpegDir)) {
-    foreach ($tool in @("ffmpeg.exe", "ffprobe.exe")) {
-        $found = Get-ChildItem -Path $FfmpegDir -Filter $tool -Recurse -ErrorAction SilentlyContinue |
-            Select-Object -First 1
-        if ($found) { Copy-Item $found.FullName (Join-Path $OutDir $tool) -Force }
-    }
+    $found = Get-ChildItem -Path $FfmpegDir -Filter "ffmpeg.exe" -Recurse -ErrorAction SilentlyContinue |
+        Select-Object -First 1
+    if ($found) { Copy-Item $found.FullName (Join-Path $OutDir "ffmpeg.exe") -Force }
 }
 
 # Qt runtime, deployed by the windeployqt that belongs to the Qt used to compile.

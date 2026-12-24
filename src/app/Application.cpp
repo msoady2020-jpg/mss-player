@@ -15,6 +15,7 @@
 #include "mss/core/Fs.h"
 #include "mss/core/I18n.h"
 #include "mss/core/Log.h"
+#include "mss/core/Process.h"
 #include "mss/core/Str.h"
 #include "Diagnostics.h"
 #include "mss/platform/FileAssociations.h"
@@ -69,8 +70,12 @@ bool Application::initialize(const QStringList& arguments, QString& error) {
         }
     }
     probe_ = std::make_unique<media::MediaProbe>(media::MediaProbe::locate(paths_.ffmpegDir));
-    diag::note(probe_->available() ? "probe: ffprobe found next to the executable"
-                                   : "probe: ffprobe NOT found - durations and thumbnails will be empty");
+    // ffprobe gives the detailed report; ffmpeg's own header covers every field
+    // the app uses, so the packaged folder only needs ffmpeg.exe.
+    probe_->setFfmpegPath(findExecutable("ffmpeg", paths_.ffmpegDir));
+    diag::note(probe_->available() ? (probe_->ffprobePath().empty() ? "probe: ffmpeg found next to the executable"
+                                                                    : "probe: ffprobe found next to the executable")
+                                   : "probe: no ffprobe or ffmpeg found - durations and thumbnails will be empty");
     thumbnails_ = std::make_unique<media::Thumbnailer>(media::Thumbnailer::locate(paths_.ffmpegDir), paths_.cacheDir);
     scanner_ = std::make_unique<library::LibraryScanner>(*repository_, *probe_);
 

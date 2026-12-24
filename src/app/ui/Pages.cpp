@@ -936,11 +936,13 @@ QWidget* SettingsPage::buildAdvanced() {
     info->setWordWrap(true);
     info->setFont(Theme::instance().monoFont(10));
     info->setStyleSheet(QStringLiteral("color:%1;").arg(Theme::hex(Theme::instance().colors().mut)));
-    info->setText(QStringLiteral("MSS Player %1\n%2\nGPU: %3\nffprobe: %4\nlibmpv: %5")
+    const std::string probeTool = !app_.probe().ffprobePath().empty() ? app_.probe().ffprobePath()
+                                    : !app_.probe().ffmpegPath().empty() ? app_.probe().ffmpegPath()
+                                                                         : std::string("not found");
+    info->setText(QStringLiteral("MSS Player %1\n%2\nGPU: %3\nprobe: %4\nlibmpv: %5")
                       .arg(QString::fromLatin1(MSS_VERSION_STRING), QString::fromStdString(app_.engine().backendName()),
                            QString::fromStdString(app_.hardware().gpu.name),
-                           QString::fromStdString(app_.probe().ffprobePath().empty() ? std::string("not found")
-                                                                                    : app_.probe().ffprobePath()),
+                           QString::fromStdString(probeTool),
                            QString::fromStdString(app_.engine().backendName())));
     layout->addWidget(info);
 

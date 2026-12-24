@@ -68,6 +68,28 @@ int main() {
     CHECK(result.info.fps > 20.0);
     CHECK_EQ(result.info.videoCodec, std::string("mpeg4"));
 
+    // The packaged folder ships ffmpeg.exe without ffprobe.exe: the same facts
+    // have to come out of ffmpeg's own header, or the quality passport and the
+    // library would go blank on the user's machine.
+    media::MediaProbe ffmpegOnly;
+    ffmpegOnly.setFfmpegPath(gFfmpeg);
+    CHECK(ffmpegOnly.available());
+    const media::ProbeResult fromFfmpeg = ffmpegOnly.probe(clip);
+    CHECK(fromFfmpeg.ok);
+    CHECK(fromFfmpeg.info.hasVideo);
+    CHECK(fromFfmpeg.info.hasAudio);
+    CHECK_EQ(fromFfmpeg.info.width, 320);
+    CHECK_EQ(fromFfmpeg.info.height, 240);
+    CHECK_NEAR(fromFfmpeg.info.durationSec, 3.0, 0.35);
+    CHECK(fromFfmpeg.info.fps > 20.0);
+    CHECK_EQ(fromFfmpeg.info.videoCodec, std::string("mpeg4"));
+    CHECK_EQ(fromFfmpeg.info.audioChannels, 1);
+    CHECK_EQ(fromFfmpeg.info.audioSampleRate, std::string("48000"));
+    CHECK(!fromFfmpeg.info.tracks.empty());
+    std::printf("[ INFO ] ffmpeg-only probe: %dx%d %.2fs %s %s\n", fromFfmpeg.info.width, fromFfmpeg.info.height,
+                fromFfmpeg.info.durationSec, fromFfmpeg.info.videoCodec.c_str(),
+                fromFfmpeg.info.pixelFormat.c_str());
+
     media::Thumbnailer thumbnails(gFfmpeg, gWorkDir + "/thumbs");
     const std::string frame = thumbnails.thumbnail(clip, 1.5, 160);
     CHECK(!frame.empty());

@@ -54,7 +54,7 @@ ctest --test-dir build -C Release --output-on-failure
 
 The build needs **Qt 6.2+ (Widgets, OpenGLWidgets, Svg)**, **libmpv** (client and
 render headers plus the import library) and, at runtime, **mpv-2.dll** next to the
-executable. FFmpeg's `ffmpeg.exe`/`ffprobe.exe` are used for metadata, thumbnails
+executable. FFmpeg's `ffmpeg.exe` is used for metadata, thumbnails
 and scene detection; the portable package copies them beside the app.
 
 ## Build without Qt (core only)
