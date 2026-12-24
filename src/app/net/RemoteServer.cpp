@@ -5,6 +5,7 @@
 #include <QRandomGenerator>
 #include <QTcpSocket>
 
+#include "Diagnostics.h"
 #include "mss/core/Log.h"
 #include "mss/net/RemoteControl.h"
 
@@ -40,14 +41,14 @@ bool RemoteServer::start(quint16 port, QString& error) {
         error = server_.errorString();
         return false;
     }
-    diag::note("remote: listening on " + url().toStdString());
+    mss::diag::note("remote: listening on " + url().toStdString());
     return true;
 }
 
 void RemoteServer::stop() {
     if (server_.isListening()) {
         server_.close();
-        diag::note("remote: stopped");
+        mss::diag::note("remote: stopped");
     }
 }
 
