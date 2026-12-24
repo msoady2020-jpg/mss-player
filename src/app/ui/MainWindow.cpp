@@ -272,7 +272,7 @@ void MainWindow::buildShortcuts() {
     add(settings.shortcutFor("compare").c_str(), [this] { if (player_) player_->startCompare(); });
     add(settings.shortcutFor("info").c_str(), [this] { if (player_) player_->showInfoPanel(); });
     add(settings.shortcutFor("open").c_str(), [this] {
-        const QString file = QFileDialog::getOpenFileName(this, app_.text("openFile"));
+        const QString file = QFileDialog::getOpenFileName(this, app_.text("openFile"), {}, mediaDialogFilter());
         if (!file.isEmpty()) openPath(file);
     });
     add(settings.shortcutFor("sleep").c_str(), [this] { if (player_) player_->showSleepPanel(); });
@@ -346,17 +346,22 @@ void MainWindow::createPages() {
     connect(home_, &HomePage::openFolderRequested, this, [this] {
         const QString folder = QFileDialog::getExistingDirectory(this, app_.text("openFolder"));
         if (folder.isEmpty()) return;
-        QString error;
-        if (app_.addFolder(folder, true, error)) {
+        mss::diag::note("open folder: " + folder.toStdString());
+        // Indexing runs on this thread, so show the folder was taken before it
+        // starts; otherwise a slow disk looks like a dead button.
+        toasts_->showToast(app_.text("openFolder"), folder, false);
+        QTimer::singleShot(0, this, [this, folder] {
+            QString error;
+            if (!app_.addFolder(folder, true, error)) {
+                toasts_->showToast(app_.text("failed"), error.isEmpty() ? folder : error, true);
+                return;
+            }
+            mss::diag::note("open folder: indexed " + folder.toStdString());
             toasts_->showToast(app_.text("addedFolder"), folder, false);
-        } else {
-            toasts_->showToast(app_.text("failed"), error, true);
-        }
+        });
     });
     connect(home_, &HomePage::openFileRequested, this, [this] {
-        const QString file = QFileDialog::getOpenFileName(
-            this, app_.text("openFile"), {},
-            QStringLiteral("Media (*.mp4 *.mkv *.avi *.mov *.webm *.m4v *.mp3 *.flac *.m4a *.wav *.ogg)"));
+        const QString file = QFileDialog::getOpenFileName(this, app_.text("openFile"), {}, mediaDialogFilter());
         if (!file.isEmpty()) openPath(file);
     });
     connect(home_, &HomePage::navigateRequested, this, &MainWindow::setPage);
@@ -410,11 +415,15 @@ void MainWindow::exitPlayer() {
 }
 
 void MainWindow::openPath(const QString& path) {
+    mss::diag::note("open: picked " + path.toStdString());
     if (!fs::isMediaFile(path.toStdString())) {
         toasts_->showToast(app_.text("unsupported"), path, true);
         return;
     }
-    app_.playPath(path);
+    if (!app_.playPath(path)) {
+        // The click must never end with nothing on screen.
+        toasts_->showToast(app_.text("failed"), path, true);
+    }
 }
 
 void MainWindow::toggleFullscreen() {

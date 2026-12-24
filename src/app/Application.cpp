@@ -286,8 +286,13 @@ void Application::playMedia(int64_t mediaId) {
     playQueue(queue, index);
 }
 
-void Application::playPath(const QString& path) {
-    if (!fs::isRegularFile(path.toStdString())) return;
+bool Application::playPath(const QString& path) {
+    const std::string target = path.toStdString();
+    diag::note("open: requested " + target);
+    if (!fs::isRegularFile(target)) {
+        diag::note("open: refused, not a readable file: " + target);
+        return false;
+    }
     std::string error;
     const int64_t id = scanner_->probeAndUpsert(path.toStdString(), true, &error) ? 0 : 0;
     Q_UNUSED(id);
@@ -306,6 +311,8 @@ void Application::playPath(const QString& path) {
     queue.push_back(entry);
     playQueue(queue, 0);
     emit libraryChanged();
+    diag::note("open: handed to the player: " + target);
+    return true;
 }
 
 void Application::playQueue(const std::vector<PlaybackEntry>& queue, size_t index) {

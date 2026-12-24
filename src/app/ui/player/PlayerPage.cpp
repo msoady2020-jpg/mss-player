@@ -1376,7 +1376,9 @@ void PlayerPage::playPath(const QString& path, double startPosition) {
     }
     const auto& settings = app_.settings();
     auto* engine = &app_.engine();
+    mss::diag::note("open: player path " + path.toStdString());
     if (!engine->isAvailable()) {
+        mss::diag::note("open: libmpv runtime not available");
         errorLabel_->setText(QStringLiteral("libmpv runtime not found. Place mpv-2.dll next to mss-player.exe."));
         errorOverlay_->setVisible(true);
         return;

@@ -40,6 +40,11 @@ std::string normalize(const std::string& path);
 
 bool isVideoExtension(std::string_view ext);
 bool isAudioExtension(std::string_view ext);
+
+// Every extension the player accepts, sorted. The file dialog builds its
+// filter from these, so the picker can never hide a file the app can play.
+std::vector<std::string> videoExtensionList();
+std::vector<std::string> audioExtensionList();
 bool isSubtitleExtension(std::string_view ext);
 bool isMediaFile(const std::string& path);
 bool isSubtitleFile(const std::string& path);

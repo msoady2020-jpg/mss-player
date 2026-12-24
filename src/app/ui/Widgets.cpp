@@ -9,14 +9,29 @@
 #include <QPainterPath>
 #include <QPropertyAnimation>
 #include <QSlider>
+#include <QStringList>
 #include <QStyle>
 #include <QTimer>
 #include <QVBoxLayout>
 
+#include "mss/core/Fs.h"
 #include "ui/Icons.h"
 #include "ui/Theme.h"
 
 namespace mss::ui {
+
+
+QString mediaDialogFilter() {
+    QStringList patterns;
+    for (const auto& ext : mss::fs::videoExtensionList()) {
+        patterns << QStringLiteral("*.") + QString::fromStdString(ext);
+    }
+    for (const auto& ext : mss::fs::audioExtensionList()) {
+        patterns << QStringLiteral("*.") + QString::fromStdString(ext);
+    }
+    return QStringLiteral("Media (%1);;All files (*.*)").arg(patterns.join(QLatin1Char(' ')));
+}
+
 namespace {
 
 Theme& theme() { return Theme::instance(); }

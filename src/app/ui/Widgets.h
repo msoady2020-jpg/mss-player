@@ -27,6 +27,9 @@ private:
     QLabel* label_ = nullptr;
 };
 
+// The file picker's filter, built from the extensions the player accepts.
+QString mediaDialogFilter();
+
 class Btn : public QPushButton {
 public:
     enum Kind { Default, Primary, Bare, Danger };

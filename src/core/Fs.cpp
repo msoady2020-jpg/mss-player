@@ -195,6 +195,18 @@ bool samePath(const std::string& a, const std::string& b) {
 std::string normalize(const std::string& path) { return toUtf8(fromUtf8(path).lexically_normal()); }
 
 bool isVideoExtension(std::string_view ext) { return videoExtensions().count(std::string(ext)) > 0; }
+
+std::vector<std::string> videoExtensionList() {
+    std::vector<std::string> out(videoExtensions().begin(), videoExtensions().end());
+    std::sort(out.begin(), out.end());
+    return out;
+}
+
+std::vector<std::string> audioExtensionList() {
+    std::vector<std::string> out(audioExtensions().begin(), audioExtensions().end());
+    std::sort(out.begin(), out.end());
+    return out;
+}
 bool isAudioExtension(std::string_view ext) { return audioExtensions().count(std::string(ext)) > 0; }
 bool isSubtitleExtension(std::string_view ext) { return subtitleExtensions().count(std::string(ext)) > 0; }
 

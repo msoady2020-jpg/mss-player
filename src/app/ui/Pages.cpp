@@ -1119,7 +1119,7 @@ QString ToolsPage::ffmpegPath() const {
 void ToolsPage::refresh() {}
 
 void ToolsPage::browseInput() {
-    const QString file = QFileDialog::getOpenFileName(this, app_.text("openFile"));
+    const QString file = QFileDialog::getOpenFileName(this, app_.text("openFile"), {}, mediaDialogFilter());
     if (file.isEmpty()) return;
     input_->setText(file);
     if (output_->text().isEmpty()) {

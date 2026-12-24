@@ -68,7 +68,9 @@ public:
     void shutDownComputer();
 
     void playMedia(int64_t mediaId);
-    void playPath(const QString& path);
+    // Returns false when the file could not be opened at all, so the caller
+    // can say so instead of leaving the click with no effect.
+    bool playPath(const QString& path);
     void playQueue(const std::vector<PlaybackEntry>& queue, size_t index);
     [[nodiscard]] QString screenshotPath(const QString& title);
 
