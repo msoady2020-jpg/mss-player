@@ -90,6 +90,31 @@ int main() {
                 fromFfmpeg.info.durationSec, fromFfmpeg.info.videoCodec.c_str(),
                 fromFfmpeg.info.pixelFormat.c_str());
 
+    // The user's real shape: a folder with a space and Arabic letters, and a file
+    // name with no space before the extension. Spawning a helper through a shell
+    // split that path at the space, so this checks the argument-vector spawn.
+    const std::string awkwardDir = gWorkDir + "/New folderفيديوهات";
+    fs::ensureDirectory(awkwardDir);
+    const std::string awkward = awkwardDir + "/280634912_1224102924997882.mp4";
+    if (makeClip(awkward)) {
+        const media::ProbeResult tricky = probe.probe(awkward);
+        CHECK(tricky.ok);
+        CHECK_EQ(tricky.info.width, 320);
+        CHECK_EQ(tricky.info.height, 240);
+        CHECK_NEAR(tricky.info.durationSec, 3.0, 0.35);
+        std::printf("[ INFO ] awkward path probe: %dx%d %.2fs %s\n", tricky.info.width, tricky.info.height,
+                    tricky.info.durationSec, tricky.info.videoCodec.c_str());
+        media::MediaProbe ffmpegOnlyTricky;
+        ffmpegOnlyTricky.setFfmpegPath(gFfmpeg);
+        const media::ProbeResult trickyViaFfmpeg = ffmpegOnlyTricky.probe(awkward);
+        CHECK(trickyViaFfmpeg.ok);
+        CHECK_EQ(trickyViaFfmpeg.info.width, 320);
+        std::printf("[ INFO ] awkward path via ffmpeg: %dx%d %s\n", trickyViaFfmpeg.info.width,
+                    trickyViaFfmpeg.info.height, trickyViaFfmpeg.info.videoCodec.c_str());
+    } else {
+        std::printf("[ WARN ] could not create a clip in a folder with a space and Arabic letters\n");
+    }
+
     media::Thumbnailer thumbnails(gFfmpeg, gWorkDir + "/thumbs");
     const std::string frame = thumbnails.thumbnail(clip, 1.5, 160);
     CHECK(!frame.empty());
