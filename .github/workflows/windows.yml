@@ -220,7 +220,9 @@ jobs:
           New-Item -ItemType Directory -Force -Path $shots | Out-Null
           $exe = Join-Path $dist "mss-player.exe"
 
-          $play = Start-Process -FilePath $exe -ArgumentList "--self-test-play", $shots, "--capture-video", $video `
+          # Same software renderer the screenshot step uses: this runner has no GPU.
+          $env:QT_OPENGL = "software"
+          $play = Start-Process -FilePath $exe -ArgumentList "--self-test-play", $shots, "--capture-video", $video, "--software-gl" `
             -WorkingDirectory $dist -PassThru
           if (-not $play.WaitForExit(180000)) { Stop-Process -Id $play.Id -Force; throw "the playback check did not finish" }
           $report = Join-Path $shots "selftest.json"
@@ -230,12 +232,32 @@ jobs:
           Write-Host "playback check exit: $($play.ExitCode) passed: $passed"
 
           # Second run: what the settings file actually held on startup.
-          $verify = Start-Process -FilePath $exe -ArgumentList "--self-test-verify", $shots -WorkingDirectory $dist -PassThru
+          $verify = Start-Process -FilePath $exe -ArgumentList "--self-test-verify", $shots, "--software-gl" -WorkingDirectory $dist -PassThru
+          Remove-Item env:QT_OPENGL -ErrorAction SilentlyContinue
           if (-not $verify.WaitForExit(90000)) { Stop-Process -Id $verify.Id -Force }
           Get-Content (Join-Path $shots "selftest-verify.json") | Write-Host
 
           Copy-Item (Join-Path $shots "selftest*.json") "dist/screens/" -Force
           if (-not $passed) { throw "the scripted playback check failed (see selftest.json)" }
+
+      - name: Publish the failure report (logs and self-test) when a later step fails
+        if: failure()
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = "Continue"
+          $dist = "dist/portable"
+          New-Item -ItemType Directory -Force -Path report | Out-Null
+          Copy-Item "$dist/logs/*" "report/" -Force -ErrorAction SilentlyContinue
+          Copy-Item "shots/selftest*.json" "report/" -Force -ErrorAction SilentlyContinue
+          Copy-Item "build.log" "report/build.log" -Force -ErrorAction SilentlyContinue
+          if (-not (Get-ChildItem report)) { New-Item -ItemType File -Path report/empty.txt | Out-Null }
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git checkout --orphan ci-failure
+          git rm -r --cached . -q
+          git add -f report/*
+          git commit -q -m "failure report $env:GITHUB_SHA"
+          git push -f origin HEAD:refs/heads/ci-failure
 
       - name: Build installer (Inno Setup)
         shell: pwsh
