@@ -447,13 +447,13 @@ jobs:
           Start-Transcript -Path "dist/screens/step-picker.txt" -Force | Out-Null
           Add-Type -AssemblyName System.Windows.Forms
           Add-Type -AssemblyName System.Drawing
-          $proc = Start-Process -FilePath $exe -ArgumentList "--software-gl" -WorkingDirectory $dist -PassThru
-          Start-Sleep -Seconds 8
+          # --open-dialog shows the same dialog the user gets and leaves it up;
+          # sending keystrokes to a window we do not own was unreliable.
+          $proc = Start-Process -FilePath $exe -ArgumentList "--software-gl", "--open-dialog" -WorkingDirectory $dist -PassThru
+          Start-Sleep -Seconds 9
           $wshell = New-Object -ComObject WScript.Shell
-          if (-not $wshell.AppActivate($proc.Id)) { Write-Host "::warning::could not activate the app window" }
-          Start-Sleep -Milliseconds 900
-          $wshell.SendKeys("^o")
-          Start-Sleep -Seconds 3
+          $wshell.AppActivate($proc.Id) | Out-Null
+          Start-Sleep -Seconds 2
           $bounds = [System.Windows.Forms.Screen]::PrimaryScreen.Bounds
           $bitmap = New-Object System.Drawing.Bitmap $bounds.Width, $bounds.Height
           $graphics = [System.Drawing.Graphics]::FromImage($bitmap)

@@ -309,7 +309,9 @@ void MainWindow::buildShortcuts() {
     add(settings.shortcutFor("cycleSubs").c_str(), [this] { if (player_) player_->cycleSubtitleTrack(); });
     add(settings.shortcutFor("cycleAudio").c_str(), [this] { if (player_) player_->cycleAudioTrack(); });
     add(settings.shortcutFor("open").c_str(), [this] {
-        const QString file = QFileDialog::getOpenFileName(this, app_.text("openFile"));
+        // Same helper as the buttons: the shortcut was the one place still
+        // building its own dialog, with no filter and no remembered folder.
+        const QString file = pickMediaFile(this, app_.text("openFile"));
         if (!file.isEmpty()) openPath(file);
     });
 }
@@ -347,15 +349,6 @@ void MainWindow::createPages() {
             if (page >= 0 && page < 5) button->setText(app_.text(railKeys[page]));
         }
     }
-
-    home_ = new HomePage(app_, pages_);
-    library_ = new LibraryPage(app_, pages_);
-    playlists_ = new PlaylistsPage(app_, pages_);
-    settings_ = new SettingsPage(app_, pages_);
-    pages_->addWidget(home_);
-    pages_->addWidget(library_);
-    pages_->addWidget(playlists_);
-    pages_->addWidget(settings_);
 
     connect(home_, &HomePage::playRequested, this, [this](qint64 id) { app_.playMedia(id); });
     connect(home_, &HomePage::openFolderRequested, this, [this] {

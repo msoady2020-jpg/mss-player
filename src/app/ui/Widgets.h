@@ -10,6 +10,8 @@
 
 #include "mss/core/Types.h"
 
+class QFileDialog;
+
 class QLabel;
 class QSlider;
 class QVBoxLayout;
@@ -29,6 +31,10 @@ private:
 
 // The file picker's filter, built from the extensions the player accepts.
 QString mediaDialogFilter();
+
+// The dialog the app uses to open a file, built but not shown. One definition so
+// the picker and the screenshot pass cannot drift apart.
+QFileDialog* makeMediaDialog(QWidget* parent, const QString& caption);
 
 // One entry point for "pick a media file". It always builds a real
 // QFileDialog in ExistingFile mode, starts in the last folder used, and stores

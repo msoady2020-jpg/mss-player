@@ -1326,7 +1326,12 @@ MpvVideoWidget* PlayerPage::ensureVideoWidget() {
     if (videoHint_) videoHint_->hide();
     video_ = new MpvVideoWidget(videoHost_);
     video_->setPlaceholderText(QString::fromStdString(app_.text("noVideoSub").toStdString()));
-    if (layout) layout->addWidget(video_);
+    // A QOpenGLWidget defaults to a Preferred size policy, so a box layout gives
+    // it its size hint and leaves the rest of the stage black - which is exactly
+    // what the screenshot showed: a correct picture in the top third.
+    video_->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Expanding);
+    video_->setMinimumSize(1, 1);
+    if (layout) layout->addWidget(video_, 1);
     video_->lower();
     video_->show();
     if (overlay_) overlay_->raise();

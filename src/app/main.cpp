@@ -161,6 +161,8 @@ int main(int argc, char** argv) {
                                    QStringLiteral("Build the file picker headlessly, print its filter and exit"));
     QCommandLineOption shortcutCheck(QStringLiteral("shortcut-check"),
                                      QStringLiteral("Create the desktop shortcut, report it and exit"));
+    QCommandLineOption openDialog(QStringLiteral("open-dialog"),
+                                  QStringLiteral("Show the real file picker and stay open (screenshot pass)"));
     QCommandLineOption renderCheck(QStringLiteral("render-check"),
                                    QStringLiteral("Draw one video frame offscreen and read the pixels back"),
                                    QStringLiteral("file"));
@@ -185,6 +187,7 @@ int main(int argc, char** argv) {
     parser.addOption(probeOut);
     parser.addOption(dialogCheck);
     parser.addOption(shortcutCheck);
+    parser.addOption(openDialog);
     parser.addOption(renderCheck);
     parser.addOption(workingDir);
     parser.process(app);
@@ -236,6 +239,19 @@ int main(int argc, char** argv) {
         std::printf("dialog-extensions=%d\n", static_cast<int>(extensions.size()));
         core.shutdown();
         return 0;
+    }
+
+    if (parser.isSet(openDialog)) {
+        // The exact dialog the user gets, shown rather than waited on, so a CI
+        // job can photograph it. Nothing here decides anything: the window is
+        // closed by the job.
+        auto* dialog = mss::ui::makeMediaDialog(nullptr, core.text("openFile"));
+        dialog->setAttribute(Qt::WA_DeleteOnClose, false);
+        dialog->show();
+        dialog->raise();
+        dialog->activateWindow();
+        mss::diag::note("dialog: shown for the screenshot pass");
+        QTimer::singleShot(25000, &app, [&app] { app.exit(0); });
     }
 
     if (parser.isSet(renderCheck)) {

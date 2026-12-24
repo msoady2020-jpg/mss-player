@@ -14,6 +14,8 @@
 #include <QTimer>
 #include <QVBoxLayout>
 
+#include <memory>
+
 #include <QDir>
 #include <QFileDialog>
 #include <QFileInfo>
@@ -37,16 +39,22 @@ QString mediaDialogFilter() {
     return QStringLiteral("Media (%1);;All files (*.*)").arg(patterns.join(QLatin1Char(' ')));
 }
 
-QString pickMediaFile(QWidget* parent, const QString& caption) {
+QFileDialog* makeMediaDialog(QWidget* parent, const QString& caption) {
     auto& settings = mss::app::Application::instance().settings();
     QString start = QString::fromStdString(settings.lastMediaDir);
     if (start.isEmpty() || !QFileInfo(start).isDir()) start = QDir::homePath();
 
-    QFileDialog dialog(parent, caption, start, mediaDialogFilter());
-    dialog.setFileMode(QFileDialog::ExistingFile);
-    dialog.setAcceptMode(QFileDialog::AcceptOpen);
-    if (dialog.exec() != QDialog::Accepted) return {};
-    const QStringList chosen = dialog.selectedFiles();
+    auto* dialog = new QFileDialog(parent, caption, start, mediaDialogFilter());
+    dialog->setFileMode(QFileDialog::ExistingFile);
+    dialog->setAcceptMode(QFileDialog::AcceptOpen);
+    return dialog;
+}
+
+QString pickMediaFile(QWidget* parent, const QString& caption) {
+    auto& settings = mss::app::Application::instance().settings();
+    std::unique_ptr<QFileDialog> dialog(makeMediaDialog(parent, caption));
+    if (dialog->exec() != QDialog::Accepted) return {};
+    const QStringList chosen = dialog->selectedFiles();
     if (chosen.isEmpty()) return {};
 
     const QString file = chosen.first();
