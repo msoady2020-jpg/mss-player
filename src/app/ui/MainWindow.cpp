@@ -25,6 +25,9 @@
 #include "Diagnostics.h"
 #include "mss/net/RemoteControl.h"
 #include "ui/Widgets.h"
+#include "mss/settings/Settings.h"
+#include "mss/core/I18n.h"
+#include <QFile>
 #include "ui/player/PlayerPage.h"
 
 #include <functional>
@@ -512,6 +515,84 @@ void MainWindow::dropEvent(QDropEvent* event) {
         return;
     }
     if (!path.isEmpty()) openPath(path);
+}
+
+void MainWindow::runSelfTest(const QString& dir, const QString& videoPath) {
+    QDir().mkpath(dir);
+    if (!videoPath.isEmpty()) openPath(videoPath);
+    auto samples = std::make_shared<std::vector<double>>();
+    auto elapsed = std::make_shared<int>(0);
+    auto* timer = new QTimer(this);
+    timer->setInterval(600);
+    connect(timer, &QTimer::timeout, this, [this, timer, samples, elapsed, dir] {
+        if (player_) samples->push_back(player_->positionSeconds());
+        *elapsed += 600;
+        if (*elapsed < 13000) return;
+        timer->stop();
+        timer->deleteLater();
+
+        const double first = samples->empty() ? 0.0 : samples->front();
+        double last = 0.0;
+        for (const double value : *samples) last = std::max(last, value);
+        const bool advanced = last > first + 2.0;
+        const bool subtitles = player_ && player_->subtitlesVisible();
+        const double duration = player_ ? player_->durationSeconds() : 0.0;
+
+        player_->setVolume(1.5);
+        const double at150 = player_ ? player_->currentVolume() : 0.0;
+        player_->setVolume(1.0);
+        const double backTo100 = player_ ? player_->currentVolume() : 0.0;
+
+        setPage(3);
+        const bool settingsPage = pages_ && pages_->currentIndex() == 3;
+        setPage(0);
+        app_.saveSettings();
+
+        const bool passed = advanced && subtitles && std::fabs(at150 - 1.5) < 0.001 && std::fabs(backTo100 - 1.0) < 0.001 && settingsPage && duration > 1.0;
+        QStringList json;
+        json << QStringLiteral("{");
+        json << QStringLiteral("  \"passed\": %1,").arg(passed ? QStringLiteral("true") : QStringLiteral("false"));
+        json << QStringLiteral("  \"file\": \"%1\",").arg(videoPath);
+        json << QStringLiteral("  \"durationSec\": %1,").arg(duration, 0, 'f', 2);
+        json << QStringLiteral("  \"firstPosition\": %1,").arg(first, 0, 'f', 2);
+        json << QStringLiteral("  \"lastPosition\": %1,").arg(last, 0, 'f', 2);
+        json << QStringLiteral("  \"positionAdvanced\": %1,").arg(advanced ? QStringLiteral("true") : QStringLiteral("false"));
+        json << QStringLiteral("  \"samples\": %1,").arg(samples->size());
+        json << QStringLiteral("  \"subtitlesVisible\": %1,").arg(subtitles ? QStringLiteral("true") : QStringLiteral("false"));
+        json << QStringLiteral("  \"volumeAt150\": %1,").arg(at150, 0, 'f', 2);
+        json << QStringLiteral("  \"volumeBackTo100\": %1,").arg(backTo100, 0, 'f', 2);
+        json << QStringLiteral("  \"settingsPageVisited\": %1").arg(settingsPage ? QStringLiteral("true") : QStringLiteral("false"));
+        json << QStringLiteral("}");
+        QFile file(dir + "/selftest.json");
+        if (file.open(QIODevice::WriteOnly | QIODevice::Text)) {
+            file.write(json.join('\n').toUtf8());
+            file.close();
+        }
+        mss::diag::note("selftest: " + (passed ? std::string("passed") : std::string("failed")));
+        QCoreApplication::exit(passed ? 0 : 2);
+    });
+    timer->start();
+}
+
+void MainWindow::runSelfTestVerify(const QString& dir) {
+    QDir().mkpath(dir);
+    const auto& settings = app_.settings();
+    QStringList json;
+    json << QStringLiteral("{");
+    json << QStringLiteral("  \"volume\": %1,").arg(settings.volume, 0, 'f', 2);
+    json << QStringLiteral("  \"speed\": %1,").arg(settings.speed, 0, 'f', 2);
+    json << QStringLiteral("  \"autoUpscale\": \"%1\",").arg(QString::fromStdString(autoUpscaleName(settings.autoUpscale)));
+    json << QStringLiteral("  \"nightMode\": %1,").arg(settings.nightMode ? QStringLiteral("true") : QStringLiteral("false"));
+    json << QStringLiteral("  \"rememberPerFile\": %1,").arg(settings.rememberPerFile ? QStringLiteral("true") : QStringLiteral("false"));
+    json << QStringLiteral("  \"language\": \"%1\",").arg(QString::fromStdString(I18n::languageCode(settings.language)));
+    json << QStringLiteral("  \"fileStates\": %1").arg(settings.perFile.size());
+    json << QStringLiteral("}");
+    QFile file(dir + "/selftest-verify.json");
+    if (file.open(QIODevice::WriteOnly | QIODevice::Text)) {
+        file.write(json.join('\n').toUtf8());
+        file.close();
+    }
+    QCoreApplication::exit(0);
 }
 
 void MainWindow::captureScreens(const QString& dir, const QString& videoPath) {

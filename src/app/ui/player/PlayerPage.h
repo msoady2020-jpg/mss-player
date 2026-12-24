@@ -87,6 +87,10 @@ public:
     [[nodiscard]] bool cinema() const { return cinema_; }
     [[nodiscard]] QString currentTitle() const { return title_; }
     [[nodiscard]] QString currentPath() const { return currentPath_; }
+    [[nodiscard]] double positionSeconds() const { return snapshot_.positionSec; }
+    [[nodiscard]] double durationSeconds() const { return snapshot_.durationSec; }
+    [[nodiscard]] bool subtitlesVisible() const;
+    [[nodiscard]] double currentVolume() const;
 
 signals:
     void exitRequested();

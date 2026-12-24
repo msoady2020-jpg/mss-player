@@ -1463,6 +1463,10 @@ void PlayerPage::stopPlayback() {
     currentMediaId_ = 0;
 }
 
+bool PlayerPage::subtitlesVisible() const { return overlay_ != nullptr && !primaryCues_.empty(); }
+
+double PlayerPage::currentVolume() const { return app_.settings().volume; }
+
 bool PlayerPage::isPlaying() const {
     return snapshot_.state == PlaybackState::Playing || snapshot_.state == PlaybackState::Buffering;
 }

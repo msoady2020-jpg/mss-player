@@ -30,6 +30,11 @@ public:
     ~MainWindow() override;
 
     void openPath(const QString& path);
+    // Scripted playback check for CI: opens a file, watches the position move,
+    // steps the volume, visits the settings page and writes a JSON report.
+    void runSelfTest(const QString& dir, const QString& videoPath);
+    // Second run: reports what the settings file actually held on startup.
+    void runSelfTestVerify(const QString& dir);
 
     // Drives the real UI through its screens and saves one PNG per screen.
     // Used by `--capture` so the screenshots come from the shipped build.

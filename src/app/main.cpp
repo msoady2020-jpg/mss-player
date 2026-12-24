@@ -113,6 +113,12 @@ int main(int argc, char** argv) {
                                   QStringLiteral("Draw with the bundled software OpenGL renderer"));
     QCommandLineOption selfTest(QStringLiteral("self-test"),
                                 QStringLiteral("Start, paint one frame, write the result and exit"));
+    QCommandLineOption selfTestPlay(QStringLiteral("self-test-play"),
+                                    QStringLiteral("Scripted playback check; writes selftest.json in this folder"),
+                                    QStringLiteral("dir"));
+    QCommandLineOption selfTestVerify(QStringLiteral("self-test-verify"),
+                                      QStringLiteral("Report the settings loaded on startup and exit"),
+                                      QStringLiteral("dir"));
     QCommandLineOption capture(QStringLiteral("capture"),
                                QStringLiteral("Walk the screens and save one PNG per screen"),
                                QStringLiteral("dir"));
@@ -126,6 +132,8 @@ int main(int argc, char** argv) {
     parser.addOption(safeMode);
     parser.addOption(softwareGl);
     parser.addOption(selfTest);
+    parser.addOption(selfTestPlay);
+    parser.addOption(selfTestVerify);
     parser.addOption(capture);
     parser.addOption(captureVideo);
     parser.addOption(captureLibrary);
@@ -169,6 +177,15 @@ int main(int argc, char** argv) {
             writeSelfTestResult(line);
             app.exit(0);
         });
+    }
+
+    if (parser.isSet(selfTestPlay)) {
+        window.runSelfTest(parser.value(selfTestPlay), parser.value(captureVideo));
+        return app.exec();
+    }
+    if (parser.isSet(selfTestVerify)) {
+        window.runSelfTestVerify(parser.value(selfTestVerify));
+        return app.exec();
     }
 
     if (parser.isSet(capture)) {
