@@ -180,6 +180,14 @@ int main(int argc, char** argv) {
         return mss::app::runMpvProbe(parser.value(mpvProbe).toStdString(), mode);
     }
 
+    // A double-click starts the app with the working directory set to
+    // C:\Windows\System32. Pin it to the executable's folder so anything that
+    // resolves a relative path - ours or a library's - means the same thing on
+    // every launch.
+    const QString exeDir = QString::fromStdString(mss::fs::executableDir());
+    if (!exeDir.isEmpty()) QDir::setCurrent(exeDir);
+    mss::diag::note("app: working directory pinned to " + exeDir.toStdString());
+
     auto& core = mss::app::Application::instance();
     QString error;
     if (!core.initialize(app.arguments(), error)) {
@@ -291,8 +299,12 @@ int main(int argc, char** argv) {
 
     const QStringList files = parser.positionalArguments();
     if (!files.isEmpty()) {
+        // Opening from the command line used to happen before the event loop
+        // started, so every timer, layout and surface the player relies on was
+        // still uninitialised - the path a double-click takes. Queue it instead
+        // and it runs once the window is up, exactly like a manual open.
         mss::diag::note("cli: " + std::to_string(files.size()) + " path(s), opening the first");
-        window.openPaths(files);
+        QTimer::singleShot(0, &window, [&window, files] { window.openPaths(files); });
     }
     else if (!core.settings().lastFile.empty() && mss::fs::isRegularFile(core.settings().lastFile)) {
         // Restoring the last session is a suggestion, never an autoplay.
