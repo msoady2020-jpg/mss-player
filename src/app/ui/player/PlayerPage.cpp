@@ -1389,8 +1389,12 @@ void PlayerPage::playPath(const QString& path, double startPosition) {
     auto* engine = &app_.engine();
     mss::diag::note("open: player path " + path.toStdString());
     if (!engine->isAvailable()) {
-        mss::diag::note("open: libmpv runtime not available");
-        errorLabel_->setText(QStringLiteral("libmpv runtime not found. Place mpv-2.dll next to mss-player.exe."));
+        // "not found" was a guess: the DLL can be sitting right there and still
+        // refuse to load. Use the loader's own words, which now name the
+        // dependency Windows could not satisfy.
+        const QString reason = QString::fromStdString(media::MpvLibrary::instance().error());
+        mss::diag::note("open: engine unavailable: " + reason.toStdString());
+        errorLabel_->setText(app_.text("engineMissingBody").arg(reason));
         errorOverlay_->setVisible(true);
         return;
     }

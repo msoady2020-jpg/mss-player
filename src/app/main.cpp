@@ -223,7 +223,7 @@ int main(int argc, char** argv) {
     if (parser.isSet(dialogCheck)) {
         // The picker is a real QFileDialog in existing-file mode, over the same
         // extension list the player accepts. This runs without a display.
-        QFileDialog dialog(nullptr, app_.text("openFile"), QDir::homePath(), mss::ui::mediaDialogFilter());
+        QFileDialog dialog(nullptr, core.text("openFile"), QDir::homePath(), mss::ui::mediaDialogFilter());
         dialog.setFileMode(QFileDialog::ExistingFile);
         dialog.setAcceptMode(QFileDialog::AcceptOpen);
         const QString filter = dialog.nameFilters().join(QStringLiteral(" | "));
@@ -234,7 +234,6 @@ int main(int argc, char** argv) {
         std::printf("dialog-accept=%d\n", dialog.acceptMode() == QFileDialog::AcceptOpen ? 1 : 0);
         std::printf("dialog-filter=%s\n", filter.toUtf8().constData());
         std::printf("dialog-extensions=%d\n", static_cast<int>(extensions.size()));
-        for (const auto& ext : extensions) std::printf("dialog-ext=%s\n", ext.c_str());
         core.shutdown();
         return 0;
     }
