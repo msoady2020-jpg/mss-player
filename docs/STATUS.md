@@ -62,6 +62,28 @@ the first Windows build, and the first real playback test is the CI smoke test.
   rasterizer the shader pass is skipped and only sharpening is applied. The
   decision itself is unit-tested; the mpv side is code-only here.
 
+- **Audio**: opens at 100%, the slider goes to 150% and mpv is allowed the same
+  ceiling; above 100% an `alimiter` stage keeps the peaks from clipping. "Boost
+  quiet audio" adds dynamic normalization, "Night mode" lifts dialogue, trims the
+  low end and tames peaks. The chain itself is unit-tested; whether it sounds
+  right on a given receiver is not something this environment can hear.
+- **Default player**: the app registers its ProgIDs, capabilities and Open-with
+  entries under HKCU and opens the Windows default-apps page. Windows does not
+  let an app make itself the default, so the user still picks it there.
+- **Sleep timer**: stop playback, suspend or shut down after 15-120 minutes.
+- **Per-file state**: volume and speed are remembered per file; the preferred
+  audio language is remembered per series.
+- **Cinema Vault**: bookmarks with a note and a still frame, stored in SQLite,
+  jump on double-click, exportable as text.
+- **Quality Passport**: a per-file ffprobe report with a compatibility score and
+  suggested settings, saved under `passports/` in the data folder.
+- **Toolbox**: convert, extract audio, extract frames, contact sheet, subtitle
+  fix, integrity check and batch rename with a preview. All local ffmpeg.
+- **Rescue Mode**: when mpv refuses a file the player retries lighter profiles,
+  offers to remember the one that worked, and writes a report when all fail.
+- **Phone remote**: a local HTTP page with a PIN (off by default). No internet.
+- **Black bars**: cropdetect on request, applied through mpv's `video-crop`.
+
 ## 4. Known limitations
 
 - The seek-bar preview thumbnails are generated on demand by ffmpeg; the first
