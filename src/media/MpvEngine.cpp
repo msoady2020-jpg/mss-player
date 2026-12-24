@@ -345,10 +345,18 @@ struct MpvEngine::Impl {
                     refresh(true);
                     break;
                 case MPV_EVENT_FILE_LOADED:
+                    logInfo("mpv", "event: file loaded");
                     onFileLoaded();
                     break;
-                case MPV_EVENT_END_FILE:
-                    handleEndFile(static_cast<mpv_event_end_file*>(event->data));
+                case MPV_EVENT_END_FILE: {
+                    const auto* end = static_cast<mpv_event_end_file*>(event->data);
+                    logInfo("mpv", "event: end-file reason=" + std::to_string(end ? end->reason : -1) +
+                                       " error=" + std::to_string(end ? end->error : 0));
+                    handleEndFile(end);
+                    break;
+                }
+                case MPV_EVENT_PLAYBACK_RESTART:
+                    logInfo("mpv", "event: playback restart");
                     break;
                 case MPV_EVENT_LOG_MESSAGE:
                     handleLogMessage(static_cast<mpv_event_log_message*>(event->data));
@@ -420,7 +428,7 @@ bool MpvEngine::initialize(const EngineConfig& config, std::string& error) {
     lib.setOptionString(impl_->mpv, "demuxer-max-bytes", maxBytes.c_str());
     lib.setOptionString(impl_->mpv, "demuxer-max-back-bytes", backBytes.c_str());
     lib.setOptionString(impl_->mpv, "demuxer-readahead-secs", "30");
-    lib.setOptionString(impl_->mpv, "vd-lavc-dr", "yes");
+    lib.setOptionString(impl_->mpv, "vd-lavc-dr", config.videoOutput == "null" ? "no" : "yes");
     lib.setOptionString(impl_->mpv, "gpu-api", "auto");
     lib.setOptionString(impl_->mpv, "osd-level", "0");
     lib.setOptionString(impl_->mpv, "audio-normalize-downmix", "yes");

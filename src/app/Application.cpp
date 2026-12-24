@@ -76,8 +76,9 @@ bool Application::initialize(const QStringList& arguments, QString& error) {
     // timeline still moves and the checks mean something.
     if (arguments.contains(QStringLiteral("--headless"))) {
         config.videoOutput = "null";
+        config.hwdec = HwDecMode::Off;   // no GPU to decode on
         headless_ = true;
-        logInfo("app", "engine: headless (vo=null)");
+        logInfo("app", "engine: headless (vo=null, hwdec=no)");
     }
     config.hwdec = settings().hwdec;
     config.demuxerMaxBytes = settings().demuxerCacheMb * 1024 * 1024;
