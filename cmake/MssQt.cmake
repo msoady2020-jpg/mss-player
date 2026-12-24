@@ -8,6 +8,8 @@ set(MSS_APP_SOURCES
     src/app/Diagnostics.cpp
     src/app/MpvProbe.cpp
     src/app/MpvProbe.h
+    src/app/RenderCheck.cpp
+    src/app/RenderCheck.h
     src/app/Diagnostics.h
     src/app/Application.cpp
     src/app/Application.h

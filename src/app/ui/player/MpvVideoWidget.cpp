@@ -8,6 +8,8 @@
 #include <QPainter>
 #include <QTimer>
 
+#include "Application.h"
+#include "Diagnostics.h"
 #include "mss/core/Log.h"
 #include "mss/media/MpvLibrary.h"
 #include "ui/Theme.h"
@@ -19,6 +21,11 @@ void* getProcAddress(void* context, const char* name) {
     auto* qtContext = static_cast<QOpenGLContext*>(context);
     if (!qtContext) return nullptr;
     return reinterpret_cast<void*>(qtContext->getProcAddress(name));
+}
+
+QString videoFailureText(const QString& reason) {
+    auto& app = mss::app::Application::instance();
+    return app.text("videoFail") + QStringLiteral("\n") + app.text("videoFailBody").arg(reason);
 }
 
 void ignoreRenderUpdate(void*) {}
@@ -72,10 +79,14 @@ void MpvVideoWidget::showEvent(QShowEvent* event) {
         // Fallback: let mpv draw into this widget's native window.
         auto& lib = media::MpvLibrary::instance();
         const auto winId = static_cast<int64_t>(this->winId());
+        // vo=libmpv means "draw into a render context". With no render API there
+        // is no context to draw into, so the fallback has to give mpv its own
+        // output and a window handle, or the app plays sound into an empty box.
+        lib.setPropertyString(static_cast<mpv_handle*>(mpv_), "vo", "gpu");
         if (lib.setPropertyString(static_cast<mpv_handle*>(mpv_), "wid", std::to_string(winId).c_str()) >= 0) {
             fallbackEmbedded_ = true;
             ready_ = true;
-            logWarn("video", "render API unavailable; using window embedding");
+            logWarn("video", "render API unavailable; switched vo to gpu and embedded the window");
         }
     }
 }
@@ -90,6 +101,18 @@ void MpvVideoWidget::setupRenderContext() {
     if (!mpv_ || renderContext_ || !lib.hasRenderApi()) return;
     if (!context()) return;
 
+    // mpv_render_context_create needs the OpenGL context this widget will draw
+    // with to be current on the calling thread. attach() runs from a button
+    // handler, where it is not, and a render context created without it draws
+    // into nothing: audio plays and the picture never arrives. Inside
+    // initializeGL the context is already current, so only switch when needed.
+    const bool current = QOpenGLContext::currentContext() == context();
+    if (!current && !makeCurrent()) {
+        logError("video", "cannot make the widget's OpenGL context current; no render context");
+        setPlaceholderText(videoFailureText(QStringLiteral("the widget's OpenGL context could not be made current")));
+        return;
+    }
+
     mpv_opengl_init_params glInit{};
     glInit.get_proc_address = &getProcAddress;
     glInit.get_proc_address_ctx = context();
@@ -101,14 +124,21 @@ void MpvVideoWidget::setupRenderContext() {
         {MPV_RENDER_PARAM_ADVANCED_CONTROL, &advanced},
         {MPV_RENDER_PARAM_INVALID, nullptr},
     };
-    if (lib.renderContextCreate(&renderContext_, static_cast<mpv_handle*>(mpv_), params) < 0) {
-        logError("video", "mpv render context creation failed");
+    const int rc = lib.renderContextCreate(&renderContext_, static_cast<mpv_handle*>(mpv_), params);
+    if (!current) doneCurrent();
+    if (rc < 0) {
         renderContext_ = nullptr;
+        const std::string reason = lib.errorString(rc);
+        logError("video", "mpv render context creation failed: " + reason);
+        mss::diag::note("video: render context failed: " + reason);
+        // A blank rectangle is what sent the user looking for a crash. Say it.
+        setPlaceholderText(videoFailureText(QString::fromStdString(reason)));
         return;
     }
     lib.renderContextSetUpdateCallback(renderContext_, &onMpvRenderUpdate, this);
     ready_ = true;
-    logInfo("video", "mpv OpenGL render context ready");
+    logInfo("video", "mpv OpenGL render context ready (GL context " +
+                         std::string(current ? "already current" : "made current") + ")");
 }
 
 void MpvVideoWidget::teardownRenderContext() {
@@ -169,6 +199,14 @@ void MpvVideoWidget::paintGL() {
     };
     lib.renderContextRender(renderContext_, params);
     lib.renderContextReportSwap(renderContext_);
+    // Three lines are enough to prove the chain works; a log that never shows
+    // them is the proof it does not.
+    if (paintedFrames_ < 3) {
+        ++paintedFrames_;
+        logInfo("video", "painted frame " + std::to_string(paintedFrames_) + " into fbo " +
+                             std::to_string(fbo.fbo) + " (" + std::to_string(width) + "x" +
+                             std::to_string(height) + ")");
+    }
     emit frameReady();
 }
 

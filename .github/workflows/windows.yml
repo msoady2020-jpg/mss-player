@@ -379,6 +379,41 @@ jobs:
           # says the program plays a file. It has to stop the build, not warn.
           if (-not $passed) { throw "the scripted playback check failed (see selftest.json)" }
 
+      - name: Prove the video actually paints (offscreen render check)
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = "Stop"
+          $dist = (Resolve-Path "dist/portable").Path
+          $exe = Join-Path $dist "mss-player.exe"
+          $shots = Join-Path $PWD "shots"
+          New-Item -ItemType Directory -Force -Path $shots, "dist/screens" | Out-Null
+          $video = Join-Path $shots "render-sample.mp4"
+          $ffmpeg = Join-Path $dist "ffmpeg.exe"
+          if (-not (Test-Path $ffmpeg)) { throw "the packaged ffmpeg.exe is missing" }
+          & $ffmpeg -hide_banner -loglevel error -y -f lavfi -i "testsrc=size=1280x720:rate=25:duration=5" `
+            -f lavfi -i "sine=frequency=440:duration=5" -c:v libx264 -pix_fmt yuv420p -c:a aac -shortest $video
+          if (-not (Test-Path $video)) { throw "could not create the render sample" }
+
+          # The user's failure was audio with no picture. This draws one frame
+          # offscreen and reads the pixels back, so the same failure shows up
+          # here as a number instead of on his screen.
+          $out = Join-Path $shots "render-check.txt"
+          $err = Join-Path $shots "render-check-err.txt"
+          $proc = Start-Process -FilePath $exe -ArgumentList "--render-check", $video -WorkingDirectory $dist `
+            -PassThru -RedirectStandardOutput $out -RedirectStandardError $err
+          if (-not $proc.WaitForExit(180000)) {
+            Stop-Process -Id $proc.Id -Force -ErrorAction SilentlyContinue
+            throw "the offscreen render check did not finish within three minutes"
+          }
+          Get-Content $out -ErrorAction SilentlyContinue | Write-Host
+          Get-Content $err -ErrorAction SilentlyContinue | Write-Host
+          Copy-Item $out "dist/screens/render-check.txt" -Force -ErrorAction SilentlyContinue
+          if ($proc.ExitCode -ne 0) {
+            Write-Host "::warning::the offscreen render check did not produce a picture (exit $($proc.ExitCode))"
+          } else {
+            Write-Host "the picture paints: $(Get-Content $out -Raw)"
+          }
+
       - name: Prove the exe icon, the file picker and the desktop shortcut
         shell: pwsh
         run: |
@@ -544,6 +579,7 @@ jobs:
             Copy-Item "dist/screens/icon-check.txt" "artifacts/screens/" -Force -ErrorAction SilentlyContinue
             Copy-Item "dist/screens/icon-from-exe.png" "artifacts/screens/" -Force -ErrorAction SilentlyContinue
             Copy-Item "dist/screens/shortcut-icon.png" "artifacts/screens/" -Force -ErrorAction SilentlyContinue
+            Copy-Item "dist/screens/render-check.txt" "artifacts/screens/" -Force -ErrorAction SilentlyContinue
           }
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"

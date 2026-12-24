@@ -127,6 +127,28 @@ struct MpvEngine::Impl {
         return true;
     }
 
+    std::string videoState() const {
+        auto field = [this](const char* name) {
+            const std::string value = getString(name);
+            return value.empty() ? std::string("(unset)") : value;
+        };
+        std::string out = "video state:";
+        out += " vo=" + field("vo");
+        out += " current-vo=" + field("current-vo");
+        out += " vo-configured=" + field("vo-configured");
+        out += " gpu-api=" + field("gpu-api");
+        out += " hwdec=" + field("hwdec");
+        out += " hwdec-current=" + field("hwdec-current");
+        out += " video-format=" + field("video-format");
+        out += " video-codec=" + field("video-codec");
+        int64_t width = 0;
+        int64_t height = 0;
+        if (getInt64("width", width)) out += " width=" + std::to_string(width);
+        if (getInt64("height", height)) out += " height=" + std::to_string(height);
+        out += std::string(" render-api=") + (MpvLibrary::instance().hasRenderApi() ? "yes" : "no");
+        return out;
+    }
+
     void readTracks() {
         if (!ready()) return;
         std::vector<TrackInfo> parsed;
@@ -291,9 +313,12 @@ struct MpvEngine::Impl {
         const std::string level = message->level ? message->level : "";
         const std::string text = str::trim(message->text);
         if (text.empty()) return;
+        // Everything mpv says about the video chain has to reach the log file:
+        // a black picture with working audio is only diagnosable from mpv's own
+        // lines, and the person reading the log cannot turn verbosity on.
         if (level == "error" || level == "fatal") logError("mpv", text);
         else if (level == "warn") logWarn("mpv", text);
-        else logDebug("mpv", text);
+        else logInfo("mpv", text);
         if (observer) observer->onLog(text);
 
         const HwDecAction action = HwDecPolicy::decideOnError(hwdec, text);
@@ -327,6 +352,7 @@ struct MpvEngine::Impl {
         pendingStart = 0.0;
         readTracks();
         readChapters();
+        logInfo("video", videoState());
 
         // Verify what the hardware decoder actually produced.
         hwdec.active = getString("hwdec-current");
@@ -399,6 +425,8 @@ std::string MpvEngine::backendName() const {
     return lib.loaded() ? "libmpv " + lib.version() : std::string("libmpv (not loaded)");
 }
 
+std::string MpvEngine::describeVideoState() const { return impl_->videoState(); }
+
 void* MpvEngine::nativeHandle() const { return impl_ ? impl_->mpv : nullptr; }
 
 void MpvEngine::setObserver(Observer* observer) { impl_->observer = observer; }
@@ -458,7 +486,7 @@ bool MpvEngine::initialize(const EngineConfig& config, std::string& error) {
         return false;
     }
 
-    lib.requestLogMessages(impl_->mpv, config.logLevel.empty() ? "warn" : config.logLevel.c_str());
+    lib.requestLogMessages(impl_->mpv, config.logLevel.empty() ? "info" : config.logLevel.c_str());
 
     uint64_t id = 1;
     impl_->observe("time-pos", MPV_FORMAT_DOUBLE, id++);

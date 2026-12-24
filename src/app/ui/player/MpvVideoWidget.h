@@ -46,6 +46,7 @@ private:
     mpv_render_context* renderContext_ = nullptr;
     bool ready_ = false;
     bool fallbackEmbedded_ = false;
+    int paintedFrames_ = 0;
     QString placeholder_;
     FitMode fit_ = FitMode::Contain;
     double zoom_ = 1.0;

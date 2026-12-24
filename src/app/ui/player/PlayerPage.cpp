@@ -1415,6 +1415,11 @@ void PlayerPage::playPath(const QString& path, double startPosition) {
     subtitleDelay_ = settings.subtitle.delaySec;
     refreshAutoPicture(path);
 
+    // The surface and its render context come first: mpv's libmpv output waits
+    // for one, and creating it after playback started is how a file ends up
+    // playing audio into a widget that never receives a frame.
+    if (auto* surface = ensureVideoWidget()) surface->attach(engine->nativeHandle());
+
     // A file that needed Rescue Mode last time opens with that profile straight away.
     if (const auto saved = app_.settings().rescueProfiles.find(path.toStdString());
         saved != app_.settings().rescueProfiles.end()) {
@@ -1445,7 +1450,6 @@ void PlayerPage::playPath(const QString& path, double startPosition) {
     if (app_.settings().autoCropBars) {
         QTimer::singleShot(1500, this, [this] { detectBlackBars(); });
     }
-    if (auto* surface = ensureVideoWidget()) surface->attach(engine->nativeHandle());
     overlay_->clearTracks();
     pokeHud();
 }

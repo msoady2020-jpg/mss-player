@@ -22,6 +22,7 @@
 #include "Application.h"
 #include "MpvProbe.h"
 #include "Diagnostics.h"
+#include "RenderCheck.h"
 #include "mss/Version.h"
 #include "mss/media/MediaProbe.h"
 #include "mss/platform/DesktopShortcut.h"
@@ -160,6 +161,9 @@ int main(int argc, char** argv) {
                                    QStringLiteral("Build the file picker headlessly, print its filter and exit"));
     QCommandLineOption shortcutCheck(QStringLiteral("shortcut-check"),
                                      QStringLiteral("Create the desktop shortcut, report it and exit"));
+    QCommandLineOption renderCheck(QStringLiteral("render-check"),
+                                   QStringLiteral("Draw one video frame offscreen and read the pixels back"),
+                                   QStringLiteral("file"));
     QCommandLineOption probeOut(QStringLiteral("probe-out"),
                                 QStringLiteral("Also write the probe result to this file"),
                                 QStringLiteral("file"));
@@ -181,6 +185,7 @@ int main(int argc, char** argv) {
     parser.addOption(probeOut);
     parser.addOption(dialogCheck);
     parser.addOption(shortcutCheck);
+    parser.addOption(renderCheck);
     parser.addOption(workingDir);
     parser.process(app);
 
@@ -232,6 +237,14 @@ int main(int argc, char** argv) {
         for (const auto& ext : extensions) std::printf("dialog-ext=%s\n", ext.c_str());
         core.shutdown();
         return 0;
+    }
+
+    if (parser.isSet(renderCheck)) {
+        // The one check that can fail the way the user's machine failed: sound
+        // with no picture. Runs offscreen, so a CI runner can do it too.
+        const int result = mss::app::runRenderCheck(parser.value(renderCheck).toStdString());
+        core.shutdown();
+        return result;
     }
 
     if (parser.isSet(shortcutCheck)) {

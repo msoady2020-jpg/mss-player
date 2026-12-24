@@ -62,6 +62,11 @@ public:
     bool captureScreenshot(const std::string& path, bool includeSubtitles, std::string& error) override;
     bool isHwDecActive() const override;
 
+    // One line describing the video chain as mpv sees it: vo, whether it
+    // configured, the decoder in use, and the frame size. Logged on every file
+    // open so a blank picture can be diagnosed from the log alone.
+    [[nodiscard]] std::string describeVideoState() const;
+
     // Raw mpv handle for the render-API video widget. Null when not initialized.
     [[nodiscard]] void* nativeHandle() const;
 
