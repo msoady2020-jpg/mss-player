@@ -93,6 +93,7 @@ struct MpvEngine::Impl {
     }
 
     bool command(const std::vector<std::string>& args) {
+        if (mpv == nullptr || args.empty()) return false;
         std::vector<const char*> raw;
         raw.reserve(args.size() + 1);
         for (const auto& arg : args) raw.push_back(arg.c_str());
@@ -107,6 +108,7 @@ struct MpvEngine::Impl {
     }
 
     bool setString(const char* name, const std::string& value) {
+        if (mpv == nullptr) return false;
         const int rc = MpvLibrary::instance().setPropertyString(mpv, name, value.c_str());
         if (rc < 0) {
             logDebug("mpv", std::string("set ") + name + " failed: " + MpvLibrary::instance().errorString(rc));
@@ -617,6 +619,7 @@ std::string shaderList() {
 }  // namespace
 
 void MpvEngine::setPicture(const PictureSettings& picture) {
+    logDebug("mpv", "setPicture begin");
     auto format = [](double value) {
         char buffer[32];
         std::snprintf(buffer, sizeof buffer, "%.3f", value);
@@ -652,9 +655,11 @@ void MpvEngine::setPicture(const PictureSettings& picture) {
         chain += filter;
     }
     impl_->setString("vf", chain);
+    logDebug("mpv", "setPicture end");
 }
 
 void MpvEngine::setAudioSettings(const AudioSettings& audio) {
+    logDebug("mpv", "setAudioSettings begin");
     // Passthrough is decided per file by mpv, so the option is set before the
     // file is opened and left in place for the next one.
     if (audio.passthrough) {

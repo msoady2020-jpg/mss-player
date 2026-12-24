@@ -564,7 +564,9 @@ void MainWindow::runSelfTest(const QString& dir, const QString& videoPath) {
         json << QStringLiteral("  \"subtitlesVisible\": %1,").arg(subtitles ? QStringLiteral("true") : QStringLiteral("false"));
         json << QStringLiteral("  \"volumeAt150\": %1,").arg(at150, 0, 'f', 2);
         json << QStringLiteral("  \"volumeBackTo100\": %1,").arg(backTo100, 0, 'f', 2);
-        json << QStringLiteral("  \"settingsPageVisited\": %1").arg(settingsPage ? QStringLiteral("true") : QStringLiteral("false"));
+        json << QStringLiteral("  \"settingsPageVisited\": %1,").arg(settingsPage ? QStringLiteral("true") : QStringLiteral("false"));
+        json << QStringLiteral("  \"playbackState\": %1,").arg(player_ ? player_->playbackStateCode() : -1);
+        json << QStringLiteral("  \"hwdecActive\": \"%1\"").arg(player_ ? player_->hwdecActive() : QString());
         json << QStringLiteral("}");
         QFile file(dir + "/selftest.json");
         if (file.open(QIODevice::WriteOnly | QIODevice::Text)) {

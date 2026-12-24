@@ -90,6 +90,8 @@ public:
     [[nodiscard]] double positionSeconds() const { return snapshot_.positionSec; }
     [[nodiscard]] double durationSeconds() const { return snapshot_.durationSec; }
     [[nodiscard]] bool subtitlesVisible() const;
+    [[nodiscard]] int playbackStateCode() const { return static_cast<int>(snapshot_.state); }
+    [[nodiscard]] QString hwdecActive() const { return QString::fromStdString(snapshot_.hwdecActive); }
     [[nodiscard]] double currentVolume() const;
 
 signals:

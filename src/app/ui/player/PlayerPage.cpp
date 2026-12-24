@@ -1249,7 +1249,9 @@ void PlayerPage::refreshAutoPicture(const QString& path) {
     }
     mss::diag::note("picture: auto decision " + autoPicture_.reason);
     updatePictureLabel();
+    mss::diag::note("picture: applying");
     applyPicture();
+    mss::diag::note("picture: applied");
 }
 
 void PlayerPage::updatePictureLabel() {
@@ -1403,6 +1405,7 @@ void PlayerPage::playPath(const QString& path, double startPosition) {
     }
     seriesAudioApplied_ = false;
 
+    mss::diag::note("open: begin " + path.toStdString());
     std::string error;
     if (!engine->open(path.toStdString(), startPosition, error)) {
         std::string firstError = error;
@@ -1411,7 +1414,9 @@ void PlayerPage::playPath(const QString& path, double startPosition) {
         errorOverlay_->setVisible(true);
         return;
     }
+    mss::diag::note("open: ok");
     engine->play();
+    mss::diag::note("open: play sent");
     if (app_.settings().autoCropBars) {
         QTimer::singleShot(1500, this, [this] { detectBlackBars(); });
     }
