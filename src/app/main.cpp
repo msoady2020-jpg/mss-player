@@ -17,6 +17,7 @@
 #include <string>
 
 #include "Application.h"
+#include "MpvProbe.h"
 #include "Diagnostics.h"
 #include "mss/Version.h"
 #include "mss/core/Fs.h"
@@ -113,6 +114,11 @@ int main(int argc, char** argv) {
                                   QStringLiteral("Draw with the bundled software OpenGL renderer"));
     QCommandLineOption selfTest(QStringLiteral("self-test"),
                                 QStringLiteral("Start, paint one frame, write the result and exit"));
+    QCommandLineOption mpvProbe(QStringLiteral("mpv-probe"),
+                                QStringLiteral("Exercise libmpv alone: create, initialize, load and play a file"),
+                                QStringLiteral("file"));
+    QCommandLineOption probeLog(QStringLiteral("probe-log"), QStringLiteral("Also request mpv log messages"));
+    QCommandLineOption probeWatch(QStringLiteral("probe-watch"), QStringLiteral("Also observe properties"));
     QCommandLineOption headless(QStringLiteral("headless"),
                                 QStringLiteral("Decode without a video surface (machines with no GPU)"));
     QCommandLineOption minimal(QStringLiteral("minimal"),
@@ -137,6 +143,9 @@ int main(int argc, char** argv) {
     parser.addOption(softwareGl);
     parser.addOption(selfTest);
     parser.addOption(headless);
+    parser.addOption(mpvProbe);
+    parser.addOption(probeLog);
+    parser.addOption(probeWatch);
     parser.addOption(minimal);
     parser.addOption(selfTestPlay);
     parser.addOption(selfTestVerify);
@@ -148,6 +157,11 @@ int main(int argc, char** argv) {
     mss::diag::note("qt: runtime " + QByteArray(qVersion()).toStdString() + " platform " +
                     QGuiApplication::platformName().toStdString() + " plugin path " +
                     QLibraryInfo::path(QLibraryInfo::PluginsPath).toStdString());
+
+    if (parser.isSet(mpvProbe)) {
+        const int mode = parser.isSet(probeLog) ? (parser.isSet(probeWatch) ? 3 : 1) : (parser.isSet(probeWatch) ? 2 : 0);
+        return mss::app::runMpvProbe(parser.value(mpvProbe).toStdString(), mode);
+    }
 
     auto& core = mss::app::Application::instance();
     QString error;

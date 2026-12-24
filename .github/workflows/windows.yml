@@ -202,6 +202,35 @@ jobs:
           New-Item -ItemType Directory -Force -Path dist/screens | Out-Null
           Copy-Item (Join-Path $shots "*.png") "dist/screens/" -Force
 
+      - name: libmpv probe (bare, with logs, with property watch)
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = "Continue"
+          $dist = (Resolve-Path "dist/portable").Path
+          $exe = Join-Path $dist "mss-player.exe"
+          $video = Join-Path $env:TEMP "mss-media\sample.mp4"
+          if (-not (Test-Path $video)) { throw "the sample video is missing" }
+          choco install procdump -y --no-progress | Out-Null
+          $procdump = "C:\ProgramData\chocolatey\bin\procdump.exe"
+          $reportDir = Join-Path $PWD "probe"
+          New-Item -ItemType Directory -Force -Path $reportDir | Out-Null
+          $modes = @(
+            @{ name = "bare";  args = @() },
+            @{ name = "log";   args = @("--probe-log") },
+            @{ name = "watch"; args = @("--probe-log", "--probe-watch") }
+          )
+          foreach ($mode in $modes) {
+            $out = Join-Path $reportDir ("probe-" + $mode.name + ".txt")
+            $dumpDir = Join-Path $reportDir ("dumps-" + $mode.name)
+            New-Item -ItemType Directory -Force -Path $dumpDir | Out-Null
+            $all = @("-accepteula", "-m", "-e", "-x", $dumpDir, $exe, "--mpv-probe", $video) + $mode.args
+            & $procdump @all 2>&1 | Out-File -FilePath $out -Encoding UTF8
+            Get-Content $out | Write-Host
+            $dump = Get-ChildItem $dumpDir -Filter "*.dmp" -ErrorAction SilentlyContinue | Select-Object -First 1
+            if ($dump) { Write-Host "::warning::libmpv probe $($mode.name) produced a dump: $($dump.Name) ($([math]::Round($dump.Length/1MB,1)) MB)" }
+          }
+          if (Test-Path "dist/screens") { Copy-Item "$reportDir/*.txt" "dist/screens/" -Force -ErrorAction SilentlyContinue }
+
       - name: Scripted playback check (position, subtitles, volume, settings page)
         shell: pwsh
         run: |
@@ -268,6 +297,9 @@ jobs:
           New-Item -ItemType Directory -Force -Path report | Out-Null
           Copy-Item "$dist/logs/*" "report/" -Force -ErrorAction SilentlyContinue
           Copy-Item "shots/selftest*.json" "report/" -Force -ErrorAction SilentlyContinue
+          Copy-Item "probe/*.txt" "report/" -Force -ErrorAction SilentlyContinue
+          Get-ChildItem "probe" -Filter "*.dmp" -Recurse -ErrorAction SilentlyContinue |
+            Select-Object -First 2 | Copy-Item -Destination "report/" -Force -ErrorAction SilentlyContinue
           Copy-Item "build.log" "report/build.log" -Force -ErrorAction SilentlyContinue
           if (-not (Get-ChildItem report)) { New-Item -ItemType File -Path report/empty.txt | Out-Null }
           git config user.name "github-actions[bot]"
@@ -329,6 +361,7 @@ jobs:
             New-Item -ItemType Directory -Force -Path "artifacts/screens" | Out-Null
             Copy-Item "dist/screens/*.png" "artifacts/screens/" -Force
             Copy-Item "dist/screens/selftest*.json" "artifacts/screens/" -Force -ErrorAction SilentlyContinue
+            Copy-Item "dist/screens/probe-*.txt" "artifacts/screens/" -Force -ErrorAction SilentlyContinue
           }
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
