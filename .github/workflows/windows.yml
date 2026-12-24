@@ -228,6 +228,16 @@ jobs:
             Get-Content $out | Write-Host
             $dump = Get-ChildItem $dumpDir -Filter "*.dmp" -ErrorAction SilentlyContinue | Select-Object -First 1
             if ($dump) { Write-Host "::warning::libmpv probe $($mode.name) produced a dump: $($dump.Name) ($([math]::Round($dump.Length/1MB,1)) MB)" }
+            # The Windows event log names the faulting module, which is what a dump
+            # needs a debugger to tell us.
+            try {
+              $events = Get-WinEvent -FilterHashtable @{ LogName = "Application"; StartTime = (Get-Date).AddMinutes(-10) } -ErrorAction Stop |
+                Where-Object { $_.Id -in 1000, 1001 } | Select-Object -First 4
+              foreach ($event in $events) {
+                Add-Content -Path $out -Value ("EVENT: " + ($event.Message -replace "\r?\n", " | "))
+                Write-Host ("EVENT: " + ($event.Message -replace "\r?\n", " | "))
+              }
+            } catch { Write-Host "no application error events: $_" }
           }
           if (Test-Path "dist/screens") { Copy-Item "$reportDir/*.txt" "dist/screens/" -Force -ErrorAction SilentlyContinue }
 

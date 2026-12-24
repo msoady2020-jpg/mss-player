@@ -9,6 +9,8 @@
 #include <thread>
 #include <vector>
 
+#include <mpv/client.h>
+
 #include "mss/core/Log.h"
 #include "mss/media/MpvLibrary.h"
 
