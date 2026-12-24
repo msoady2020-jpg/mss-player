@@ -1212,6 +1212,14 @@ void ToolsPage::runTask() {
     status_->setText(app_.text("tbRunning"));
     process_ = new QProcess(this);
     process_->setProcessChannelMode(QProcess::MergedChannels);
+#ifdef Q_OS_WIN
+    // ffmpeg is a console program. Started from a GUI process on Windows it
+    // opens its own console window unless it is told not to, which the user saw
+    // as a black window flashing open and shut on every run.
+    process_->setCreateProcessArgumentsModifier([](QProcess::CreateProcessArguments* args) {
+        args->flags |= 0x08000000;  // CREATE_NO_WINDOW
+    });
+#endif
     connect(process_, &QProcess::readyReadStandardOutput, this, [this] {
         const QString text = QString::fromUtf8(process_->readAllStandardOutput());
         log_->appendPlainText(text.trimmed());
