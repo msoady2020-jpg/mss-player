@@ -377,7 +377,16 @@ jobs:
           New-Item -ItemType File -Force -Path "dist/screens/reached-4-end" | Out-Null
           # Blocking on purpose: the scripted playback check is the one gate that
           # says the program plays a file. It has to stop the build, not warn.
-          if (-not $passed) { throw "the scripted playback check failed (see selftest.json)" }
+          # The verdict is stated explicitly: native commands earlier in this
+          # block (ffprobe, ffmpeg) leave $LASTEXITCODE behind, and PowerShell
+          # hands that to the step even when every assertion passed - which is
+          # how a run with passed:true in selftest.json still came back red.
+          if ($passed) {
+            Write-Host "playback check passed: $first -> $last over $($samples.Count) samples"
+            exit 0
+          }
+          Write-Host "::error::the scripted playback check failed (see selftest.json)"
+          exit 1
 
       - name: Prove the video actually paints (offscreen render check)
         continue-on-error: true
@@ -417,10 +426,12 @@ jobs:
           Copy-Item $out "dist/screens/render-check.txt" -Force -ErrorAction SilentlyContinue
           if ($proc.ExitCode -ne 0) {
             Write-Host "::warning::the offscreen render check did not produce a picture (exit $($proc.ExitCode))"
-          } else {
-            Write-Host "the picture paints: $(Get-Content $out -Raw)"
+            Stop-Transcript | Out-Null
+            exit 1
           }
+          Write-Host "the picture paints: $(Get-Content $out -Raw)"
           Stop-Transcript | Out-Null
+          exit 0
 
       - name: Prove the exe icon, the file picker and the desktop shortcut
         continue-on-error: true
