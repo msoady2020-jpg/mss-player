@@ -210,7 +210,8 @@ int main(int argc, char** argv) {
         return app.exec();
     }
     if (parser.isSet(selfTestVerify)) {
-        window.runSelfTestVerify(parser.value(selfTestVerify));
+        const QString dir = parser.value(selfTestVerify);
+        QTimer::singleShot(0, &app, [&window, dir] { window.runSelfTestVerify(dir); });
         return app.exec();
     }
 

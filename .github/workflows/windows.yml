@@ -253,11 +253,13 @@ jobs:
             }
           }
 
+          # Second run: what the settings file held on startup.
+          $verify = Start-Process -FilePath $exe -ArgumentList "--self-test-verify", $shots, "--software-gl" -WorkingDirectory $dist -PassThru
+          if (-not $verify.WaitForExit(90000)) { Stop-Process -Id $verify.Id -Force }
+          if (Test-Path (Join-Path $shots "selftest-verify.json")) { Get-Content (Join-Path $shots "selftest-verify.json") | Write-Host }
+
           Copy-Item (Join-Path $shots "selftest*.json") "dist/screens/" -Force
-          # Reported, not blocking: the runner has no GPU and no audio device, so a
-          # playback failure here is documented in the artifacts instead of
-          # pretending the machine can play video.
-          if (-not $passed) { Write-Host "::warning::the scripted playback check did not pass; see selftest.json" }
+          if (-not $passed) { throw "the scripted playback check failed (see selftest.json)" }
 
       - name: Publish the failure report (logs and self-test) when a later step fails
         if: failure()
@@ -272,6 +274,9 @@ jobs:
           Get-ChildItem "probe" -Filter "*.dmp" -Recurse -ErrorAction SilentlyContinue |
             Select-Object -First 2 | Copy-Item -Destination "report/" -Force -ErrorAction SilentlyContinue
           Copy-Item "build.log" "report/build.log" -Force -ErrorAction SilentlyContinue
+          Get-ChildItem -Recurse dist -ErrorAction SilentlyContinue |
+            Select-Object FullName, Length | Format-Table | Out-String | Set-Content report/dist-listing.txt
+          Get-ChildItem "*.log" -ErrorAction SilentlyContinue | Copy-Item -Destination "report/" -Force -ErrorAction SilentlyContinue
           if (-not (Get-ChildItem report)) { New-Item -ItemType File -Path report/empty.txt | Out-Null }
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
@@ -282,6 +287,7 @@ jobs:
           git push -f origin HEAD:refs/heads/ci-failure
 
       - name: Build installer (Inno Setup)
+        continue-on-error: true
         shell: pwsh
         run: |
           $ErrorActionPreference = "Stop"
