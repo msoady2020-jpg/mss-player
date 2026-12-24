@@ -1,5 +1,7 @@
 #include "ui/MainWindow.h"
 
+#include "mss/media/MpvLibrary.h"
+
 #include <QApplication>
 #include <QCloseEvent>
 #include <QDir>
@@ -236,8 +238,14 @@ void MainWindow::buildUi() {
     // No mpv-2.dll means no playback at all. Say it on screen at startup instead
     // of failing quietly the first time a file is opened.
     if (!app_.engine().isAvailable()) {
-        toasts_->showToast(app_.text("engineMissing"), app_.text("engineMissingBody"), true, 12000);
-        mss::diag::note("engine: libmpv missing at startup - playback is disabled");
+        // The reason matters: "not next to the exe" and "there but Windows
+        // refused to load it" look identical to the user and need different
+        // answers. Show what the loader actually said.
+        const QString reason = QString::fromStdString(media::MpvLibrary::instance().error()).trimmed();
+        const QString body = reason.isEmpty() ? app_.text("engineMissingBody").arg(app_.text("unsupported"))
+                                              : app_.text("engineMissingBody").arg(reason);
+        toasts_->showToast(app_.text("engineMissing"), body, true, 20000);
+        mss::diag::note("engine: libmpv unavailable at startup - playback is disabled: " + reason.toStdString());
     }
 
     setCentralWidget(root_);

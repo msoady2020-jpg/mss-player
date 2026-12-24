@@ -9,6 +9,8 @@
 #include <QPlainTextEdit>
 #include <QProcess>
 #include <QCoreApplication>
+
+#include "mss/media/MpvLibrary.h"
 #include <QFileDialog>
 #include <QFileInfo>
 #include <QGridLayout>
@@ -300,7 +302,16 @@ void PlayerPage::buildUi() {
     stageLayout->addWidget(videoHost_);
     videoHint_ = new QLabel(app_.text("noVideoSub"), videoHost_);
     videoHint_->setAlignment(Qt::AlignCenter);
+    videoHint_->setWordWrap(true);
     videoHint_->setStyleSheet(QStringLiteral("color: #6b7280; font-size: 12px;"));
+    if (!app_.engine().isAvailable()) {
+        // A toast is gone in twenty seconds; the player itself has to keep
+        // saying why it cannot play, right where the picture would be.
+        const QString reason = QString::fromStdString(media::MpvLibrary::instance().error()).trimmed();
+        videoHint_->setText(app_.text("engineMissing") + QStringLiteral("\n") +
+                            app_.text("engineMissingBody").arg(reason));
+        videoHint_->setStyleSheet(QStringLiteral("color: #e0a33e; font-size: 14px; padding: 24px;"));
+    }
     videoLayout->addWidget(videoHint_);
 
     overlay_ = new SubtitleOverlay(stage);
