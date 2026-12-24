@@ -270,6 +270,8 @@ jobs:
             $passed = (Get-Content $report -Raw) -match '"passed":\s*true'
           }
           Write-Host "playback check exit: $($play.ExitCode) exited: $exited passed: $passed"
+          New-Item -ItemType Directory -Force -Path dist/screens | Out-Null
+          New-Item -ItemType File -Force -Path "dist/screens/reached-1-player" | Out-Null
 
           Remove-Item env:QT_OPENGL -ErrorAction SilentlyContinue
 
@@ -324,6 +326,7 @@ jobs:
             Write-Host "::warning::the packaged ffmpeg.exe did not print a stream header"
           }
           Write-Host "packaged ffmpeg.exe prints a stream header (probe source: ffmpeg)"
+          New-Item -ItemType File -Force -Path "dist/screens/reached-2-ffmpeg" | Out-Null
           Set-Content -Path (Join-Path $shots "packaged-ffmpeg.txt") -Value $header -Encoding UTF8
 
           # The probe the app actually runs, in the configuration the user gets:
@@ -362,6 +365,7 @@ jobs:
               Write-Host "::warning::the app's probe did not match the sample: $($probe.probeTool) $($probe.width)x$($probe.height) $($probe.durationSec)s ok=$($probe.ok)"
             }
           }
+          New-Item -ItemType File -Force -Path "dist/screens/reached-3-probe" | Out-Null
           Copy-Item $probeJson "dist/screens/probe.json" -Force -ErrorAction SilentlyContinue
           Copy-Item $probeStdout "dist/screens/probe-stdout.txt" -Force -ErrorAction SilentlyContinue
           Copy-Item $probeStderr "dist/screens/probe-stderr.txt" -Force -ErrorAction SilentlyContinue
