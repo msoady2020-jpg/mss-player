@@ -271,7 +271,10 @@ void MainWindow::buildShortcuts() {
     add(settings.shortcutFor("cycleAudio").c_str(), [this] { if (player_) player_->cycleAudioTrack(); });
     add(settings.shortcutFor("compare").c_str(), [this] { if (player_) player_->startCompare(); });
     add(settings.shortcutFor("info").c_str(), [this] { if (player_) player_->showInfoPanel(); });
-    add(settings.shortcutFor("open").c_str(), [this] { openFile(); });
+    add(settings.shortcutFor("open").c_str(), [this] {
+        const QString file = QFileDialog::getOpenFileName(this, app_.text("openFile"));
+        if (!file.isEmpty()) openPath(file);
+    });
     add(settings.shortcutFor("sleep").c_str(), [this] { if (player_) player_->showSleepPanel(); });
     add(settings.shortcutFor("shortcuts").c_str(), [this] { if (player_) player_->showShortcutsPanel(); });
     add(settings.shortcutFor("nightMode").c_str(), [this] {
@@ -524,7 +527,7 @@ void MainWindow::runSelfTest(const QString& dir, const QString& videoPath) {
     auto elapsed = std::make_shared<int>(0);
     auto* timer = new QTimer(this);
     timer->setInterval(600);
-    connect(timer, &QTimer::timeout, this, [this, timer, samples, elapsed, dir] {
+    connect(timer, &QTimer::timeout, this, [this, timer, samples, elapsed, dir, videoPath] {
         if (player_) samples->push_back(player_->positionSeconds());
         *elapsed += 600;
         if (*elapsed < 13000) return;

@@ -827,7 +827,15 @@ QWidget* PlayerPage::buildInfoPanel() {
         app_.settings().autoCropBars = on;
         app_.saveSettings();
     });
-    layout->addWidget(row(app_.text("barsOnOpen"), barsToggle, page));
+    auto* barsRow = new QWidget(page);
+    auto* barsLayout = new QHBoxLayout(barsRow);
+    barsLayout->setContentsMargins(0, 4, 0, 4);
+    auto* barsLabel = new QLabel(app_.text("barsOnOpen"), barsRow);
+    barsLabel->setFont(Theme::instance().uiFont(11));
+    barsLabel->setWordWrap(true);
+    barsLayout->addWidget(barsLabel, 1);
+    barsLayout->addWidget(barsToggle);
+    layout->addWidget(barsRow);
     layout->addStretch(1);
     return page;
 }
@@ -972,7 +980,7 @@ void PlayerPage::showPassport() {
         emit toastRequested(app_.text("passport"), app_.text("noVideo"), true);
         return;
     }
-    media::MediaInfo info;
+    MediaInfo info;
     if (const auto probed = app_.probe().probe(currentPath_.toStdString()); probed.ok) {
         info = probed.info;
     } else if (const auto record = app_.repository().findByPath(currentPath_.toStdString())) {
@@ -1159,7 +1167,7 @@ void PlayerPage::startSleepTimer(int minutes) {
     app_.saveSettings();
     if (sleepTick_ && !sleepTick_->isActive()) sleepTick_->start();
     updateSleepLabel();
-    emit toastRequested(app_.text("sleepTimer"), sleepTimer_.countdown(), false);
+    emit toastRequested(app_.text("sleepTimer"), QString::fromStdString(sleepTimer_.countdown()), false);
 }
 
 void PlayerPage::cancelSleepTimer() {
@@ -1172,11 +1180,12 @@ void PlayerPage::cancelSleepTimer() {
 void PlayerPage::updateSleepLabel() {
     const bool active = sleepTimer_.active();
     if (sleepLabel_) {
-        sleepLabel_->setText(active ? app_.text("sleepLeft").arg(sleepTimer_.countdown()) : QString());
+        sleepLabel_->setText(active ? app_.text("sleepLeft").arg(QString::fromStdString(sleepTimer_.countdown()))
+                                    : QString());
         sleepLabel_->setVisible(active);
     }
     if (sleepPanelStatus_) {
-        sleepPanelStatus_->setText(active ? app_.text("sleepLeft").arg(sleepTimer_.countdown())
+        sleepPanelStatus_->setText(active ? app_.text("sleepLeft").arg(QString::fromStdString(sleepTimer_.countdown()))
                                           : app_.text("sleepOff"));
     }
 }

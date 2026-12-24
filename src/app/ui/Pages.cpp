@@ -24,6 +24,7 @@
 
 #include "Application.h"
 #include "mss/core/Fs.h"
+#include "mss/core/Process.h"
 #include "mss/library/Organizer.h"
 #include "net/DlnaClient.h"
 #include "mss/adaptive/AdaptiveEngine.h"
