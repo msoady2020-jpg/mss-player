@@ -782,7 +782,7 @@ QWidget* SettingsPage::buildPlayback() {
     registerHint->setStyleSheet(QStringLiteral("color:%1;").arg(Theme::hex(Theme::instance().colors().mut)));
     layout->addWidget(registerHint);
 
-    layout->addWidget(row(app_.text("defaultPlayer"), defaultActions, page));
+    layout->addWidget(row(app_.text("defaultPlayerRow"), defaultActions, page));
     auto* defaultHint = new QLabel(app_.text("defaultPlayerHint"), page);
     defaultHint->setWordWrap(true);
     defaultHint->setFont(Theme::instance().uiFont(10));
