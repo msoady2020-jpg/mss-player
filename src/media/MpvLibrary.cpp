@@ -18,7 +18,12 @@ namespace {
 
 void* openLibrary(const std::string& path) {
 #if defined(_WIN32)
-    const std::wstring wide(path.begin(), path.end());
+    // UTF-8 to UTF-16 properly: widening byte by byte breaks any install path
+    // with an Arabic or other non-ASCII character in it.
+    const int size = MultiByteToWideChar(CP_UTF8, 0, path.c_str(), static_cast<int>(path.size()), nullptr, 0);
+    if (size <= 0) return nullptr;
+    std::wstring wide(static_cast<size_t>(size), L'\0');
+    MultiByteToWideChar(CP_UTF8, 0, path.c_str(), static_cast<int>(path.size()), wide.data(), size);
     return reinterpret_cast<void*>(LoadLibraryW(wide.c_str()));
 #else
     return dlopen(path.c_str(), RTLD_NOW | RTLD_LOCAL);
