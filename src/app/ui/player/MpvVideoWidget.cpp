@@ -21,6 +21,8 @@ void* getProcAddress(void* context, const char* name) {
     return reinterpret_cast<void*>(qtContext->getProcAddress(name));
 }
 
+void ignoreRenderUpdate(void*) {}
+
 void onMpvRenderUpdate(void* data) {
     auto* widget = static_cast<MpvVideoWidget*>(data);
     if (!widget) return;
@@ -111,10 +113,18 @@ void MpvVideoWidget::setupRenderContext() {
 
 void MpvVideoWidget::teardownRenderContext() {
     auto& lib = media::MpvLibrary::instance();
-    if (renderContext_ && lib.renderContextFree) {
-        makeCurrent();
-        lib.renderContextFree(renderContext_);
-        doneCurrent();
+    if (renderContext_) {
+        // mpv keeps calling this from its own thread until it is told to stop;
+        // point it at a no-op first so a frame arriving during teardown cannot
+        // reach a widget that is being destroyed.
+        if (lib.renderContextSetUpdateCallback) {
+            lib.renderContextSetUpdateCallback(renderContext_, &ignoreRenderUpdate, nullptr);
+        }
+        if (lib.renderContextFree) {
+            makeCurrent();
+            lib.renderContextFree(renderContext_);
+            doneCurrent();
+        }
     }
     renderContext_ = nullptr;
 }

@@ -48,7 +48,13 @@ public:
     void (*renderContextReportSwap)(mpv_render_context*) = nullptr;
     void (*renderContextFree)(mpv_render_context*) = nullptr;
 
-    [[nodiscard]] bool hasRenderApi() const { return renderContextCreate != nullptr && renderContextRender != nullptr; }
+    // Every entry point the widget calls, not just the two obvious ones: a
+    // partially bound render API is a null call waiting for the first frame.
+    [[nodiscard]] bool hasRenderApi() const {
+        return renderContextCreate != nullptr && renderContextSetUpdateCallback != nullptr &&
+               renderContextUpdate != nullptr && renderContextRender != nullptr &&
+               renderContextReportSwap != nullptr && renderContextFree != nullptr;
+    }
 
 private:
     MpvLibrary() = default;
