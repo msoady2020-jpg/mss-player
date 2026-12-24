@@ -17,6 +17,7 @@ class HomePage;
 class LibraryPage;
 class PlaylistsPage;
 class SettingsPage;
+class ToolsPage;
 class ToastHost;
 
 // Main shell: MSS title bar, the four-section rail, the page stack and the
