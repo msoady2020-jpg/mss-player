@@ -372,6 +372,12 @@ jobs:
 
           New-Item -ItemType Directory -Force -Path dist/screens | Out-Null
           Copy-Item (Join-Path $shots "*.png") "dist/screens/" -Force
+          Get-ChildItem $shots -Filter "settings-after-run.json" -ErrorAction SilentlyContinue |
+            Copy-Item -Destination "dist/screens/" -Force -ErrorAction SilentlyContinue
+          New-Item -ItemType File -Force -Path "dist/screens/reached-4-end" | Out-Null
+          # Blocking on purpose: the scripted playback check is the one gate that
+          # says the program plays a file. It has to stop the build, not warn.
+          if (-not $passed) { throw "the scripted playback check failed (see selftest.json)" }
 
       - name: Publish the failure report (logs and self-test) when a later step fails
         if: failure()
