@@ -3,11 +3,13 @@
 #include <QColor>
 #include <QCommandLineParser>
 #include <QDir>
+#include <QFile>
 #include <QFontDatabase>
 #include <QGuiApplication>
 #include <QIcon>
 #include <QLibraryInfo>
 #include <QPixmap>
+#include <QStringList>
 #include <QStyleFactory>
 #include <QTimer>
 
@@ -20,6 +22,7 @@
 #include "MpvProbe.h"
 #include "Diagnostics.h"
 #include "mss/Version.h"
+#include "mss/media/MediaProbe.h"
 #include "mss/core/Fs.h"
 #include "mss/core/I18n.h"
 #include "mss/core/Log.h"
@@ -144,6 +147,12 @@ int main(int argc, char** argv) {
     QCommandLineOption captureLibrary(QStringLiteral("capture-library"),
                                       QStringLiteral("Folder to index before the screenshots"),
                                       QStringLiteral("dir"));
+    QCommandLineOption probeFile(QStringLiteral("probe"),
+                                 QStringLiteral("Read a media file with the bundled probe and print the result"),
+                                 QStringLiteral("file"));
+    QCommandLineOption probeOut(QStringLiteral("probe-out"),
+                                QStringLiteral("Also write the probe result to this file"),
+                                QStringLiteral("file"));
     parser.addOption(portable);
     parser.addOption(safeMode);
     parser.addOption(softwareGl);
@@ -158,6 +167,8 @@ int main(int argc, char** argv) {
     parser.addOption(capture);
     parser.addOption(captureVideo);
     parser.addOption(captureLibrary);
+    parser.addOption(probeFile);
+    parser.addOption(probeOut);
     parser.process(app);
 
     mss::diag::note("qt: runtime " + QByteArray(qVersion()).toStdString() + " platform " +
@@ -175,6 +186,45 @@ int main(int argc, char** argv) {
         mss::diag::note("app: initialize failed: " + error.toStdString());
         qCritical("%s", qPrintable(error));
         return 1;
+    }
+
+    // Probe one file and leave: this is how the packaged build proves the
+    // metadata path works with the helpers that actually shipped with it.
+    if (parser.isSet(probeFile)) {
+        const std::string target = parser.value(probeFile).toStdString();
+        const mss::media::ProbeResult probed = core.probe().probe(target);
+        QString shownPath = QString::fromStdString(target);
+        shownPath.replace("\\", "/").replace("\"", "'");
+        const char* tool = !core.probe().ffprobePath().empty() ? "ffprobe"
+                           : !core.probe().ffmpegPath().empty() ? "ffmpeg"
+                                                               : "none";
+        QStringList json;
+        json << QStringLiteral("{");
+        json << QStringLiteral("  \"ok\": %1,").arg(probed.ok ? QStringLiteral("true") : QStringLiteral("false"));
+        json << QStringLiteral("  \"file\": \"%1\",").arg(shownPath);
+        json << QStringLiteral("  \"probeTool\": \"%1\",").arg(QString::fromLatin1(tool));
+        json << QStringLiteral("  \"durationSec\": %1,").arg(probed.info.durationSec, 0, 'f', 2);
+        json << QStringLiteral("  \"width\": %1,").arg(probed.info.width);
+        json << QStringLiteral("  \"height\": %1,").arg(probed.info.height);
+        json << QStringLiteral("  \"videoCodec\": \"%1\",").arg(QString::fromStdString(probed.info.videoCodec));
+        json << QStringLiteral("  \"pixelFormat\": \"%1\",").arg(QString::fromStdString(probed.info.pixelFormat));
+        json << QStringLiteral("  \"audioCodec\": \"%1\",").arg(QString::fromStdString(probed.info.audioCodec));
+        json << QStringLiteral("  \"audioChannels\": %1,").arg(probed.info.audioChannels);
+        json << QStringLiteral("  \"tracks\": %1,").arg(static_cast<int>(probed.info.tracks.size()));
+        json << QStringLiteral("  \"error\": \"%1\"").arg(QString::fromStdString(probed.error));
+        json << QStringLiteral("}");
+        const QString text = json.join('\n');
+        std::printf("%s\n", text.toUtf8().constData());
+        if (parser.isSet(probeOut)) {
+            QFile file(parser.value(probeOut));
+            if (file.open(QIODevice::WriteOnly | QIODevice::Text)) {
+                file.write(text.toUtf8());
+                file.close();
+            }
+        }
+        mss::diag::note(std::string("probe: ") + (probed.ok ? "ok" : "failed") + " tool=" + tool);
+        core.shutdown();
+        return probed.ok ? 0 : 2;
     }
 
     mss::ui::Theme::instance().setHighContrast(core.settings().highContrast);

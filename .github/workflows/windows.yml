@@ -290,6 +290,26 @@ jobs:
           Write-Host "packaged ffmpeg.exe prints a stream header (probe source: ffmpeg)"
           Set-Content -Path (Join-Path $shots "packaged-ffmpeg.txt") -Value $header -Encoding UTF8
 
+          # The probe the app actually runs: same exe, same folder, no ffprobe.
+          $probeJson = Join-Path $shots "probe.json"
+          if (Test-Path $probeJson) { Remove-Item $probeJson -Force }
+          $env:QT_QPA_PLATFORM = "offscreen"
+          & $exe --probe $video --probe-out $probeJson --headless | Write-Host
+          Remove-Item env:QT_QPA_PLATFORM -ErrorAction SilentlyContinue
+          if (-not (Test-Path $probeJson)) { throw "the app wrote no probe.json" }
+          $probe = Get-Content $probeJson -Raw | ConvertFrom-Json
+          Get-Content $probeJson | Write-Host
+          if (-not $probe.ok) { throw "the app's probe failed on the sample video" }
+          if ($probe.width -ne 1280 -or $probe.height -ne 720) {
+            throw "the probe reported $($probe.width)x$($probe.height), expected 1280x720"
+          }
+          if ([math]::Abs([double]$probe.durationSec - 5.0) -gt 0.5) {
+            throw "the probe reported $($probe.durationSec)s, expected about 5s"
+          }
+          if ($probe.probeTool -ne "ffmpeg") { throw "the probe used $($probe.probeTool), expected ffmpeg" }
+          Write-Host "app probe: ok $($probe.width)x$($probe.height) $($probe.durationSec)s $($probe.videoCodec) via $($probe.probeTool)"
+          Copy-Item $probeJson "dist/screens/probe.json" -Force -ErrorAction SilentlyContinue
+
           New-Item -ItemType Directory -Force -Path dist/screens | Out-Null
           Get-ChildItem $shots -Filter "selftest*.json" -ErrorAction SilentlyContinue |
             Copy-Item -Destination "dist/screens/" -Force -ErrorAction SilentlyContinue
@@ -350,33 +370,56 @@ jobs:
           $zip = Get-ChildItem dist/*.zip | Select-Object -First 1
           if (-not $zip) { throw "portable zip missing" }
           New-Item -ItemType Directory -Force -Path artifacts | Out-Null
-          $partSize = 17MB
-          function Split-File([string]$source, [string]$destinationDir) {
-            $buffer = New-Object byte[] $partSize
-            $name = Split-Path -Leaf $source
-            $input = [System.IO.File]::OpenRead($source)
-            $index = 0
-            while (($read = $input.Read($buffer, 0, $partSize)) -gt 0) {
-              $part = Join-Path $destinationDir ("{0}.{1:D3}" -f $name, $index)
-              $output = [System.IO.File]::Create($part)
-              $output.Write($buffer, 0, $read)
-              $output.Close()
-              $index++
-            }
-            $input.Close()
-            Write-Host "$name split into $index parts"
-            return $index
+
+          # Deliver a spanned zip the user opens with WinRAR or 7-Zip: one .zip
+          # plus .z01 .z02 ... volumes. No bat file, no copy /b, nothing to join.
+          $version = (Select-String -Path CMakeLists.txt -Pattern "VERSION\s+([0-9]+\.[0-9]+\.[0-9]+)" |
+                      Select-Object -First 1).Matches[0].Groups[1].Value
+          $spanName = "MSS-Player-$version-portable.zip"
+          $zipExe = (Get-Command zip.exe -ErrorAction SilentlyContinue).Source
+          if (-not $zipExe -and (Test-Path "C:\Program Files\Git\usr\bin\zip.exe")) {
+            $zipExe = "C:\Program Files\Git\usr\bin\zip.exe"
           }
-          $count = Split-File $zip.FullName "artifacts"
+          if (-not $zipExe) {
+            Write-Host "zip.exe is not on the runner; installing it"
+            choco install zip -y --no-progress | Out-Null
+            $zipExe = (Get-Command zip.exe -ErrorAction SilentlyContinue).Source
+          }
+          if (-not $zipExe) { throw "zip.exe is not available; a spanned archive cannot be produced" }
+          Write-Host "zip: $zipExe"
+          Get-ChildItem dist -Filter "MSS-Player-*-portable.z*" -ErrorAction SilentlyContinue | Remove-Item -Force
+          Remove-Item (Join-Path "dist" $spanName) -Force -ErrorAction SilentlyContinue
+          Push-Location dist/portable
+          try {
+            & $zipExe -q -r -s 19m ("../" + $spanName) *
+            $zipExit = $LASTEXITCODE
+          } finally {
+            Pop-Location
+          }
+          if ($zipExit -ne 0) { throw "zip failed with exit code $zipExit" }
+          $volumes = Get-ChildItem dist -Filter "MSS-Player-$version-portable.z0*" | Sort-Object Name
+          $spanZip = Get-ChildItem dist -Filter $spanName | Select-Object -First 1
+          if (-not $spanZip -or $volumes.Count -lt 1) { throw "the spanned archive was not produced" }
+          Copy-Item $spanZip.FullName "artifacts/" -Force
+          foreach ($volume in $volumes) { Copy-Item $volume.FullName "artifacts/" -Force }
+          $entryCount = [System.IO.Compression.ZipFile]::OpenRead($zip.FullName).Entries.Count
           $hash = (Get-FileHash $zip.FullName -Algorithm SHA256).Hash
-          Set-Content -Path "artifacts/SHA256.txt" -Value ("{0}  {1}" -f $hash.ToLower(), $zip.Name) -Encoding ASCII
-          Set-Content -Path "artifacts/PARTS.txt" -Value ("{0} parts" -f $count) -Encoding ASCII
+          $lines = @(("sha256 package  {0}  {1} ({2} bytes)" -f $hash.ToLower(), $zip.Name, $zip.Length))
+          $lines += ("spanned volumes: {0} (.z01 ... plus {1}), 19 MB each" -f $volumes.Count, $spanName)
+          foreach ($volume in ($volumes + $spanZip)) {
+            $vh = (Get-FileHash $volume.FullName -Algorithm SHA256).Hash.ToLower()
+            $lines += ("sha256 volume   {0}  {1} ({2} bytes)" -f $vh, $volume.Name, $volume.Length)
+          }
+          Set-Content -Path "artifacts/SHA256.txt" -Value $lines -Encoding ASCII
+          Set-Content -Path "artifacts/PARTS.txt" -Value ("spanned zip: {0} entries, {1} volumes, {2} bytes unpacked" -f $entryCount, ($volumes.Count + 1), $zip.Length) -Encoding ASCII
           if (Test-Path "dist/screens") {
             New-Item -ItemType Directory -Force -Path "artifacts/screens" | Out-Null
             Copy-Item "dist/screens/*.png" "artifacts/screens/" -Force
             Copy-Item "dist/screens/selftest*.json" "artifacts/screens/" -Force -ErrorAction SilentlyContinue
             Copy-Item "dist/screens/settings-after-run.json" "artifacts/screens/" -Force -ErrorAction SilentlyContinue
             Copy-Item "dist/screens/probe-*.txt" "artifacts/screens/" -Force -ErrorAction SilentlyContinue
+            Copy-Item "dist/screens/probe.json" "artifacts/screens/" -Force -ErrorAction SilentlyContinue
+            Copy-Item "dist/screens/packaged-ffmpeg.txt" "artifacts/screens/" -Force -ErrorAction SilentlyContinue
           }
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
