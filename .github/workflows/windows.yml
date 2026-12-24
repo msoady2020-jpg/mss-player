@@ -231,11 +231,7 @@ jobs:
           $passed = (Get-Content $report -Raw | ConvertFrom-Json).passed
           Write-Host "playback check exit: $($play.ExitCode) passed: $passed"
 
-          # Second run: what the settings file actually held on startup.
-          $verify = Start-Process -FilePath $exe -ArgumentList "--self-test-verify", $shots, "--software-gl" -WorkingDirectory $dist -PassThru
           Remove-Item env:QT_OPENGL -ErrorAction SilentlyContinue
-          if (-not $verify.WaitForExit(90000)) { Stop-Process -Id $verify.Id -Force }
-          Get-Content (Join-Path $shots "selftest-verify.json") | Write-Host
 
           # Bisect: same run with every setting skipped, so a failure tells us
           # whether the app's settings path or the playback core is at fault.
@@ -253,10 +249,20 @@ jobs:
             }
           }
 
-          # Second run: what the settings file held on startup.
-          $verify = Start-Process -FilePath $exe -ArgumentList "--self-test-verify", $shots, "--software-gl" -WorkingDirectory $dist -PassThru
-          if (-not $verify.WaitForExit(90000)) { Stop-Process -Id $verify.Id -Force }
-          if (Test-Path (Join-Path $shots "selftest-verify.json")) { Get-Content (Join-Path $shots "selftest-verify.json") | Write-Host }
+          # Persistence: read the settings file the app itself wrote next to the exe.
+          $settingsPath = Join-Path $dist "settings.json"
+          if (Test-Path $settingsPath) {
+            Copy-Item $settingsPath (Join-Path $shots "settings-after-run.json") -Force
+            $settings = Get-Content $settingsPath -Raw | ConvertFrom-Json
+            $savedVolume = $settings.playback.volume
+            $savedUpscale = $settings.playback.autoUpscale
+            $savedNight = $settings.audio.nightMode
+            Write-Host "settings after the run: volume=$savedVolume autoUpscale=$savedUpscale nightMode=$savedNight"
+            if ([math]::Abs([double]$savedVolume - 1.0) -gt 0.001) { throw "the volume was not saved back as 1.0 (got $savedVolume)" }
+            if (-not $savedUpscale) { throw "the autoUpscale setting is missing from settings.json" }
+          } else {
+            Write-Host "::warning::no settings.json next to the exe; persistence not verified"
+          }
 
           Copy-Item (Join-Path $shots "selftest*.json") "dist/screens/" -Force
           if (-not $passed) { throw "the scripted playback check failed (see selftest.json)" }
