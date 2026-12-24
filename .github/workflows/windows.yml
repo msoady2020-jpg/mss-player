@@ -476,23 +476,6 @@ jobs:
           git commit -q -m "failure report $env:GITHUB_SHA"
           git push -f origin HEAD:refs/heads/ci-failure
 
-      - name: Build installer (Inno Setup)
-        continue-on-error: true
-        shell: pwsh
-        run: |
-          $ErrorActionPreference = "Stop"
-          $version = (Select-String -Path CMakeLists.txt -Pattern "VERSION\s+([0-9]+\.[0-9]+\.[0-9]+)" |
-                      Select-Object -First 1).Matches[0].Groups[1].Value
-          Write-Host "Installer version: $version"
-          choco install innosetup --no-progress -y
-          $iscc = "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe"
-          if (-not (Test-Path $iscc)) { throw "ISCC.exe not found after installing Inno Setup" }
-          & $iscc "/DAppVersion=$version" "/DSourceDir=$PWD\dist\portable" "/DOutputDir=$PWD\dist" "packaging\windows\mss-player.iss"
-          if ($LASTEXITCODE -ne 0) { throw "Inno Setup failed with exit code $LASTEXITCODE" }
-          $installer = Get-ChildItem dist -Filter "MSS-Player-*-setup.exe" | Select-Object -First 1
-          if (-not $installer) { throw "The installer was not produced" }
-          Write-Host "Installer: $($installer.Name) ($([math]::Round($installer.Length / 1MB, 1)) MB)"
-
       - name: Publish the portable archive to the ci-artifacts branch
         if: always() && github.event_name == 'push'
         shell: pwsh
@@ -546,3 +529,21 @@ jobs:
           git add -f artifacts/*
           git commit -q -m "CI portable build $env:GITHUB_SHA"
           git push -f origin HEAD:refs/heads/ci-artifacts
+
+      - name: Build installer (Inno Setup)
+        continue-on-error: true
+        timeout-minutes: 10
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = "Stop"
+          $version = (Select-String -Path CMakeLists.txt -Pattern "VERSION\s+([0-9]+\.[0-9]+\.[0-9]+)" |
+                      Select-Object -First 1).Matches[0].Groups[1].Value
+          Write-Host "Installer version: $version"
+          choco install innosetup --no-progress -y
+          $iscc = "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe"
+          if (-not (Test-Path $iscc)) { throw "ISCC.exe not found after installing Inno Setup" }
+          & $iscc "/DAppVersion=$version" "/DSourceDir=$PWD\dist\portable" "/DOutputDir=$PWD\dist" "packaging\windows\mss-player.iss"
+          if ($LASTEXITCODE -ne 0) { throw "Inno Setup failed with exit code $LASTEXITCODE" }
+          $installer = Get-ChildItem dist -Filter "MSS-Player-*-setup.exe" | Select-Object -First 1
+          if (-not $installer) { throw "The installer was not produced" }
+          Write-Host "Installer: $($installer.Name) ($([math]::Round($installer.Length / 1MB, 1)) MB)"
