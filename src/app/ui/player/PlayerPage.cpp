@@ -546,7 +546,9 @@ void PlayerPage::buildUi() {
     errorLayout->addStretch(1);
     errorOverlay_->hide();
 
-    stageLayout->addWidget(hudTop_, 0, Qt::AlignTop);
+    // hudTop_ floats over the picture and is positioned in resizeEvent. It used
+    // to sit in the stage layout, and once the video widget was allowed to grow
+    // the layout pushed the top bar to the bottom edge, on top of the controls.
     hudTop_->raise();
     hudBottom_->raise();
     centerPlay_->raise();
@@ -1334,6 +1336,8 @@ MpvVideoWidget* PlayerPage::ensureVideoWidget() {
     if (layout) layout->addWidget(video_, 1);
     video_->lower();
     video_->show();
+    if (hudTop_) hudTop_->raise();
+    if (hudBottom_) hudBottom_->raise();
     if (overlay_) overlay_->raise();
     mss::diag::note("video: surface created");
     updateContentRect();

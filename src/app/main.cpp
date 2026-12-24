@@ -247,10 +247,14 @@ int main(int argc, char** argv) {
         // closed by the job.
         auto* dialog = mss::ui::makeMediaDialog(nullptr, core.text("openFile"));
         dialog->setAttribute(Qt::WA_DeleteOnClose, false);
-        dialog->show();
-        dialog->raise();
-        dialog->activateWindow();
-        mss::diag::note("dialog: shown for the screenshot pass");
+        // Shown once the main window is up: shown here, the window covered it and
+        // the screenshot was of an app with no dialog on it.
+        QTimer::singleShot(2500, dialog, [dialog] {
+            dialog->show();
+            dialog->raise();
+            dialog->activateWindow();
+        });
+        mss::diag::note("dialog: scheduled for the screenshot pass");
         QTimer::singleShot(25000, &app, [&app] { app.exit(0); });
     }
 
