@@ -303,12 +303,17 @@ jobs:
           $savedPath = $env:PATH
           $env:PATH = "C:\Windows\System32;C:\Windows"
           $env:QT_QPA_PLATFORM = "offscreen"
-          try {
-            & $exe --probe $video --probe-out $probeJson --headless | Write-Host
-          } finally {
+          $probeProc = Start-Process -FilePath $exe -ArgumentList "--probe", $video, "--probe-out", $probeJson, "--headless" `
+            -WorkingDirectory $dist -PassThru -NoNewWindow
+          if (-not $probeProc.WaitForExit(120000)) {
+            Stop-Process -Id $probeProc.Id -Force -ErrorAction SilentlyContinue
             $env:PATH = $savedPath
             Remove-Item env:QT_QPA_PLATFORM -ErrorAction SilentlyContinue
+            throw "the app did not finish --probe within two minutes"
           }
+          Write-Host "probe exit: $($probeProc.ExitCode)"
+          $env:PATH = $savedPath
+          Remove-Item env:QT_QPA_PLATFORM -ErrorAction SilentlyContinue
           if (-not (Test-Path $probeJson)) { throw "the app wrote no probe.json" }
           $probe = Get-Content $probeJson -Raw | ConvertFrom-Json
           Get-Content $probeJson | Write-Host
