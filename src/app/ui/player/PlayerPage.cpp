@@ -1,6 +1,13 @@
 #include "ui/player/PlayerPage.h"
 
 #include <QComboBox>
+#include <QDialog>
+#include <QDialogButtonBox>
+#include <QFileDialog>
+#include <QLineEdit>
+#include <QListWidget>
+#include <QPlainTextEdit>
+#include <QProcess>
 #include <QCoreApplication>
 #include <QFileDialog>
 #include <QFileInfo>
@@ -8,6 +15,7 @@
 #include <QHBoxLayout>
 #include <QLabel>
 #include <QMenu>
+#include <QMessageBox>
 #include <QMouseEvent>
 #include <QPainter>
 #include <QPushButton>
@@ -23,8 +31,14 @@
 #include "mss/adaptive/AdaptiveEngine.h"
 #include "mss/core/Fs.h"
 #include "mss/core/Str.h"
+#include <filesystem>
+
 #include "mss/media/AudioChain.h"
+#include "mss/media/FrameFit.h"
+#include "mss/media/RescueMode.h"
+#include "mss/media/QualityPassport.h"
 #include "mss/media/HwDecPolicy.h"
+#include "mss/settings/PerFileState.h"
 #include "mss/settings/Settings.h"
 #include "mss/core/Process.h"
 #include "mss/media/SpectrumAnalyzer.h"
@@ -467,6 +481,9 @@ void PlayerPage::buildUi() {
     auto* infoBtn = new IconBtn(QStringLiteral("info"), app_.text("info"), 16, hudBottom_);
     connect(infoBtn, &QToolButton::clicked, this, [this] { showPanel(3); });
     controls->addWidget(infoBtn);
+    auto* vaultBtn = new IconBtn(QStringLiteral("star"), app_.text("vault"), 16, hudBottom_);
+    connect(vaultBtn, &QToolButton::clicked, this, &PlayerPage::showVaultPanel);
+    controls->addWidget(vaultBtn);
     auto* sleepBtn = new IconBtn(QStringLiteral("clock"), app_.text("sleepTimer"), 16, hudBottom_);
     connect(sleepBtn, &QToolButton::clicked, this, [this] { showPanel(4); });
     controls->addWidget(sleepBtn);
@@ -559,6 +576,7 @@ QWidget* PlayerPage::buildQuickPanel() {
     panelStack_->addWidget(buildInfoPanel());
     panelStack_->addWidget(buildSleepPanel());
     panelStack_->addWidget(buildShortcutsPanel());
+    panelStack_->addWidget(buildVaultPanel());
     layout->addWidget(panelStack_, 1);
     return panel;
 }
@@ -798,6 +816,12 @@ QWidget* PlayerPage::buildInfoPanel() {
     add(app_.text("dropped"), QString::number(snapshot_.droppedFrames));
     add(app_.text("engine"), QString::fromStdString(app_.engine().backendName()));
     layout->addLayout(grid);
+    auto* passportButton = new Btn(app_.text("passport"), Btn::Default, page);
+    connect(passportButton, &QPushButton::clicked, this, &PlayerPage::showPassport);
+    layout->addWidget(passportButton);
+    auto* barsButton = new Btn(app_.text("detectBars"), Btn::Bare, page);
+    connect(barsButton, &QPushButton::clicked, this, &PlayerPage::detectBlackBars);
+    layout->addWidget(barsButton);
     layout->addStretch(1);
     return page;
 }
@@ -812,6 +836,217 @@ void PlayerPage::showPanel(int index) {
 
 void PlayerPage::hidePanel() {
     if (panel_) panel_->hide();
+}
+
+QWidget* PlayerPage::buildVaultPanel() {
+    auto* page = new QWidget(this);
+    auto* layout = new QVBoxLayout(page);
+    layout->setContentsMargins(0, 0, 0, 0);
+    layout->setSpacing(6);
+    layout->addWidget(new SectionHead(app_.text("vault"), app_.text("vaultHint")));
+
+    vaultList_ = new QListWidget(page);
+    vaultList_->setFixedHeight(190);
+    connect(vaultList_, &QListWidget::itemActivated, this, [this](QListWidgetItem* item) {
+        if (!item) return;
+        const int row = vaultList_->row(item);
+        if (row >= 0 && row < static_cast<int>(vault_.items().size())) {
+            seekTo(vault_.items()[static_cast<size_t>(row)].positionSec);
+            hidePanel();
+        }
+    });
+    layout->addWidget(vaultList_);
+
+    auto* add = new Btn(app_.text("vaultAdd"), Btn::Primary, page);
+    connect(add, &QPushButton::clicked, this, &PlayerPage::addBookmarkHere);
+    layout->addWidget(add);
+
+    auto* remove = new Btn(app_.text("vaultRemove"), Btn::Bare, page);
+    connect(remove, &QPushButton::clicked, this, [this] {
+        QListWidgetItem* item = vaultList_ ? vaultList_->currentItem() : nullptr;
+        if (!item) return;
+        const int row = vaultList_->row(item);
+        if (row < 0 || row >= static_cast<int>(vault_.items().size())) return;
+        const int64_t id = vault_.items()[static_cast<size_t>(row)].id;
+        app_.repository().removeBookmark(id);
+        vault_.remove(id);
+        refreshVault();
+    });
+    layout->addWidget(remove);
+
+    auto* exportButton = new Btn(app_.text("vaultExport"), Btn::Bare, page);
+    connect(exportButton, &QPushButton::clicked, this, &PlayerPage::exportVault);
+    layout->addWidget(exportButton);
+
+    auto* note = new QLabel(app_.text("vaultNote"), page);
+    note->setWordWrap(true);
+    note->setFont(Theme::instance().uiFont(10));
+    note->setStyleSheet(QStringLiteral("color:%1;").arg(Theme::hex(Theme::instance().colors().mut)));
+    layout->addWidget(note);
+    layout->addStretch(1);
+    return page;
+}
+
+void PlayerPage::refreshVault() {
+    if (!vaultList_) return;
+    vaultList_->clear();
+    vaultLabels_.clear();
+    for (const auto& bookmark : vault_.items()) {
+        const int total = static_cast<int>(bookmark.positionSec);
+        const QString stamp = QStringLiteral("%1:%2").arg(total / 60).arg(total % 60, 2, 10, QLatin1Char('0'));
+        vaultList_->addItem(QStringLiteral("%1  %2").arg(stamp, QString::fromStdString(bookmark.note)));
+    }
+}
+
+void PlayerPage::addBookmarkHere() {
+    if (currentPath_.isEmpty() || currentMediaId_ == 0) {
+        emit toastRequested(app_.text("vault"), app_.text("vaultNeedFile"), true);
+        return;
+    }
+    const double position = snapshot_.positionSec;
+    QString note;
+    QDialog dialog(this);
+    dialog.setWindowTitle(app_.text("vaultAdd"));
+    auto* layout = new QVBoxLayout(&dialog);
+    auto* label = new QLabel(app_.text("vaultNoteLabel"), &dialog);
+    layout->addWidget(label);
+    auto* edit = new QLineEdit(&dialog);
+    layout->addWidget(edit);
+    auto* buttons = new QDialogButtonBox(QDialogButtonBox::Ok | QDialogButtonBox::Cancel, &dialog);
+    connect(buttons, &QDialogButtonBox::accepted, &dialog, &QDialog::accept);
+    connect(buttons, &QDialogButtonBox::rejected, &dialog, &QDialog::reject);
+    layout->addWidget(buttons);
+    if (dialog.exec() != QDialog::Accepted) return;
+    note = edit->text().trimmed();
+    if (note.isEmpty()) note = app_.text("vaultDefaultNote");
+
+    const std::string thumb = app_.thumbnails().thumbnail(currentPath_.toStdString(), position, 240);
+    const int64_t id = app_.repository().addBookmark(currentMediaId_, currentPath_.toStdString(), position,
+                                                     note.toStdString(), thumb);
+    if (id == 0) {
+        emit toastRequested(app_.text("vault"), app_.text("failed"), true);
+        return;
+    }
+    library::Bookmark bookmark;
+    bookmark.id = id;
+    bookmark.mediaId = currentMediaId_;
+    bookmark.path = currentPath_.toStdString();
+    bookmark.positionSec = position;
+    bookmark.note = note.toStdString();
+    bookmark.thumbPath = thumb;
+    vault_.add(bookmark);
+    refreshVault();
+    emit toastRequested(app_.text("vault"), note, false);
+}
+
+void PlayerPage::exportVault() {
+    if (vault_.size() == 0) {
+        emit toastRequested(app_.text("vault"), app_.text("vaultEmpty"), true);
+        return;
+    }
+    const QString target = QFileDialog::getSaveFileName(this, app_.text("vaultExport"), title_ + QStringLiteral("-vault.txt"));
+    if (target.isEmpty()) return;
+    const std::string text = library::exportBookmarks(vault_.items(), title_.toStdString());
+    std::string error;
+    if (!fs::writeFileAtomic(target.toStdString(), text)) {
+        emit toastRequested(app_.text("vault"), app_.text("failed"), true);
+        return;
+    }
+    emit toastRequested(app_.text("vaultExport"), target, false);
+}
+
+void PlayerPage::showVaultPanel() {
+    vault_.set(app_.repository().bookmarks(currentMediaId_));
+    refreshVault();
+    showPanel(6);
+}
+
+void PlayerPage::showPassport() {
+    if (currentPath_.isEmpty()) {
+        emit toastRequested(app_.text("passport"), app_.text("noVideo"), true);
+        return;
+    }
+    media::MediaInfo info;
+    if (const auto probed = app_.probe().probe(currentPath_.toStdString()); probed.ok) {
+        info = probed.info;
+    } else if (const auto record = app_.repository().findByPath(currentPath_.toStdString())) {
+        info.width = record->width;
+        info.height = record->height;
+        info.fps = record->fps;
+        info.durationSec = record->duration;
+        info.videoCodec = record->videoCodec;
+        info.audioCodec = record->audioCodec;
+        info.container = record->container;
+        info.sizeBytes = record->size;
+    }
+    media::PassportContext context;
+    if (auto* display = screen()) context.displayHeight = display->geometry().height();
+    context.hardwareDecode = snapshot_.hwdecActive != "no" && !snapshot_.hwdecActive.empty();
+    context.softwareRendering = QCoreApplication::testAttribute(Qt::AA_UseSoftwareOpenGL);
+    const auto passport = media::buildPassport(info, context);
+
+    const std::string folder = app_.paths().dataDir + "/passports";
+    std::error_code error;
+    std::filesystem::create_directories(folder, error);
+    const std::string file = folder + "/" + std::to_string(currentMediaId_) + ".txt";
+    fs::writeFileAtomic(file, passport.toText());
+
+    QDialog dialog(this);
+    dialog.setWindowTitle(app_.text("passport"));
+    dialog.resize(560, 480);
+    auto* layout = new QVBoxLayout(&dialog);
+    auto* text = new QPlainTextEdit(&dialog);
+    text->setReadOnly(true);
+    text->setFont(Theme::instance().monoFont(10));
+    text->setPlainText(QString::fromStdString(passport.toText()));
+    layout->addWidget(text);
+    auto* saved = new QLabel(app_.text("passportSaved").arg(QString::fromStdString(file)), &dialog);
+    saved->setFont(Theme::instance().uiFont(10));
+    saved->setStyleSheet(QStringLiteral("color:%1;").arg(Theme::hex(Theme::instance().colors().mut)));
+    saved->setWordWrap(true);
+    layout->addWidget(saved);
+    auto* buttons = new QDialogButtonBox(QDialogButtonBox::Close, &dialog);
+    connect(buttons, &QDialogButtonBox::rejected, &dialog, &QDialog::reject);
+    connect(buttons, &QDialogButtonBox::accepted, &dialog, &QDialog::accept);
+    layout->addWidget(buttons);
+    dialog.exec();
+}
+
+void PlayerPage::detectBlackBars() {
+    if (currentPath_.isEmpty()) return;
+    const QString ffmpeg = QString::fromStdString(findExecutable("ffmpeg", fs::executableDir()));
+    if (ffmpeg.isEmpty()) return;
+    QProcess process(this);
+    process.setProcessChannelMode(QProcess::MergedChannels);
+    process.start(ffmpeg, {QStringLiteral("-hide_banner"), QStringLiteral("-ss"), QStringLiteral("60"),
+                           QStringLiteral("-t"), QStringLiteral("20"), QStringLiteral("-i"), currentPath_,
+                           QStringLiteral("-vf"), QStringLiteral("cropdetect=24:2:0"), QStringLiteral("-f"),
+                           QStringLiteral("null"), QStringLiteral("-")});
+    if (!process.waitForFinished(30000)) {
+        process.kill();
+        emit toastRequested(app_.text("detectBars"), app_.text("failed"), true);
+        return;
+    }
+    const auto crop = media::parseCropdetect(QString::fromUtf8(process.readAllStandardOutput()).toStdString());
+    if (!crop.valid()) {
+        emit toastRequested(app_.text("detectBars"), app_.text("barsNone"), false);
+        return;
+    }
+    if (!media::barsWorthCropping(crop, snapshot_.height > 0 ? snapshot_.height : crop.height)) {
+        emit toastRequested(app_.text("detectBars"), app_.text("barsNone"), false);
+        return;
+    }
+    const QString spec = QStringLiteral("%1x%2+%3+%4")
+                             .arg(crop.width)
+                             .arg(crop.height)
+                             .arg(crop.x)
+                             .arg(crop.y);
+    std::string propertyError;
+    if (!app_.engine().setProperty("video-crop", spec.toStdString(), propertyError)) {
+        emit toastRequested(app_.text("detectBars"), QString::fromStdString(propertyError), true);
+        return;
+    }
+    emit toastRequested(app_.text("detectBars"), spec, false);
 }
 
 QWidget* PlayerPage::buildSleepPanel() {
@@ -1137,8 +1372,25 @@ void PlayerPage::playPath(const QString& path, double startPosition) {
     subtitleDelay_ = settings.subtitle.delaySec;
     refreshAutoPicture(path);
 
+    // A file that needed Rescue Mode last time opens with that profile straight away.
+    if (const auto saved = app_.settings().rescueProfiles.find(path.toStdString());
+        saved != app_.settings().rescueProfiles.end()) {
+        const auto profile = saved->second == "minimal" ? media::RescueProfile::Minimal
+                             : saved->second == "no-shaders" ? media::RescueProfile::NoShaders
+                                                              : media::RescueProfile::SoftwareDecode;
+        const auto rescue = media::rescueSettingsFor(profile);
+        engine->setHwDec(rescue.hwdec);
+        PictureSettings plain;
+        plain.upscale = false;
+        engine->setPicture(plain);
+        mss::diag::note("rescue: opening with saved profile " + rescue.label);
+    }
+    seriesAudioApplied_ = false;
+
     std::string error;
     if (!engine->open(path.toStdString(), startPosition, error)) {
+        std::string firstError = error;
+        if (tryRescue(path, startPosition, firstError)) return;
         errorLabel_->setText(QString::fromStdString(error));
         errorOverlay_->setVisible(true);
         return;
@@ -1147,6 +1399,46 @@ void PlayerPage::playPath(const QString& path, double startPosition) {
     if (auto* surface = ensureVideoWidget()) surface->attach(engine->nativeHandle());
     overlay_->clearTracks();
     pokeHud();
+}
+
+bool PlayerPage::tryRescue(const QString& path, double startPosition, std::string& firstError) {
+    std::vector<std::string> attempts;
+    for (const auto profile : media::rescueLadder()) {
+        const auto rescue = media::rescueSettingsFor(profile);
+        app_.engine().setHwDec(rescue.hwdec);
+        PictureSettings plain;
+        plain.upscale = false;
+        plain.toneMapping = rescue.toneMapping ? app_.settings().toneMapping : std::string();
+        app_.engine().setPicture(plain);
+        std::string error;
+        mss::diag::note("rescue: trying " + rescue.label);
+        if (app_.engine().open(path.toStdString(), startPosition, error)) {
+            app_.engine().play();
+            attempts.push_back(rescue.label + ": ok");
+            const auto answer = QMessageBox::question(
+                this, app_.text("rescueTitle"),
+                app_.text("rescueAsk").arg(QString::fromStdString(rescue.label)),
+                QMessageBox::Yes | QMessageBox::No, QMessageBox::Yes);
+            if (answer == QMessageBox::Yes) {
+                app_.settings().rescueProfiles[path.toStdString()] = rescue.label;
+                app_.saveSettings();
+            }
+            emit toastRequested(app_.text("rescueTitle"),
+                                app_.text("rescueWorked").arg(QString::fromStdString(rescue.label)), false);
+            return true;
+        }
+        attempts.push_back(rescue.label + ": " + error);
+    }
+
+    const std::string folder = app_.paths().logDir;
+    std::error_code dirError;
+    std::filesystem::create_directories(folder, dirError);
+    const std::string reportPath = folder + "/rescue-report.txt";
+    fs::writeFileAtomic(reportPath, media::rescueReport(path.toStdString(), firstError, attempts));
+    firstError += "\n" + app_.text("rescueReport").arg(QString::fromStdString(reportPath)).toStdString();
+    emit toastRequested(app_.text("rescueTitle"), app_.text("rescueFailed").arg(QString::fromStdString(reportPath)),
+                        true);
+    return false;
 }
 
 void PlayerPage::stopPlayback() {
@@ -1243,7 +1535,16 @@ void PlayerPage::cycleAudioTrack() {
     }
     if (audio.size() < 2) return;
     const int nextIndex = (currentIndex + 1) % static_cast<int>(audio.size());
-    app_.engine().setAudioTrack(audio[static_cast<size_t>(nextIndex)].id);
+    const auto& chosen = audio[static_cast<size_t>(nextIndex)];
+    app_.engine().setAudioTrack(chosen.id);
+    if (!currentPath_.isEmpty() && !chosen.lang.empty()) {
+        const auto record = app_.repository().findByPath(currentPath_.toStdString());
+        const std::string showTitle = record ? record->title : std::string();
+        const std::string seriesKey = SeriesAudioPrefs::seriesKeyFor(currentPath_.toStdString(), showTitle);
+        app_.settings().seriesAudio.set(seriesKey, chosen.lang);
+        app_.saveSettings();
+        emit toastRequested(app_.text("audioTrack"), QString::fromStdString(chosen.lang), false);
+    }
 }
 
 void PlayerPage::cycleSubtitleTrack() {
@@ -1349,6 +1650,22 @@ void PlayerPage::setCompact(bool compact) {
 
 void PlayerPage::refreshTracks() {
     tracks_ = app_.engine().tracks();
+    // The series' remembered audio language wins over the container default.
+    if (!seriesAudioApplied_ && !currentPath_.isEmpty()) {
+        seriesAudioApplied_ = true;
+        const auto record = app_.repository().findByPath(currentPath_.toStdString());
+        const std::string showTitle = record ? record->title : std::string();
+        const std::string seriesKey = SeriesAudioPrefs::seriesKeyFor(currentPath_.toStdString(), showTitle);
+        if (const auto wanted = app_.settings().seriesAudio.get(seriesKey)) {
+            for (const auto& track : tracks_) {
+                if (track.type != TrackType::Audio) continue;
+                if (track.lang == *wanted && !track.selected) {
+                    app_.engine().setAudioTrack(track.id);
+                    break;
+                }
+            }
+        }
+    }
     if (panelStack_) {
         // Rebuild the audio page with the current track list.
         QWidget* audioPage = buildAudioPanel();
@@ -1385,6 +1702,10 @@ void PlayerPage::loadSidecarSubtitles(const QString& mediaPath) {
 
 void PlayerPage::applySnapshot(const PlayerSnapshot& snapshot) {
     snapshot_ = snapshot;
+    if (app_.remote().running()) {
+        app_.remote().setState(title_, snapshot.state == PlaybackState::Playing, snapshot.positionSec,
+                               snapshot.durationSec, snapshot.volume);
+    }
 
     if (titleLabel_ && !title_.isEmpty() && titleLabel_->text() != title_) titleLabel_->setText(title_);
     if (metaLabel_) {

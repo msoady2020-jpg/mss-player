@@ -75,6 +75,14 @@ struct Settings {
     int sleepTimerMinutes = 0;
     std::string sleepAction = "stop";   // stop | sleep | shutdown
     PerFileStore perFile;
+    SeriesAudioPrefs seriesAudio;
+    // Local-network remote control for a phone: off until the user turns it on.
+    bool remoteEnabled = false;
+    int remotePort = 8099;
+    // Toolbox and playback helpers.
+    bool autoCropBars = false;
+    // Rescue Mode remembered per file: the profile that finally opened it.
+    std::map<std::string, std::string> rescueProfiles;
     bool muted = false;
     double speed = 1.0;
     RepeatMode repeat = RepeatMode::Off;

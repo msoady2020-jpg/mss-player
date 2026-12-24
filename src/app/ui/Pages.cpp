@@ -34,6 +34,11 @@
 #include "ui/Theme.h"
 #include "platform/PlatformInfo.h"
 #include "ui/Widgets.h"
+#include "mss/media/Toolbox.h"
+#include <filesystem>
+#include <QProgressBar>
+#include <QProcess>
+#include <QFileInfo>
 
 namespace mss::ui {
 namespace {
@@ -938,6 +943,45 @@ QWidget* SettingsPage::buildAdvanced() {
                            QString::fromStdString(app_.engine().backendName())));
     layout->addWidget(info);
 
+    // Phone remote: a local HTTP page with a PIN, off by default.
+    auto* remoteStatus = new QLabel(page);
+    remoteStatus->setWordWrap(true);
+    remoteStatus->setFont(Theme::instance().monoFont(10));
+    remoteStatus->setStyleSheet(QStringLiteral("color:%1;").arg(Theme::hex(Theme::instance().colors().amber)));
+    auto updateRemoteStatus = [this, remoteStatus] {
+        if (app_.remote().running()) {
+            remoteStatus->setText(app_.text("remoteRunning").arg(app_.remote().url()));
+        } else {
+            remoteStatus->setText(app_.text("remoteOff"));
+        }
+    };
+    auto* remote = new Toggle(app_.settings().remoteEnabled, page);
+    connect(remote, &QPushButton::toggled, this, [this, updateRemoteStatus](bool on) {
+        app_.settings().remoteEnabled = on;
+        if (on) {
+            QString error;
+            if (!app_.remote().start(static_cast<quint16>(app_.settings().remotePort), error)) {
+                app_.remote().regeneratePin();
+                QString retryError;
+                if (!app_.remote().start(static_cast<quint16>(app_.settings().remotePort + 1), retryError)) {
+                    app_.settings().remoteEnabled = false;
+                }
+            }
+        } else {
+            app_.remote().stop();
+        }
+        app_.saveSettings();
+        updateRemoteStatus();
+    });
+    layout->addWidget(row(app_.text("remoteTitle"), remote, page));
+    auto* remoteHint = new QLabel(app_.text("remoteHint"), page);
+    remoteHint->setWordWrap(true);
+    remoteHint->setFont(Theme::instance().uiFont(10));
+    remoteHint->setStyleSheet(QStringLiteral("color:%1;").arg(Theme::hex(Theme::instance().colors().mut)));
+    layout->addWidget(remoteHint);
+    layout->addWidget(remoteStatus);
+    updateRemoteStatus();
+
     auto* logging = new Toggle(app_.settings().logging, page);
     connect(logging, &QPushButton::toggled, this, [this](bool on) {
         app_.settings().logging = on;
@@ -973,6 +1017,215 @@ QWidget* SettingsPage::buildAdvanced() {
     });
     layout->addWidget(resetBtn);
     return page;
+}
+
+}  // namespace mss::ui
+
+namespace mss::ui {
+
+ToolsPage::ToolsPage(app::Application& app, QWidget* parent) : QWidget(parent), app_(app) {
+    auto* layout = new QVBoxLayout(this);
+    layout->setContentsMargins(22, 18, 22, 18);
+    layout->setSpacing(10);
+
+    layout->addWidget(new SectionHead(app_.text("toolbox"), app_.text("toolboxHint")));
+
+    task_ = new QComboBox(this);
+    task_->addItem(app_.text("tbConvert"), static_cast<int>(media::ToolboxTask::Convert));
+    task_->addItem(app_.text("tbExtractAudio"), static_cast<int>(media::ToolboxTask::ExtractAudio));
+    task_->addItem(app_.text("tbExtractFrames"), static_cast<int>(media::ToolboxTask::ExtractFrames));
+    task_->addItem(app_.text("tbContactSheet"), static_cast<int>(media::ToolboxTask::ContactSheet));
+    task_->addItem(app_.text("tbSubtitleFix"), static_cast<int>(media::ToolboxTask::SubtitleFix));
+    task_->addItem(app_.text("tbIntegrity"), static_cast<int>(media::ToolboxTask::IntegrityCheck));
+    layout->addWidget(row(app_.text("tbTask"), task_, this));
+
+    input_ = new QLineEdit(this);
+    auto* inputRow = new QWidget(this);
+    auto* inputLayout = new QHBoxLayout(inputRow);
+    inputLayout->setContentsMargins(0, 0, 0, 0);
+    inputLayout->addWidget(input_, 1);
+    auto* inputButton = new Btn(app_.text("browse"), Btn::Bare, inputRow);
+    connect(inputButton, &QPushButton::clicked, this, &ToolsPage::browseInput);
+    inputLayout->addWidget(inputButton);
+    layout->addWidget(row(app_.text("file"), inputRow, this));
+
+    output_ = new QLineEdit(this);
+    auto* outputRow = new QWidget(this);
+    auto* outputLayout = new QHBoxLayout(outputRow);
+    outputLayout->setContentsMargins(0, 0, 0, 0);
+    outputLayout->addWidget(output_, 1);
+    auto* outputButton = new Btn(app_.text("browse"), Btn::Bare, outputRow);
+    connect(outputButton, &QPushButton::clicked, this, &ToolsPage::browseOutput);
+    outputLayout->addWidget(outputButton);
+    layout->addWidget(row(app_.text("tbOutput"), outputRow, this));
+
+    auto* buttons = new QHBoxLayout();
+    run_ = new Btn(app_.text("tbRun"), Btn::Primary, this);
+    connect(run_, &QPushButton::clicked, this, &ToolsPage::runTask);
+    cancel_ = new Btn(app_.text("tbCancel"), Btn::Bare, this);
+    cancel_->setEnabled(false);
+    connect(cancel_, &QPushButton::clicked, this, &ToolsPage::cancelTask);
+    buttons->addWidget(run_);
+    buttons->addWidget(cancel_);
+    buttons->addStretch(1);
+    layout->addLayout(buttons);
+
+    progress_ = new QProgressBar(this);
+    progress_->setRange(0, 100);
+    progress_->setValue(0);
+    layout->addWidget(progress_);
+    status_ = new QLabel(this);
+    status_->setFont(Theme::instance().monoFont(10));
+    status_->setStyleSheet(QStringLiteral("color:%1;").arg(Theme::hex(Theme::instance().colors().mut)));
+    layout->addWidget(status_);
+
+    log_ = new QPlainTextEdit(this);
+    log_->setReadOnly(true);
+    log_->setFont(Theme::instance().monoFont(10));
+    log_->setFixedHeight(120);
+    layout->addWidget(log_);
+
+    layout->addWidget(new SectionHead(app_.text("tbRename"), app_.text("tbRenameHint")));
+    renamePrefix_ = new QLineEdit(this);
+    renamePrefix_->setPlaceholderText(app_.text("tbPrefix"));
+    layout->addWidget(renamePrefix_);
+    renamePreview_ = new QListWidget(this);
+    renamePreview_->setFixedHeight(120);
+    layout->addWidget(renamePreview_);
+    auto* renameButtons = new QHBoxLayout();
+    auto* pickFiles = new Btn(app_.text("tbPickFiles"), Btn::Bare, this);
+    connect(pickFiles, &QPushButton::clicked, this, [this] {
+        renameFiles_ = QFileDialog::getOpenFileNames(this, app_.text("tbPickFiles"));
+        refreshRenamePreview();
+    });
+    auto* applyRename = new Btn(app_.text("apply"), Btn::Primary, this);
+    connect(applyRename, &QPushButton::clicked, this, &ToolsPage::applyRename);
+    renameButtons->addWidget(pickFiles);
+    renameButtons->addWidget(applyRename);
+    renameButtons->addStretch(1);
+    layout->addLayout(renameButtons);
+    layout->addStretch(1);
+
+    connect(renamePrefix_, &QLineEdit::textChanged, this, [this] { refreshRenamePreview(); });
+}
+
+QString ToolsPage::ffmpegPath() const {
+    return QString::fromStdString(findExecutable("ffmpeg", fs::executableDir()));
+}
+
+void ToolsPage::refresh() {}
+
+void ToolsPage::browseInput() {
+    const QString file = QFileDialog::getOpenFileName(this, app_.text("openFile"));
+    if (file.isEmpty()) return;
+    input_->setText(file);
+    if (output_->text().isEmpty()) {
+        output_->setText(QFileInfo(file).absolutePath() + QStringLiteral("/out") + QFileInfo(file).suffix().prepend('.'));
+    }
+}
+
+void ToolsPage::browseOutput() {
+    const QString file = QFileDialog::getSaveFileName(this, app_.text("tbOutput"));
+    if (!file.isEmpty()) output_->setText(file);
+}
+
+void ToolsPage::runTask() {
+    if (process_) return;
+    const QString input = input_->text().trimmed();
+    const QString output = output_->text().trimmed();
+    const auto task = static_cast<media::ToolboxTask>(task_->currentData().toInt());
+    if (input.isEmpty()) {
+        status_->setText(app_.text("tbNeedInput"));
+        return;
+    }
+    if (task != media::ToolboxTask::IntegrityCheck && output.isEmpty()) {
+        status_->setText(app_.text("tbNeedOutput"));
+        return;
+    }
+    media::ToolboxRequest request;
+    request.task = task;
+    request.input = input.toStdString();
+    request.output = output.toStdString();
+    if (task == media::ToolboxTask::Convert) {
+        request.format = QFileInfo(output).suffix().toStdString();
+    } else if (task == media::ToolboxTask::ExtractAudio) {
+        const QString suffix = QFileInfo(output).suffix().toLower();
+        request.audioFormat = suffix == QStringLiteral("flac") ? "flac" : "mp3";
+    }
+
+    durationSec_ = 0.0;
+    if (const auto probed = app_.probe().probe(request.input); probed.ok) durationSec_ = probed.info.durationSec;
+
+    auto args = media::buildToolboxArgs(request);
+    QStringList list;
+    for (const auto& arg : args) list << QString::fromStdString(arg);
+
+    log_->clear();
+    progress_->setValue(0);
+    status_->setText(app_.text("tbRunning"));
+    process_ = new QProcess(this);
+    process_->setProcessChannelMode(QProcess::MergedChannels);
+    connect(process_, &QProcess::readyReadStandardOutput, this, [this] {
+        const QString text = QString::fromUtf8(process_->readAllStandardOutput());
+        log_->appendPlainText(text.trimmed());
+        for (const auto& line : text.split('\n')) {
+            bool done = false;
+            const double fraction = media::parseFfmpegProgress(line.toStdString(), durationSec_, done);
+            if (fraction >= 0.0) progress_->setValue(static_cast<int>(fraction * 100.0));
+            if (done) progress_->setValue(100);
+        }
+    });
+    connect(process_, &QProcess::finished, this, [this](int code, QProcess::ExitStatus) {
+        cancel_->setEnabled(false);
+        run_->setEnabled(true);
+        if (code == 0) {
+            progress_->setValue(100);
+            status_->setText(app_.text("tbDone"));
+        } else {
+            status_->setText(app_.text("tbFailed").arg(code));
+        }
+        process_->deleteLater();
+        process_ = nullptr;
+    });
+    cancel_->setEnabled(true);
+    run_->setEnabled(false);
+    process_->start(ffmpegPath(), list);
+}
+
+void ToolsPage::cancelTask() {
+    if (!process_) return;
+    process_->kill();
+    status_->setText(app_.text("tbCancelled"));
+}
+
+void ToolsPage::refreshRenamePreview() {
+    if (!renamePreview_) return;
+    renamePreview_->clear();
+    if (renameFiles_.isEmpty()) return;
+    std::vector<std::string> paths;
+    for (const auto& file : renameFiles_) paths.push_back(file.toStdString());
+    const auto plan = media::planBatchRename(paths, renamePrefix_->text().toStdString(), 1, true);
+    for (const auto& item : plan) {
+        renamePreview_->addItem(QStringLiteral("%1  →  %2")
+                                    .arg(QFileInfo(QString::fromStdString(item.from)).fileName(),
+                                         QFileInfo(QString::fromStdString(item.to)).fileName()));
+    }
+}
+
+void ToolsPage::applyRename() {
+    if (renameFiles_.isEmpty()) return;
+    std::vector<std::string> paths;
+    for (const auto& file : renameFiles_) paths.push_back(file.toStdString());
+    const auto plan = media::planBatchRename(paths, renamePrefix_->text().toStdString(), 1, true);
+    int renamed = 0;
+    for (const auto& item : plan) {
+        std::error_code error;
+        std::filesystem::rename(item.from, item.to, error);
+        if (!error) ++renamed;
+    }
+    status_->setText(app_.text("tbRenamed").arg(renamed));
+    renameFiles_.clear();
+    refreshRenamePreview();
 }
 
 }  // namespace mss::ui

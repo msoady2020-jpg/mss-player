@@ -54,3 +54,20 @@ TEST(per_file_state_round_trips_through_load) {
     CHECK(found && found->hasSpeed);
     CHECK(found && found->speed > 1.4);
 }
+
+TEST(series_audio_prefs_remember_the_track_per_show) {
+    SeriesAudioPrefs prefs;
+    CHECK(!prefs.get("Dark S01").has_value());
+    prefs.set("Dark S01", "ara");
+    const auto found = prefs.get("Dark S01");
+    CHECK(found.has_value());
+    CHECK(found && *found == "ara");
+    prefs.set("Dark S01", "");
+    CHECK(!prefs.get("Dark S01").has_value());
+}
+
+TEST(series_audio_prefs_derive_a_key_from_the_path) {
+    CHECK_EQ(SeriesAudioPrefs::seriesKeyFor("C:/tv/Dark/S01E01.mkv", "Dark"), std::string("Dark"));
+    CHECK_EQ(SeriesAudioPrefs::seriesKeyFor("C:/tv/Dark/S01E01.mkv", ""), std::string("Dark"));
+    CHECK_EQ(SeriesAudioPrefs::seriesKeyFor("episode.mkv", ""), std::string());
+}

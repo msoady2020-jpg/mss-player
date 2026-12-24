@@ -1,5 +1,7 @@
 #include "mss/library/Repository.h"
 
+#include <ctime>
+
 #include <algorithm>
 #include <sstream>
 
@@ -155,7 +157,17 @@ bool Repository::migrate(std::string& error) {
            "CREATE TABLE IF NOT EXISTS file_settings ("
            "media_id INTEGER PRIMARY KEY,"
            "json TEXT NOT NULL DEFAULT '{}'"
-           ");";
+           ");"
+           "CREATE TABLE IF NOT EXISTS bookmarks ("
+           "id INTEGER PRIMARY KEY AUTOINCREMENT,"
+           "media_id INTEGER NOT NULL DEFAULT 0,"
+           "path TEXT NOT NULL DEFAULT '',"
+           "position REAL NOT NULL DEFAULT 0,"
+           "note TEXT NOT NULL DEFAULT '',"
+           "thumb TEXT NOT NULL DEFAULT '',"
+           "created_at INTEGER NOT NULL DEFAULT 0"
+           ");"
+           "CREATE INDEX IF NOT EXISTS idx_bookmarks_media ON bookmarks(media_id);";
 
     if (!db_.exec(sql.str(), error)) return false;
     db_.setUserVersion(1);
@@ -561,6 +573,52 @@ bool Repository::setFileSettings(int64_t id, const std::string& json) {
     stmt.bind(2, json);
     stmt.step();
     return true;
+}
+
+int64_t Repository::addBookmark(int64_t mediaId, const std::string& path, double positionSec, const std::string& note,
+                                const std::string& thumbPath) {
+    std::string error;
+    auto stmt = db_.prepare("INSERT INTO bookmarks(media_id,path,position,note,thumb,created_at) VALUES(?,?,?,?,?,?)",
+                            &error);
+    if (!stmt.valid()) return 0;
+    stmt.bind(1, mediaId);
+    stmt.bind(2, path);
+    stmt.bind(3, positionSec);
+    stmt.bind(4, note);
+    stmt.bind(5, thumbPath);
+    stmt.bind(6, static_cast<int64_t>(std::time(nullptr)));
+    if (!stmt.step()) return 0;
+    return db_.lastInsertRowId();
+}
+
+bool Repository::removeBookmark(int64_t id) {
+    std::string error;
+    auto stmt = db_.prepare("DELETE FROM bookmarks WHERE id=?", &error);
+    if (!stmt.valid()) return false;
+    stmt.bind(1, id);
+    return stmt.step();
+}
+
+std::vector<Bookmark> Repository::bookmarks(int64_t mediaId) {
+    std::vector<Bookmark> items;
+    std::string error;
+    auto stmt = db_.prepare("SELECT id,media_id,path,position,note,thumb,created_at FROM bookmarks "
+                            "WHERE media_id=? ORDER BY position",
+                            &error);
+    if (!stmt.valid()) return items;
+    stmt.bind(1, mediaId);
+    while (stmt.step()) {
+        Bookmark bookmark;
+        bookmark.id = stmt.columnInt64(0);
+        bookmark.mediaId = stmt.columnInt64(1);
+        bookmark.path = stmt.columnText(2);
+        bookmark.positionSec = stmt.columnDouble(3);
+        bookmark.note = stmt.columnText(4);
+        bookmark.thumbPath = stmt.columnText(5);
+        bookmark.createdAt = stmt.columnInt64(6);
+        items.push_back(std::move(bookmark));
+    }
+    return items;
 }
 
 std::string Repository::fileSettings(int64_t id) {

@@ -16,6 +16,7 @@
 #include "mss/media/MpvEngine.h"
 #include "mss/media/Thumbnailer.h"
 #include "mss/settings/Settings.h"
+#include "net/RemoteServer.h"
 
 namespace mss::app {
 
@@ -36,6 +37,7 @@ public:
     [[nodiscard]] media::MpvEngine& engine() { return *engine_; }
     [[nodiscard]] media::MediaProbe& probe() { return *probe_; }
     [[nodiscard]] media::Thumbnailer& thumbnails() { return *thumbnails_; }
+    [[nodiscard]] RemoteServer& remote() { return *remote_; }
     [[nodiscard]] library::LibraryScanner& scanner() { return *scanner_; }
     [[nodiscard]] library::FolderWatcher& watcher() { return *watcher_; }
     [[nodiscard]] PlaybackModel& playback() { return playback_; }
@@ -83,6 +85,7 @@ private:
     std::unique_ptr<media::MpvEngine> engine_;
     std::unique_ptr<media::MediaProbe> probe_;
     std::unique_ptr<media::Thumbnailer> thumbnails_;
+    std::unique_ptr<RemoteServer> remote_;
     std::unique_ptr<library::LibraryScanner> scanner_;
     std::unique_ptr<library::FolderWatcher> watcher_;
     PlaybackModel playback_;

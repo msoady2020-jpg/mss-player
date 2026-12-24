@@ -7,9 +7,12 @@
 #include "mss/core/Types.h"
 #include "mss/media/IPlayerEngine.h"
 #include "mss/media/PictureAuto.h"
+#include "mss/library/Bookmarks.h"
+#include "mss/media/RescueMode.h"
 #include "mss/media/SleepTimer.h"
 
 class QComboBox;
+class QListWidget;
 class QLabel;
 class QPushButton;
 class QSlider;
@@ -72,6 +75,9 @@ public:
     void showSleepPanel();
     void showShortcutsPanel();
     void nudgeSpeed(double delta);
+    void showPassport();
+    void showVaultPanel();
+    void detectBlackBars();
     void toggleCinema();
     void setCinema(bool enabled);
     void setCompact(bool compact);
@@ -117,6 +123,12 @@ private:
     // Sleep timer: counts down once a second and stops playback (or the machine).
     QWidget* buildSleepPanel();
     QWidget* buildShortcutsPanel();
+    QWidget* buildVaultPanel();
+    void refreshVault();
+    void addBookmarkHere();
+    void exportVault();
+    // Rescue Mode: retry a file that mpv refused with lighter settings.
+    bool tryRescue(const QString& path, double startPosition, std::string& firstError);
     void startSleepTimer(int minutes);
     void cancelSleepTimer();
     void updateSleepLabel();
@@ -156,6 +168,10 @@ private:
     QLabel* sleepLabel_ = nullptr;
     QLabel* volumeWarn_ = nullptr;
     QLabel* sleepPanelStatus_ = nullptr;
+    QListWidget* vaultList_ = nullptr;
+    library::BookmarkList vault_;
+    QStringList vaultLabels_;
+    bool seriesAudioApplied_ = false;
     QTimer* sleepTick_ = nullptr;
     QTimer* perFileSaveTimer_ = nullptr;
     QComboBox* sleepActionBox_ = nullptr;

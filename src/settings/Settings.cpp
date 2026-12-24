@@ -144,6 +144,15 @@ JsonValue Settings::toJson() const {
         perFileJson[filePath] = entry;
     }
     audio["perFile"] = perFileJson;
+    audio["autoCropBars"] = JsonValue(autoCropBars);
+    JsonValue seriesJson = JsonValue::object();
+    for (const auto& [seriesKey, language] : seriesAudio.entries()) seriesJson[seriesKey] = JsonValue(language);
+    audio["seriesAudio"] = seriesJson;
+    audio["remoteEnabled"] = JsonValue(remoteEnabled);
+    audio["remotePort"] = JsonValue(remotePort);
+    JsonValue rescueJson = JsonValue::object();
+    for (const auto& [filePath, profile] : rescueProfiles) rescueJson[filePath] = JsonValue(profile);
+    audio["rescueProfiles"] = rescueJson;
     root["audio"] = audio;
 
     JsonValue subtitles = JsonValue::object();
@@ -274,6 +283,21 @@ Settings Settings::fromJson(const JsonValue& json) {
                 if (!state.empty()) entries[filePath] = state;
             }
             settings.perFile.load(entries);
+        }
+        settings.autoCropBars = audio->boolAt("autoCropBars", false);
+        if (const JsonValue* rescue = audio->find("rescueProfiles"); rescue && rescue->isObject()) {
+            for (const auto& [filePath, value] : rescue->members()) {
+                if (value.isString() && !value.asString().empty()) settings.rescueProfiles[filePath] = value.asString();
+            }
+        }
+        settings.remoteEnabled = audio->boolAt("remoteEnabled", false);
+        settings.remotePort = clampInt(static_cast<int>(audio->numberAt("remotePort", 8099)), 1024, 65535);
+        if (const JsonValue* series = audio->find("seriesAudio"); series && series->isObject()) {
+            std::map<std::string, std::string> entries;
+            for (const auto& [seriesKey, value] : series->members()) {
+                if (value.isString() && !value.asString().empty()) entries[seriesKey] = value.asString();
+            }
+            settings.seriesAudio.load(entries);
         }
     }
 

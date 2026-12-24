@@ -57,6 +57,13 @@ bool Application::initialize(const QStringList& arguments, QString& error) {
         return false;
     }
 
+    remote_ = std::make_unique<RemoteServer>();
+    if (settings().remoteEnabled) {
+        QString remoteError;
+        if (!remote_->start(static_cast<quint16>(settings().remotePort), remoteError)) {
+            logWarn("app", "remote server: " + remoteError.toStdString());
+        }
+    }
     probe_ = std::make_unique<media::MediaProbe>(media::MediaProbe::locate(paths_.ffmpegDir));
     diag::note(probe_->available() ? "probe: ffprobe found next to the executable"
                                    : "probe: ffprobe NOT found - durations and thumbnails will be empty");
@@ -95,6 +102,7 @@ bool Application::initialize(const QStringList& arguments, QString& error) {
 }
 
 void Application::shutdown() {
+    if (remote_) remote_->stop();
     if (watcher_) watcher_->stop();
     saveSettings();
     if (engine_) engine_->shutdown();

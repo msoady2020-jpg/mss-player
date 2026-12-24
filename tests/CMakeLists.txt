@@ -20,6 +20,11 @@ set(MSS_TEST_SOURCES
     test_sleep_timer.cpp
     test_per_file_state.cpp
     test_file_associations.cpp
+    test_quality_passport.cpp
+    test_toolbox.cpp
+    test_frame_fit.cpp
+    test_bookmarks.cpp
+    test_rescue_remote.cpp
     test_i18n.cpp
     test_playback_model.cpp)
 

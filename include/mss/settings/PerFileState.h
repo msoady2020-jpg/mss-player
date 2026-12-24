@@ -35,3 +35,24 @@ private:
 };
 
 }  // namespace mss
+
+namespace mss {
+
+// The audio track a series should open with. Keyed by the show's title when the
+// library knows it, otherwise by the folder, so every episode inherits it.
+class SeriesAudioPrefs {
+public:
+    void set(const std::string& seriesKey, const std::string& language);
+    [[nodiscard]] std::optional<std::string> get(const std::string& seriesKey) const;
+    [[nodiscard]] const std::map<std::string, std::string>& entries() const { return entries_; }
+    void load(const std::map<std::string, std::string>& entries);
+    void clear();
+
+    // "Show title" wins; without it the parent folder name is the series.
+    [[nodiscard]] static std::string seriesKeyFor(const std::string& path, const std::string& showTitle);
+
+private:
+    std::map<std::string, std::string> entries_;
+};
+
+}  // namespace mss

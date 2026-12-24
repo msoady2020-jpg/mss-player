@@ -5,6 +5,7 @@
 #include <vector>
 
 #include "mss/core/Types.h"
+#include "mss/library/Bookmarks.h"
 #include "mss/library/Database.h"
 
 namespace mss::library {
@@ -133,6 +134,12 @@ public:
     bool setPlaybackSettings(int64_t id, double rate, double volume, double subtitleDelay);
     bool setFileSettings(int64_t id, const std::string& json);
     [[nodiscard]] std::string fileSettings(int64_t id);
+
+    // Cinema Vault: bookmarks stored in the library database.
+    int64_t addBookmark(int64_t mediaId, const std::string& path, double positionSec, const std::string& note,
+                        const std::string& thumbPath);
+    bool removeBookmark(int64_t id);
+    [[nodiscard]] std::vector<Bookmark> bookmarks(int64_t mediaId);
 
     int64_t addFolder(const std::string& path, bool recursive = true, std::string* error = nullptr);
     [[nodiscard]] std::vector<FolderRecord> folders();

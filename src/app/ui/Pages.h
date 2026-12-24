@@ -6,7 +6,13 @@
 
 #include "mss/core/Types.h"
 
+class QComboBox;
+class QLabel;
 class QLineEdit;
+class QListWidget;
+class QPlainTextEdit;
+class QProcess;
+class QProgressBar;
 class QListWidget;
 class QPushButton;
 class QVBoxLayout;
@@ -79,6 +85,39 @@ private:
     app::Application& app_;
     QListWidget* playlists_ = nullptr;
     QListWidget* items_ = nullptr;
+};
+
+// The local toolbox: every job is one ffmpeg command line with a progress bar,
+// plus a batch-rename preview that only touches files after the user confirms.
+class ToolsPage : public QWidget {
+    Q_OBJECT
+public:
+    explicit ToolsPage(app::Application& app, QWidget* parent = nullptr);
+    void refresh();
+
+private:
+    void runTask();
+    void cancelTask();
+    void browseInput();
+    void browseOutput();
+    void refreshRenamePreview();
+    void applyRename();
+    [[nodiscard]] QString ffmpegPath() const;
+
+    app::Application& app_;
+    QComboBox* task_ = nullptr;
+    QLineEdit* input_ = nullptr;
+    QLineEdit* output_ = nullptr;
+    QPushButton* run_ = nullptr;
+    QPushButton* cancel_ = nullptr;
+    QProgressBar* progress_ = nullptr;
+    QLabel* status_ = nullptr;
+    QPlainTextEdit* log_ = nullptr;
+    QProcess* process_ = nullptr;
+    double durationSec_ = 0.0;
+    QStringList renameFiles_;
+    QLineEdit* renamePrefix_ = nullptr;
+    QListWidget* renamePreview_ = nullptr;
 };
 
 class SettingsPage : public QWidget {

@@ -45,3 +45,41 @@ void PerFileStore::clear() {
 }
 
 }  // namespace mss
+
+namespace mss {
+
+void SeriesAudioPrefs::set(const std::string& seriesKey, const std::string& language) {
+    if (seriesKey.empty()) return;
+    if (language.empty()) {
+        entries_.erase(seriesKey);
+        return;
+    }
+    entries_[seriesKey] = language;
+}
+
+std::optional<std::string> SeriesAudioPrefs::get(const std::string& seriesKey) const {
+    const auto it = entries_.find(seriesKey);
+    if (it == entries_.end()) return std::nullopt;
+    return it->second;
+}
+
+void SeriesAudioPrefs::load(const std::map<std::string, std::string>& entries) {
+    entries_.clear();
+    for (const auto& [key, language] : entries) {
+        if (!key.empty() && !language.empty()) entries_[key] = language;
+    }
+}
+
+void SeriesAudioPrefs::clear() { entries_.clear(); }
+
+std::string SeriesAudioPrefs::seriesKeyFor(const std::string& path, const std::string& showTitle) {
+    if (!showTitle.empty()) return showTitle;
+    const auto slash = path.find_last_of("/\\");
+    if (slash == std::string::npos) return {};
+    const std::string parent = path.substr(0, slash);
+    const auto parentSlash = parent.find_last_of("/\\");
+    if (parentSlash == std::string::npos) return parent;
+    return parent.substr(parentSlash + 1);
+}
+
+}  // namespace mss

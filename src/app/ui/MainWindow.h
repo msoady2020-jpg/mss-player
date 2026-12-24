@@ -69,6 +69,7 @@ private:
     LibraryPage* library_ = nullptr;
     PlaylistsPage* playlists_ = nullptr;
     SettingsPage* settings_ = nullptr;
+    ToolsPage* tools_ = nullptr;
     ToastHost* toasts_ = nullptr;
     QLabel* crumb_ = nullptr;
     QLabel* offlineLabel_ = nullptr;

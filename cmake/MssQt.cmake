@@ -29,6 +29,8 @@ set(MSS_APP_SOURCES
     src/app/ui/player/SubtitleOverlay.h
     src/app/net/DlnaClient.cpp
     src/app/net/DlnaClient.h
+    src/app/net/RemoteServer.cpp
+    src/app/net/RemoteServer.h
     src/app/platform/PlatformInfo.cpp
     src/app/platform/PlatformInfo.h
     src/app/platform/FileAssociationWriter.cpp

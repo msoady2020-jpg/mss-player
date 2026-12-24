@@ -23,6 +23,7 @@
 #include "ui/Pages.h"
 #include "ui/Theme.h"
 #include "Diagnostics.h"
+#include "mss/net/RemoteControl.h"
 #include "ui/Widgets.h"
 #include "ui/player/PlayerPage.h"
 
@@ -165,8 +166,9 @@ void MainWindow::buildUi() {
         const char* icon;
         const char* key;
     };
-    const NavItem nav[] = {{"home", "home"}, {"film", "library"}, {"list", "playlists"}, {"gear", "settings"}};
-    for (int i = 0; i < 4; ++i) {
+    const NavItem nav[] = {{"home", "home"}, {"film", "library"}, {"list", "playlists"}, {"gear", "settings"},
+                           {"gauge", "toolbox"}};
+    for (int i = 0; i < 5; ++i) {
         auto* button = railButton(QString::fromLatin1(nav[i].icon), app_.text(nav[i].key), rail_);
         button->setProperty("page", i);
         connect(button, &QPushButton::clicked, this, [this, i] { setPage(i); });
@@ -202,6 +204,28 @@ void MainWindow::buildUi() {
     });
     connect(player_, &PlayerPage::toastRequested, this,
             [this](const QString& title, const QString& body, bool warning) { toasts_->showToast(title, body, warning); });
+
+    // The phone remote only forwards what the player already does.
+    connect(&app_.remote(), &app::RemoteServer::command, this, [this](int kind, double value, int track) {
+        (void)track;
+        if (!player_) return;
+        using Kind = net::RemoteCommandKind;
+        switch (static_cast<Kind>(kind)) {
+            case Kind::PlayPause: player_->togglePlayPause(); break;
+            case Kind::Play:
+                if (!player_->isPlaying()) player_->togglePlayPause();
+                break;
+            case Kind::Pause:
+                if (player_->isPlaying()) player_->togglePlayPause();
+                break;
+            case Kind::Seek: player_->seekTo(value); break;
+            case Kind::SeekBy: player_->seekBy(value); break;
+            case Kind::Volume: player_->setVolume(value); break;
+            case Kind::Subtitle: player_->toggleSubtitles(); break;
+            default: break;
+        }
+    });
+    connect(&app_.remote(), &app::RemoteServer::fullscreenRequested, this, &MainWindow::toggleFullscreen);
 
     toasts_ = new ToastHost(root_);
     toasts_->raise();
@@ -281,22 +305,25 @@ void MainWindow::createPages() {
     library_ = nullptr;
     playlists_ = nullptr;
     settings_ = nullptr;
+    tools_ = nullptr;
 
     home_ = new HomePage(app_, pages_);
     library_ = new LibraryPage(app_, pages_);
     playlists_ = new PlaylistsPage(app_, pages_);
     settings_ = new SettingsPage(app_, pages_);
+    tools_ = new ToolsPage(app_, pages_);
     pages_->addWidget(home_);
     pages_->addWidget(library_);
     pages_->addWidget(playlists_);
     pages_->addWidget(settings_);
+    pages_->addWidget(tools_);
 
-    const char* railKeys[] = {"home", "library", "playlists", "settings"};
+    const char* railKeys[] = {"home", "library", "playlists", "settings", "toolbox"};
     if (rail_) {
         const auto buttons = rail_->findChildren<QPushButton*>();
         for (auto* button : buttons) {
             const int page = button->property("page").toInt();
-            if (page >= 0 && page < 4) button->setText(app_.text(railKeys[page]));
+            if (page >= 0 && page < 5) button->setText(app_.text(railKeys[page]));
         }
     }
 
