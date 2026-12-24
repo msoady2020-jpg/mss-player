@@ -671,6 +671,10 @@ void MainWindow::captureScreens(const QString& dir, const QString& videoPath) {
                           if (languageButton_) languageButton_->click();
                       }});
     steps->push_back({QStringLiteral("05-home-arabic-rtl.png"), 1000, [this] { setPage(0); }});
+    steps->push_back({QStringLiteral("06b-settings-default-apps.png"), 1100, [this] {
+                          setPage(3);
+                          if (settings_) settings_->selectCategory(1);  // Playback
+                      }});
     steps->push_back({QStringLiteral("06-player.png"), 2600, [this, videoPath] {
                           if (languageButton_) languageButton_->click();
                           if (!videoPath.isEmpty()) openPath(videoPath);

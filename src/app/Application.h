@@ -64,6 +64,11 @@ public:
     bool registerFileAssociations(std::string& error);
     bool unregisterFileAssociations(std::string& error);
     bool openDefaultAppsSettings(std::string& error);
+    // Registers the ProgIDs, the Open with entries and the Applications key the
+    // first time the app runs, so Explorer knows the program without anyone
+    // finding a settings page. Same opt-out and same once-only rule as the
+    // desktop shortcut.
+    void ensureFileTypeRegistration();
     // Puts a shortcut on the desktop the first time the app runs, unless the
     // user turned that off. A shortcut the user deletes is not put back.
     void ensureDesktopShortcut();

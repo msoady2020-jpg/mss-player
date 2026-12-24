@@ -433,6 +433,43 @@ jobs:
           Stop-Transcript | Out-Null
           exit 0
 
+      - name: Capture the file picker on a real desktop
+        continue-on-error: true
+        shell: pwsh
+        run: |
+          # The dialog itself, not a description of it: start the app, send the
+          # open shortcut, grab the screen. No app change for a picture.
+          $ErrorActionPreference = "Continue"
+          $dist = (Resolve-Path "dist/portable").Path
+          $exe = Join-Path $dist "mss-player.exe"
+          $shots = Join-Path $PWD "shots"
+          New-Item -ItemType Directory -Force -Path $shots, "dist/screens" | Out-Null
+          Start-Transcript -Path "dist/screens/step-picker.txt" -Force | Out-Null
+          Add-Type -AssemblyName System.Windows.Forms
+          Add-Type -AssemblyName System.Drawing
+          $proc = Start-Process -FilePath $exe -ArgumentList "--software-gl" -WorkingDirectory $dist -PassThru
+          Start-Sleep -Seconds 8
+          $wshell = New-Object -ComObject WScript.Shell
+          if (-not $wshell.AppActivate($proc.Id)) { Write-Host "::warning::could not activate the app window" }
+          Start-Sleep -Milliseconds 900
+          $wshell.SendKeys("^o")
+          Start-Sleep -Seconds 3
+          $bounds = [System.Windows.Forms.Screen]::PrimaryScreen.Bounds
+          $bitmap = New-Object System.Drawing.Bitmap $bounds.Width, $bounds.Height
+          $graphics = [System.Drawing.Graphics]::FromImage($bitmap)
+          $graphics.CopyFromScreen($bounds.Location, [System.Drawing.Point]::Empty, $bounds.Size)
+          $path = Join-Path $shots "10-file-picker.png"
+          $bitmap.Save($path, [System.Drawing.Imaging.ImageFormat]::Png)
+          $graphics.Dispose()
+          $bitmap.Dispose()
+          Write-Host "saved $path ($((Get-Item $path).Length) bytes)"
+          $wshell.SendKeys("{ESC}")
+          Start-Sleep -Milliseconds 500
+          Stop-Process -Id $proc.Id -Force -ErrorAction SilentlyContinue
+          Copy-Item $path "dist/screens/" -Force -ErrorAction SilentlyContinue
+          Stop-Transcript | Out-Null
+          exit 0
+
       - name: Prove the exe icon, the file picker and the desktop shortcut
         continue-on-error: true
         shell: pwsh

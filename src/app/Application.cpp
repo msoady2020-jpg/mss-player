@@ -125,6 +125,7 @@ bool Application::initialize(const QStringList& arguments, QString& error) {
     // The shortcut diagnostic drives creation itself, so it does not want the
     // startup path to have run first.
     if (!arguments.contains(QStringLiteral("--shortcut-check"))) ensureDesktopShortcut();
+    ensureFileTypeRegistration();
 
     logInfo("app", "initialized: " + paths_.dataDir + (portable ? " (portable)" : ""));
     return true;
@@ -183,6 +184,19 @@ bool Application::unregisterFileAssociations(std::string& error) {
     return true;
 }
 
+void Application::ensureFileTypeRegistration() {
+#ifdef _WIN32
+    if (!settings().registerFileTypes || settings().fileTypesRegistered) return;
+    std::string error;
+    if (registerFileAssociations(error)) {
+        settings().fileTypesRegistered = true;
+        saveSettings();
+    } else {
+        logWarn("app", "file types: " + error);
+    }
+#endif
+}
+
 void Application::ensureDesktopShortcut() {
 #ifdef _WIN32
     if (!settings().createDesktopShortcut || settings().desktopShortcutCreated) return;
@@ -214,6 +228,13 @@ bool Application::createDesktopShortcutNow(std::string& shortcutPath, std::strin
 
 bool Application::openDefaultAppsSettings(std::string& error) {
 #ifdef Q_OS_WIN
+    // Windows 11 22H2+ accepts the app in the URL and lands on our own card,
+    // which turns a hunt through a list into one click. Older builds ignore the
+    // parameter, so the general page is the fallback.
+    if (QDesktopServices::openUrl(
+            QUrl(QStringLiteral("ms-settings:defaultapps?registeredAppUser=MSS%20Player")))) {
+        return true;
+    }
     if (QDesktopServices::openUrl(QUrl(QStringLiteral("ms-settings:defaultapps")))) return true;
     error = "Windows did not open the default apps page.";
     return false;

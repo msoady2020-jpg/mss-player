@@ -11,6 +11,7 @@ set(MSS_TEST_SOURCES
     test_settings.cpp
     test_shortcut.cpp
     test_pe_imports.cpp
+    test_render_geometry.cpp
     test_adaptive.cpp
     test_hwdec.cpp
     test_probe.cpp

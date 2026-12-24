@@ -18,6 +18,9 @@ struct AssociationEntry {
 struct AssociationPlan {
     std::vector<AssociationEntry> entries;
     std::string capabilitiesKey;  // under HKEY_CURRENT_USER
+    // Software\Classes\Applications\<exe name>: what Explorer shows for a
+    // program that was never installed, which is the portable build.
+    std::string applicationsKey;
     std::vector<std::string> extensions;
 };
 

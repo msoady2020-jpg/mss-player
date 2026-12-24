@@ -92,6 +92,7 @@ bool removeAssociations(const AssociationPlan& plan, std::string& error) {
             RegCloseKey(handle);
         }
     }
+    if (!plan.applicationsKey.empty() && !deleteTree(plan.applicationsKey, error)) return false;
     if (!deleteTree(plan.capabilitiesKey, error)) return false;
     // Only our own value here: the key is shared with every other app.
     HKEY registered = nullptr;

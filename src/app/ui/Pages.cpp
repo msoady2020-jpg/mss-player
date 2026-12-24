@@ -584,6 +584,10 @@ void SettingsPage::refresh() {
     stackLayout_->addStretch(1);
 }
 
+void SettingsPage::selectCategory(int row) {
+    if (categories_ && row >= 0 && row < categories_->count()) categories_->setCurrentRow(row);
+}
+
 QWidget* SettingsPage::buildGeneral() {
     auto* page = new QWidget(stack_);
     auto* layout = new QVBoxLayout(page);
@@ -763,6 +767,21 @@ QWidget* SettingsPage::buildPlayback() {
     defaultActionsLayout->addWidget(defaultButton);
     defaultActionsLayout->addWidget(removeButton);
     defaultActionsLayout->addStretch(1);
+    // Registering the file types is what puts MSS Player in Explorer's Open with
+    // menu; it happens once on first run unless this is turned off.
+    auto* registerToggle = new Toggle(app_.settings().registerFileTypes, page);
+    connect(registerToggle, &QPushButton::toggled, this, [this](bool on) {
+        app_.settings().registerFileTypes = on;
+        app_.saveSettings();
+        if (on && !app_.settings().fileTypesRegistered) app_.ensureFileTypeRegistration();
+    });
+    layout->addWidget(row(app_.text("registerFileTypes"), registerToggle, page));
+    auto* registerHint = new QLabel(app_.text("registerFileTypesHint"), page);
+    registerHint->setWordWrap(true);
+    registerHint->setFont(Theme::instance().uiFont(10));
+    registerHint->setStyleSheet(QStringLiteral("color:%1;").arg(Theme::hex(Theme::instance().colors().mut)));
+    layout->addWidget(registerHint);
+
     layout->addWidget(row(app_.text("defaultPlayer"), defaultActions, page));
     auto* defaultHint = new QLabel(app_.text("defaultPlayerHint"), page);
     defaultHint->setWordWrap(true);

@@ -76,6 +76,18 @@ AssociationPlan buildAssociationPlan(const std::string& exePath) {
         plan.entries.push_back({std::string("Software\\Classes\\") + ext + "\\OpenWithProgids", progId, ""});
     }
 
+    // Explorer's own list of programs: "Open with" and the chooser use this key,
+    // and it works for an exe that lives in a folder rather than in Program
+    // Files, which is exactly how this app ships.
+    const std::string exeName = fs::fileName(exePath);
+    plan.applicationsKey = std::string("Software\\Classes\\Applications\\") + exeName;
+    plan.entries.push_back({plan.applicationsKey, "FriendlyAppName", kAppName});
+    plan.entries.push_back({plan.applicationsKey + "\\DefaultIcon", "", icon});
+    plan.entries.push_back({plan.applicationsKey + "\\shell\\open\\command", "", quotedExe + " \"%1\""});
+    for (const auto& ext : plan.extensions) {
+        plan.entries.push_back({plan.applicationsKey + "\\SupportedTypes", ext, ""});
+    }
+
     // Registered application with declared capabilities, the documented way an
     // app appears in Settings > Default apps.
     plan.entries.push_back({kCapabilities, "ApplicationName", kAppName});

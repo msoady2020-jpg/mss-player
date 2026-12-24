@@ -126,6 +126,8 @@ public:
     explicit SettingsPage(app::Application& app, QWidget* parent = nullptr);
     void refresh();
     void showOrganizePreview();
+    // Used by the screenshot pass so a capture can show a specific category.
+    void selectCategory(int row);
 
 signals:
     void languageChanged();

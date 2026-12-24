@@ -11,6 +11,7 @@
 #include "Application.h"
 #include "Diagnostics.h"
 #include "mss/core/Log.h"
+#include "mss/media/RenderGeometry.h"
 #include "mss/media/MpvLibrary.h"
 #include "ui/Theme.h"
 
@@ -169,7 +170,10 @@ void MpvVideoWidget::teardownRenderContext() {
 
 void MpvVideoWidget::resizeGL(int width, int height) {
     QOpenGLWidget::resizeGL(width, height);
-    if (renderContext_) onMpvUpdate();
+    // Repaint now, at the new size. Waiting for mpv's next frame update is what
+    // left the picture at the size of the widget's first paint - half the stage
+    // black - and a paused file would never correct it.
+    if (renderContext_) update();
 }
 
 void MpvVideoWidget::onMpvUpdate() {
@@ -191,9 +195,9 @@ void MpvVideoWidget::paintGL() {
     }
 
     auto& lib = media::MpvLibrary::instance();
-    const qreal dpr = devicePixelRatioF();
-    const int width = static_cast<int>(this->width() * dpr);
-    const int height = static_cast<int>(this->height() * dpr);
+    const media::FrameSize target = media::fboSizeFor(this->width(), this->height(), devicePixelRatioF());
+    const int width = target.width;
+    const int height = target.height;
 
     mpv_opengl_fbo fbo{};
     fbo.fbo = static_cast<int>(defaultFramebufferObject());

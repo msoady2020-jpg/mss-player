@@ -116,6 +116,10 @@ struct Settings {
     // Desktop shortcut: opt-out, and only ever created once.
     bool createDesktopShortcut = true;
     bool desktopShortcutCreated = false;
+    // File types: registered once on first run so Explorer knows the program,
+    // with the same opt-out and the same "only once" rule.
+    bool registerFileTypes = true;
+    bool fileTypesRegistered = false;
     std::string lastView = "home";
 
     [[nodiscard]] JsonValue toJson() const;
