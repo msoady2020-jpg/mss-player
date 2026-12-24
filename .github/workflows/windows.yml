@@ -310,15 +310,13 @@ jobs:
           Write-Host "Installer: $($installer.Name) ($([math]::Round($installer.Length / 1MB, 1)) MB)"
 
       - name: Publish the portable archive to the ci-artifacts branch
-        if: github.event_name == 'push'
+        if: always() && github.event_name == 'push'
         shell: pwsh
         run: |
           $ErrorActionPreference = "Stop"
           $zip = Get-ChildItem dist/*.zip | Select-Object -First 1
           if (-not $zip) { throw "portable zip missing" }
           New-Item -ItemType Directory -Force -Path artifacts | Out-Null
-          # GitHub rejects files over 100 MB, and the chat delivery needs parts
-          # under 18 MB, so the archive is split here once.
           $partSize = 17MB
           function Split-File([string]$source, [string]$destinationDir) {
             $buffer = New-Object byte[] $partSize
@@ -344,6 +342,7 @@ jobs:
             New-Item -ItemType Directory -Force -Path "artifacts/screens" | Out-Null
             Copy-Item "dist/screens/*.png" "artifacts/screens/" -Force
             Copy-Item "dist/screens/selftest*.json" "artifacts/screens/" -Force -ErrorAction SilentlyContinue
+            Copy-Item "dist/screens/settings-after-run.json" "artifacts/screens/" -Force -ErrorAction SilentlyContinue
             Copy-Item "dist/screens/probe-*.txt" "artifacts/screens/" -Force -ErrorAction SilentlyContinue
           }
           git config user.name "github-actions[bot]"
@@ -353,16 +352,3 @@ jobs:
           git add -f artifacts/*
           git commit -q -m "CI portable build $env:GITHUB_SHA"
           git push -f origin HEAD:refs/heads/ci-artifacts
-
-      - name: Upload artifacts
-        uses: actions/upload-artifact@v4
-        with:
-          name: mss-player-windows-x64
-          path: |
-            dist/portable/**
-            dist/*.zip
-            dist/*.exe
-            dist/smoke/**
-            dist/screens/**
-          if-no-files-found: error
-          retention-days: 30
