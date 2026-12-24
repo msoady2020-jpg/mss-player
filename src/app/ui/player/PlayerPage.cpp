@@ -1381,6 +1381,18 @@ void PlayerPage::playPath(const QString& path, double startPosition) {
         errorOverlay_->setVisible(true);
         return;
     }
+    if (app_.minimalPlayback()) {
+        std::string error;
+        if (!engine->open(path.toStdString(), startPosition, error)) {
+            errorLabel_->setText(QString::fromStdString(error));
+            errorOverlay_->setVisible(true);
+            return;
+        }
+        engine->play();
+        mss::diag::note("minimal: open+play only");
+        pokeHud();
+        return;
+    }
     engine->setHwDec(settings.hwdec);
     engine->setVolume(settings.volume);
     engine->setMuted(settings.muted);

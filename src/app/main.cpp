@@ -115,6 +115,8 @@ int main(int argc, char** argv) {
                                 QStringLiteral("Start, paint one frame, write the result and exit"));
     QCommandLineOption headless(QStringLiteral("headless"),
                                 QStringLiteral("Decode without a video surface (machines with no GPU)"));
+    QCommandLineOption minimal(QStringLiteral("minimal"),
+                               QStringLiteral("Diagnostic: open and play with no settings applied"));
     QCommandLineOption selfTestPlay(QStringLiteral("self-test-play"),
                                     QStringLiteral("Scripted playback check; writes selftest.json in this folder"),
                                     QStringLiteral("dir"));
@@ -135,6 +137,7 @@ int main(int argc, char** argv) {
     parser.addOption(softwareGl);
     parser.addOption(selfTest);
     parser.addOption(headless);
+    parser.addOption(minimal);
     parser.addOption(selfTestPlay);
     parser.addOption(selfTestVerify);
     parser.addOption(capture);

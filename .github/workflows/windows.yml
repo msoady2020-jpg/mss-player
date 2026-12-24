@@ -237,6 +237,22 @@ jobs:
           if (-not $verify.WaitForExit(90000)) { Stop-Process -Id $verify.Id -Force }
           Get-Content (Join-Path $shots "selftest-verify.json") | Write-Host
 
+          # Bisect: same run with every setting skipped, so a failure tells us
+          # whether the app's settings path or the playback core is at fault.
+          if (-not $passed) {
+            $minimalDir = Join-Path $PWD "shots-minimal"
+            New-Item -ItemType Directory -Force -Path $minimalDir | Out-Null
+            $env:QT_OPENGL = "software"
+            $min = Start-Process -FilePath $exe -ArgumentList "--self-test-play", $minimalDir, "--capture-video", $video, "--software-gl", "--headless", "--minimal" `
+              -WorkingDirectory $dist -PassThru
+            if (-not $min.WaitForExit(120000)) { Stop-Process -Id $min.Id -Force }
+            Remove-Item env:QT_OPENGL -ErrorAction SilentlyContinue
+            if (Test-Path (Join-Path $minimalDir "selftest.json")) {
+              Copy-Item (Join-Path $minimalDir "selftest.json") (Join-Path $shots "selftest-minimal.json") -Force
+              Get-Content (Join-Path $shots "selftest-minimal.json") | Write-Host
+            }
+          }
+
           Copy-Item (Join-Path $shots "selftest*.json") "dist/screens/" -Force
           if (-not $passed) { throw "the scripted playback check failed (see selftest.json)" }
 

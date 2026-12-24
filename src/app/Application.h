@@ -45,6 +45,8 @@ public:
     [[nodiscard]] const AppPaths& paths() const { return paths_; }
     [[nodiscard]] bool portable() const { return paths_.portable; }
     [[nodiscard]] bool headless() const { return headless_; }
+    // Diagnostic: open and play with no settings applied at all.
+    [[nodiscard]] bool minimalPlayback() const { return minimal_; }
 
     [[nodiscard]] QString text(const char* key) const;
     void setLanguage(Language language);
@@ -93,6 +95,7 @@ private:
     adaptive::HardwareProfile hardware_;
     AppPaths paths_;
     bool headless_ = false;
+    bool minimal_ = false;
 };
 
 }  // namespace mss::app

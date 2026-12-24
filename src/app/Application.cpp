@@ -74,6 +74,13 @@ bool Application::initialize(const QStringList& arguments, QString& error) {
     EngineConfig config;
     // A CI machine has no usable GPU: decode without a video surface so the
     // timeline still moves and the checks mean something.
+    if (arguments.contains(QStringLiteral("--minimal"))) {
+        minimal_ = true;
+        config.videoOutput = "null";
+        config.hwdec = HwDecMode::Off;
+        headless_ = true;
+        logInfo("app", "engine: minimal playback diagnostic");
+    }
     if (arguments.contains(QStringLiteral("--headless"))) {
         config.videoOutput = "null";
         config.hwdec = HwDecMode::Off;   // no GPU to decode on
