@@ -190,6 +190,9 @@ JsonValue Settings::toJson() const {
     advanced["checkUpdates"] = JsonValue(checkUpdates);
     advanced["lastFile"] = JsonValue(lastFile);
     advanced["lastFolder"] = JsonValue(lastFolder);
+    advanced["lastMediaDir"] = JsonValue(lastMediaDir);
+    advanced["createDesktopShortcut"] = JsonValue(createDesktopShortcut);
+    advanced["desktopShortcutCreated"] = JsonValue(desktopShortcutCreated);
     advanced["lastView"] = JsonValue(lastView);
     root["advanced"] = advanced;
 
@@ -341,6 +344,9 @@ Settings Settings::fromJson(const JsonValue& json) {
         settings.checkUpdates = advanced->boolAt("checkUpdates", false);
         settings.lastFile = advanced->stringAt("lastFile", "");
         settings.lastFolder = advanced->stringAt("lastFolder", "");
+        settings.lastMediaDir = advanced->stringAt("lastMediaDir", "");
+        settings.createDesktopShortcut = advanced->boolAt("createDesktopShortcut", true);
+        settings.desktopShortcutCreated = advanced->boolAt("desktopShortcutCreated", false);
         settings.lastView = advanced->stringAt("lastView", "home");
     }
 

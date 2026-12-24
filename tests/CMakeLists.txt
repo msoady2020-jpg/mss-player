@@ -9,6 +9,7 @@ set(MSS_TEST_SOURCES
     test_organizer.cpp
     test_database.cpp
     test_settings.cpp
+    test_shortcut.cpp
     test_adaptive.cpp
     test_hwdec.cpp
     test_probe.cpp

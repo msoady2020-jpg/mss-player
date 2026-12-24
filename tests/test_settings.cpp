@@ -122,3 +122,21 @@ TEST(settings_mode_names) {
     CHECK(fitModeFromName("stretch") == FitMode::Stretch);
     CHECK_EQ(std::string(repeatModeName(RepeatMode::One)), std::string("one"));
 }
+
+TEST(media_folder_and_shortcut_flags_survive_a_round_trip) {
+    // The picker reopens where the user left it, and the desktop shortcut is
+    // only ever placed once: both facts live in settings.json.
+    Settings s;
+    s.lastMediaDir = "D:/Media/Arabic";
+    s.createDesktopShortcut = false;
+    s.desktopShortcutCreated = true;
+    const Settings back = Settings::fromJson(s.toJson());
+    CHECK_EQ(back.lastMediaDir, std::string("D:/Media/Arabic"));
+    CHECK(!back.createDesktopShortcut);
+    CHECK(back.desktopShortcutCreated);
+
+    // Defaults for a fresh install: one shortcut on first run, never a repeat.
+    const Settings fresh = Settings::fromJson(JsonValue::parse("{}").value());
+    CHECK(fresh.createDesktopShortcut);
+    CHECK(!fresh.desktopShortcutCreated);
+}

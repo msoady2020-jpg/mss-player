@@ -1,5 +1,9 @@
 #include <winver.h>
 
+// Carried inside the exe: Explorer, the taskbar button and the desktop
+// shortcut all read the icon from here.
+IDI_APPICON ICON "@MSS_APP_ICON@"
+
 // Windows shows these values in the crash dialog and in the file properties.
 // Without them the app reports version 0.0.0, which makes a crash report
 // impossible to tie to a build.

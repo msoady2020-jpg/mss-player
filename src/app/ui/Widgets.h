@@ -30,6 +30,11 @@ private:
 // The file picker's filter, built from the extensions the player accepts.
 QString mediaDialogFilter();
 
+// One entry point for "pick a media file". It always builds a real
+// QFileDialog in ExistingFile mode, starts in the last folder used, and stores
+// the folder it ended in. Returns an empty string when the user cancels.
+QString pickMediaFile(QWidget* parent, const QString& caption);
+
 class Btn : public QPushButton {
 public:
     enum Kind { Default, Primary, Bare, Danger };

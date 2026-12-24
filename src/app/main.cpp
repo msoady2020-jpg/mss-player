@@ -4,6 +4,7 @@
 #include <QCommandLineParser>
 #include <QDir>
 #include <QFile>
+#include <QFileDialog>
 #include <QFontDatabase>
 #include <QGuiApplication>
 #include <QIcon>
@@ -23,6 +24,8 @@
 #include "Diagnostics.h"
 #include "mss/Version.h"
 #include "mss/media/MediaProbe.h"
+#include "mss/platform/DesktopShortcut.h"
+#include "ui/Widgets.h"
 #include "mss/core/Fs.h"
 #include "mss/core/I18n.h"
 #include "mss/core/Log.h"
@@ -153,6 +156,10 @@ int main(int argc, char** argv) {
     QCommandLineOption workingDir(QStringLiteral("working-dir"),
                                   QStringLiteral("Start with this working directory, the way Explorer does"),
                                   QStringLiteral("dir"));
+    QCommandLineOption dialogCheck(QStringLiteral("dialog-check"),
+                                   QStringLiteral("Build the file picker headlessly, print its filter and exit"));
+    QCommandLineOption shortcutCheck(QStringLiteral("shortcut-check"),
+                                     QStringLiteral("Create the desktop shortcut, report it and exit"));
     QCommandLineOption probeOut(QStringLiteral("probe-out"),
                                 QStringLiteral("Also write the probe result to this file"),
                                 QStringLiteral("file"));
@@ -172,6 +179,8 @@ int main(int argc, char** argv) {
     parser.addOption(captureLibrary);
     parser.addOption(probeFile);
     parser.addOption(probeOut);
+    parser.addOption(dialogCheck);
+    parser.addOption(shortcutCheck);
     parser.addOption(workingDir);
     parser.process(app);
 
@@ -204,6 +213,41 @@ int main(int argc, char** argv) {
         mss::diag::note("app: initialize failed: " + error.toStdString());
         qCritical("%s", qPrintable(error));
         return 1;
+    }
+
+    if (parser.isSet(dialogCheck)) {
+        // The picker is a real QFileDialog in existing-file mode, over the same
+        // extension list the player accepts. This runs without a display.
+        QFileDialog dialog(nullptr, app_.text("openFile"), QDir::homePath(), mss::ui::mediaDialogFilter());
+        dialog.setFileMode(QFileDialog::ExistingFile);
+        dialog.setAcceptMode(QFileDialog::AcceptOpen);
+        const QString filter = dialog.nameFilters().join(QStringLiteral(" | "));
+        QStringList extensions;
+        for (const auto& ext : mss::fs::videoExtensionList()) extensions << QString::fromStdString(ext);
+        for (const auto& ext : mss::fs::audioExtensionList()) extensions << QString::fromStdString(ext);
+        std::printf("dialog-mode=%d\n", dialog.fileMode() == QFileDialog::ExistingFile ? 1 : 0);
+        std::printf("dialog-accept=%d\n", dialog.acceptMode() == QFileDialog::AcceptOpen ? 1 : 0);
+        std::printf("dialog-filter=%s\n", filter.toUtf8().constData());
+        std::printf("dialog-extensions=%d\n", static_cast<int>(extensions.size()));
+        for (const auto& ext : extensions) std::printf("dialog-ext=%s\n", ext.c_str());
+        core.shutdown();
+        return 0;
+    }
+
+    if (parser.isSet(shortcutCheck)) {
+        // Runs the same call the first launch makes, so a Windows CI job can
+        // prove the .lnk lands on the desktop with the exe as its target.
+        std::string shortcutPath;
+        std::string shortcutError;
+        const bool made = core.createDesktopShortcutNow(shortcutPath, shortcutError);
+        const bool exists = mss::platform::desktopShortcutExists(shortcutPath);
+        std::printf("shortcut-exe=%s\n", QCoreApplication::applicationFilePath().toUtf8().constData());
+        std::printf("shortcut-path=%s\n", shortcutPath.c_str());
+        std::printf("shortcut-created=%d\n", made ? 1 : 0);
+        std::printf("shortcut-exists=%d\n", exists ? 1 : 0);
+        std::printf("shortcut-error=%s\n", shortcutError.c_str());
+        core.shutdown();
+        return made ? 0 : 1;
     }
 
     // Probe one file and leave: this is how the packaged build proves the

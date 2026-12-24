@@ -18,6 +18,7 @@
 #include "mss/core/Process.h"
 #include "mss/core/Str.h"
 #include "Diagnostics.h"
+#include "mss/platform/DesktopShortcut.h"
 #include "mss/platform/FileAssociations.h"
 #include "platform/FileAssociationWriter.h"
 #include "platform/PlatformInfo.h"
@@ -121,6 +122,10 @@ bool Application::initialize(const QStringList& arguments, QString& error) {
         watcher_->start();
     }
 
+    // The shortcut diagnostic drives creation itself, so it does not want the
+    // startup path to have run first.
+    if (!arguments.contains(QStringLiteral("--shortcut-check"))) ensureDesktopShortcut();
+
     logInfo("app", "initialized: " + paths_.dataDir + (portable ? " (portable)" : ""));
     return true;
 }
@@ -175,6 +180,35 @@ bool Application::unregisterFileAssociations(std::string& error) {
     const auto plan = platform::buildAssociationPlan(QCoreApplication::applicationFilePath().toStdString());
     if (!platform::removeAssociations(plan, error)) return false;
     diag::note("assoc: removed the registration");
+    return true;
+}
+
+void Application::ensureDesktopShortcut() {
+#ifdef _WIN32
+    if (!settings().createDesktopShortcut || settings().desktopShortcutCreated) return;
+    std::string shortcutPath;
+    std::string error;
+    if (createDesktopShortcutNow(shortcutPath, error)) {
+        settings().desktopShortcutCreated = true;
+        // Saved at once: a crash before shutdown must not leave the flag unset,
+        // or every launch would fight the user over the same icon.
+        saveSettings();
+    } else {
+        logWarn("app", "desktop shortcut: " + error);
+    }
+#endif
+}
+
+bool Application::createDesktopShortcutNow(std::string& shortcutPath, std::string& error) {
+    const std::string exe = QCoreApplication::applicationFilePath().toStdString();
+    const platform::ShortcutResult result = platform::createDesktopShortcut(exe);
+    shortcutPath = result.path;
+    if (!result.created) {
+        error = result.error;
+        return false;
+    }
+    logInfo("app", "desktop shortcut created: " + result.path);
+    diag::note("shortcut: created " + result.path);
     return true;
 }
 

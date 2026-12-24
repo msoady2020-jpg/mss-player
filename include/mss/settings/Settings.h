@@ -111,6 +111,11 @@ struct Settings {
     bool checkUpdates = false;
     std::string lastFile;
     std::string lastFolder;
+    // Last directory the open-file picker used, so it reopens there.
+    std::string lastMediaDir;
+    // Desktop shortcut: opt-out, and only ever created once.
+    bool createDesktopShortcut = true;
+    bool desktopShortcutCreated = false;
     std::string lastView = "home";
 
     [[nodiscard]] JsonValue toJson() const;

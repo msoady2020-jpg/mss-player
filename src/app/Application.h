@@ -64,6 +64,12 @@ public:
     bool registerFileAssociations(std::string& error);
     bool unregisterFileAssociations(std::string& error);
     bool openDefaultAppsSettings(std::string& error);
+    // Puts a shortcut on the desktop the first time the app runs, unless the
+    // user turned that off. A shortcut the user deletes is not put back.
+    void ensureDesktopShortcut();
+    // Same work, on demand: the settings page button and the --shortcut-check
+    // diagnostic both come through here.
+    bool createDesktopShortcutNow(std::string& shortcutPath, std::string& error);
     // Sleep-timer actions.
     void sleepComputer();
     void shutDownComputer();

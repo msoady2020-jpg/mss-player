@@ -26,16 +26,16 @@ WizardStyle=modern
 ArchitecturesAllowed=x64compatible
 ArchitecturesInstallIn64BitMode=x64compatible
 UninstallDisplayIcon={app}\mss-player.exe
-#if FileExists("..\..\resources\icons\mark.ico")
-SetupIconFile=..\..\resources\icons\mark.ico
-#endif
+; The installer and the Add/Remove Programs entry use the same icon the exe
+; carries, so there is one artwork file and no second, stale copy.
+SetupIconFile=mss-player.ico
 PrivilegesRequiredOverridesAllowed=dialog
 
 [Languages]
 Name: "english"; MessagesFile: "compiler:Default.isl"
 
 [Tasks]
-Name: "desktopicon"; Description: "{cm:CreateDesktopIcon}"; GroupDescription: "{cm:AdditionalIcons}"; Flags: unchecked
+Name: "desktopicon"; Description: "{cm:CreateDesktopIcon}"; GroupDescription: "{cm:AdditionalIcons}"
 Name: "associate"; Description: "Associate video and audio files with MSS Player"; GroupDescription: "File associations:"
 
 [Files]

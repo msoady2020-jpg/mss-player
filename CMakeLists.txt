@@ -1,7 +1,7 @@
 cmake_minimum_required(VERSION 3.21)
 
 project(MSSPlayer
-    VERSION 2.3.7
+    VERSION 2.3.9
     DESCRIPTION "MSS Player - native offline media player"
     LANGUAGES C CXX)
 
@@ -25,6 +25,9 @@ set(MSS_VERSION_PATCH ${PROJECT_VERSION_PATCH})
 set(MSS_VERSION_STRING "${PROJECT_VERSION}")
 configure_file(cmake/Version.h.in "${CMAKE_BINARY_DIR}/generated/mss/Version.h" @ONLY)
 if(WIN32)
+    # The .ico is compiled into the executable as IDI_APPICON, so Explorer, the
+    # taskbar and any shortcut show the player instead of a blank sheet.
+    set(MSS_APP_ICON "${CMAKE_CURRENT_SOURCE_DIR}/packaging/windows/mss-player.ico")
     configure_file(cmake/WindowsApp.rc.in "${CMAKE_BINARY_DIR}/generated/mss-player.rc" @ONLY)
 endif()
 

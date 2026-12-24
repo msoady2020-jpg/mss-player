@@ -279,7 +279,7 @@ void MainWindow::buildShortcuts() {
     add(settings.shortcutFor("compare").c_str(), [this] { if (player_) player_->startCompare(); });
     add(settings.shortcutFor("info").c_str(), [this] { if (player_) player_->showInfoPanel(); });
     add(settings.shortcutFor("open").c_str(), [this] {
-        const QString file = QFileDialog::getOpenFileName(this, app_.text("openFile"), {}, mediaDialogFilter());
+        const QString file = pickMediaFile(this, app_.text("openFile"));
         if (!file.isEmpty()) openPath(file);
     });
     add(settings.shortcutFor("sleep").c_str(), [this] { if (player_) player_->showSleepPanel(); });
@@ -368,7 +368,7 @@ void MainWindow::createPages() {
         });
     });
     connect(home_, &HomePage::openFileRequested, this, [this] {
-        const QString file = QFileDialog::getOpenFileName(this, app_.text("openFile"), {}, mediaDialogFilter());
+        const QString file = pickMediaFile(this, app_.text("openFile"));
         if (!file.isEmpty()) openPath(file);
     });
     connect(home_, &HomePage::navigateRequested, this, &MainWindow::setPage);

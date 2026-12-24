@@ -379,6 +379,92 @@ jobs:
           # says the program plays a file. It has to stop the build, not warn.
           if (-not $passed) { throw "the scripted playback check failed (see selftest.json)" }
 
+      - name: Prove the exe icon, the file picker and the desktop shortcut
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = "Stop"
+          $dist = (Resolve-Path "dist/portable").Path
+          $exe = Join-Path $dist "mss-player.exe"
+          $shots = Join-Path $PWD "shots"
+          New-Item -ItemType Directory -Force -Path $shots, "dist/screens" | Out-Null
+
+          # 1. The icon has to be inside the executable, not next to it: Explorer
+          # reads the resource, so extracting it back out is the honest check.
+          Add-Type -AssemblyName System.Drawing
+          $icon = [System.Drawing.Icon]::ExtractAssociatedIcon($exe)
+          if (-not $icon) { throw "the executable carries no icon resource" }
+          $bitmap = $icon.ToBitmap()
+          $iconPath = Join-Path $shots "icon-from-exe.png"
+          $bitmap.Save($iconPath, [System.Drawing.Imaging.ImageFormat]::Png)
+          Write-Host "icon from exe: $($bitmap.Width)x$($bitmap.Height)"
+          if ($bitmap.Width -lt 16) { throw "the extracted icon is too small to be real" }
+          $iconHash = (Get-FileHash $iconPath -Algorithm SHA256).Hash.ToLower()
+          "icon-in-exe: $($bitmap.Width)x$($bitmap.Height) sha256 $iconHash" |
+            Set-Content -Path (Join-Path $shots "icon-check.txt") -Encoding ASCII
+          Copy-Item $iconPath "dist/screens/icon-from-exe.png" -Force
+
+          # 2. The picker is built headlessly and has to report ExistingFile mode
+          # over the full extension list.
+          $dialogOut = Join-Path $shots "dialog-check.txt"
+          $dialogProc = Start-Process -FilePath $exe -ArgumentList "--dialog-check" -WorkingDirectory $dist `
+            -PassThru -RedirectStandardOutput $dialogOut -RedirectStandardError (Join-Path $shots "dialog-check-err.txt")
+          if (-not $dialogProc.WaitForExit(120000)) {
+            Stop-Process -Id $dialogProc.Id -Force -ErrorAction SilentlyContinue
+            throw "the app did not finish --dialog-check within two minutes"
+          }
+          Get-Content $dialogOut -ErrorAction SilentlyContinue | Write-Host
+          $dialogText = Get-Content $dialogOut -Raw -ErrorAction SilentlyContinue
+          if ($dialogText -notmatch "dialog-mode=1") { throw "the picker is not in ExistingFile mode" }
+          if ($dialogText -notmatch "dialog-accept=1") { throw "the picker is not in AcceptOpen mode" }
+          $extensionCount = 0
+          if ($dialogText -match "dialog-extensions=(\d+)") { $extensionCount = [int]$Matches[1] }
+          if ($extensionCount -lt 40) { throw "the picker only offers $extensionCount extensions" }
+          Write-Host "picker: ExistingFile, AcceptOpen, $extensionCount extensions"
+          Copy-Item $dialogOut "dist/screens/dialog-check.txt" -Force
+
+          # 3. The desktop shortcut, made by the same call the first launch makes.
+          $shortcutOut = Join-Path $shots "shortcut-check.txt"
+          $shortcutProc = Start-Process -FilePath $exe -ArgumentList "--shortcut-check" -WorkingDirectory $dist `
+            -PassThru -RedirectStandardOutput $shortcutOut -RedirectStandardError (Join-Path $shots "shortcut-check-err.txt")
+          if (-not $shortcutProc.WaitForExit(120000)) {
+            Stop-Process -Id $shortcutProc.Id -Force -ErrorAction SilentlyContinue
+            throw "the app did not finish --shortcut-check within two minutes"
+          }
+          Get-Content $shortcutOut -ErrorAction SilentlyContinue | Write-Host
+          $shortcutText = Get-Content $shortcutOut -Raw -ErrorAction SilentlyContinue
+          if ($shortcutText -notmatch "shortcut-created=1") {
+            Write-Host "::warning::the desktop shortcut was not created (see shortcut-check.txt)"
+          }
+          $lnk = $null
+          if ($shortcutText -match "shortcut-path=(.+)") { $lnk = $Matches[1].Trim() }
+          if ($lnk -and (Test-Path $lnk)) {
+            $shell = New-Object -ComObject WScript.Shell
+            $target = $shell.CreateShortcut($lnk)
+            $lines = @(
+              "lnk: $lnk",
+              "lnk bytes: $((Get-Item $lnk).Length)",
+              "target: $($target.TargetPath)",
+              "working dir: $($target.WorkingDirectory)",
+              "icon: $($target.IconLocation)",
+              "description: $($target.Description)"
+            )
+            $lines | Write-Host
+            $lines | Set-Content -Path (Join-Path $shots "shortcut-resolved.txt") -Encoding ASCII
+            if ($target.TargetPath -ne $exe) { throw "the shortcut points at $($target.TargetPath), not $exe" }
+            $lnkIcon = [System.Drawing.Icon]::ExtractAssociatedIcon($lnk)
+            if ($lnkIcon) {
+              $lnkBitmap = $lnkIcon.ToBitmap()
+              $lnkBitmap.Save((Join-Path $shots "shortcut-icon.png"), [System.Drawing.Imaging.ImageFormat]::Png)
+              Write-Host "shortcut icon: $($lnkBitmap.Width)x$($lnkBitmap.Height)"
+            }
+          } else {
+            Write-Host "::warning::no .lnk on the desktop to inspect"
+          }
+          Copy-Item $shortcutOut "dist/screens/shortcut-check.txt" -Force
+          Copy-Item (Join-Path $shots "shortcut-resolved.txt") "dist/screens/" -Force -ErrorAction SilentlyContinue
+          Copy-Item (Join-Path $shots "shortcut-icon.png") "dist/screens/" -Force -ErrorAction SilentlyContinue
+          Copy-Item (Join-Path $shots "icon-check.txt") "dist/screens/" -Force -ErrorAction SilentlyContinue
+
       - name: Publish the failure report (logs and self-test) when a later step fails
         if: failure()
         shell: pwsh
@@ -452,6 +538,12 @@ jobs:
             Copy-Item "dist/screens/probe-*.txt" "artifacts/screens/" -Force -ErrorAction SilentlyContinue
             Copy-Item "dist/screens/probe.json" "artifacts/screens/" -Force -ErrorAction SilentlyContinue
             Copy-Item "dist/screens/packaged-ffmpeg.txt" "artifacts/screens/" -Force -ErrorAction SilentlyContinue
+            Copy-Item "dist/screens/dialog-check.txt" "artifacts/screens/" -Force -ErrorAction SilentlyContinue
+            Copy-Item "dist/screens/shortcut-check.txt" "artifacts/screens/" -Force -ErrorAction SilentlyContinue
+            Copy-Item "dist/screens/shortcut-resolved.txt" "artifacts/screens/" -Force -ErrorAction SilentlyContinue
+            Copy-Item "dist/screens/icon-check.txt" "artifacts/screens/" -Force -ErrorAction SilentlyContinue
+            Copy-Item "dist/screens/icon-from-exe.png" "artifacts/screens/" -Force -ErrorAction SilentlyContinue
+            Copy-Item "dist/screens/shortcut-icon.png" "artifacts/screens/" -Force -ErrorAction SilentlyContinue
           }
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"

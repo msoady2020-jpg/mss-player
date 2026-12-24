@@ -14,6 +14,11 @@
 #include <QTimer>
 #include <QVBoxLayout>
 
+#include <QDir>
+#include <QFileDialog>
+#include <QFileInfo>
+
+#include "Application.h"
 #include "mss/core/Fs.h"
 #include "ui/Icons.h"
 #include "ui/Theme.h"
@@ -30,6 +35,27 @@ QString mediaDialogFilter() {
         patterns << QStringLiteral("*.") + QString::fromStdString(ext);
     }
     return QStringLiteral("Media (%1);;All files (*.*)").arg(patterns.join(QLatin1Char(' ')));
+}
+
+QString pickMediaFile(QWidget* parent, const QString& caption) {
+    auto& settings = mss::app::Application::instance().settings();
+    QString start = QString::fromStdString(settings.lastMediaDir);
+    if (start.isEmpty() || !QFileInfo(start).isDir()) start = QDir::homePath();
+
+    QFileDialog dialog(parent, caption, start, mediaDialogFilter());
+    dialog.setFileMode(QFileDialog::ExistingFile);
+    dialog.setAcceptMode(QFileDialog::AcceptOpen);
+    if (dialog.exec() != QDialog::Accepted) return {};
+    const QStringList chosen = dialog.selectedFiles();
+    if (chosen.isEmpty()) return {};
+
+    const QString file = chosen.first();
+    const QString folder = QFileInfo(file).absolutePath();
+    if (!folder.isEmpty()) {
+        settings.lastMediaDir = folder.toStdString();
+        mss::app::Application::instance().saveSettings();
+    }
+    return file;
 }
 
 namespace {

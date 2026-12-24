@@ -1001,6 +1001,34 @@ QWidget* SettingsPage::buildAdvanced() {
     layout->addWidget(remoteStatus);
     updateRemoteStatus();
 
+    // Desktop shortcut: Windows has no installer here, so the app places one
+    // icon on the desktop itself on first launch. This switch is the opt-out.
+    auto* shortcut = new Toggle(app_.settings().createDesktopShortcut, page);
+    connect(shortcut, &QPushButton::toggled, this, [this](bool on) {
+        app_.settings().createDesktopShortcut = on;
+        app_.saveSettings();
+    });
+    layout->addWidget(row(app_.text("desktopShortcut"), shortcut, page));
+    auto* shortcutHint = new QLabel(app_.text("desktopShortcutHint"), page);
+    shortcutHint->setWordWrap(true);
+    shortcutHint->setFont(Theme::instance().uiFont(10));
+    shortcutHint->setStyleSheet(QStringLiteral("color:%1;").arg(Theme::hex(Theme::instance().colors().mut)));
+    layout->addWidget(shortcutHint);
+    auto* shortcutBtn = new Btn(app_.text("desktopShortcutNow"), Btn::Default, page);
+    connect(shortcutBtn, &QPushButton::clicked, this, [this] {
+        std::string shortcutPath;
+        std::string shortcutError;
+        if (app_.createDesktopShortcutNow(shortcutPath, shortcutError)) {
+            app_.settings().desktopShortcutCreated = true;
+            app_.saveSettings();
+            app_.toast(app_.text("desktopShortcut"), app_.text("desktopShortcutMade"), false);
+        } else {
+            app_.toast(app_.text("desktopShortcut"),
+                       app_.text("desktopShortcutFail").arg(QString::fromStdString(shortcutError)), true);
+        }
+    });
+    layout->addWidget(shortcutBtn);
+
     auto* logging = new Toggle(app_.settings().logging, page);
     connect(logging, &QPushButton::toggled, this, [this](bool on) {
         app_.settings().logging = on;
@@ -1135,7 +1163,7 @@ QString ToolsPage::ffmpegPath() const {
 void ToolsPage::refresh() {}
 
 void ToolsPage::browseInput() {
-    const QString file = QFileDialog::getOpenFileName(this, app_.text("openFile"), {}, mediaDialogFilter());
+    const QString file = pickMediaFile(this, app_.text("openFile"));
     if (file.isEmpty()) return;
     input_->setText(file);
     if (output_->text().isEmpty()) {
