@@ -747,7 +747,23 @@ QWidget* SettingsPage::buildPlayback() {
         }
         defaultStatus->setText(app_.text("defaultPlayerDone"));
     });
-    layout->addWidget(row(app_.text("defaultPlayer"), defaultButton, page));
+    auto* removeButton = new Btn(app_.text("defaultPlayerRemove"), Btn::Bare, page);
+    connect(removeButton, &QPushButton::clicked, this, [this, defaultStatus] {
+        std::string error;
+        if (!app_.unregisterFileAssociations(error)) {
+            defaultStatus->setText(app_.text("defaultPlayerFail").arg(QString::fromStdString(error)));
+            return;
+        }
+        defaultStatus->setText(app_.text("defaultPlayerRemoved"));
+    });
+    auto* defaultActions = new QWidget(page);
+    auto* defaultActionsLayout = new QHBoxLayout(defaultActions);
+    defaultActionsLayout->setContentsMargins(0, 0, 0, 0);
+    defaultActionsLayout->setSpacing(8);
+    defaultActionsLayout->addWidget(defaultButton);
+    defaultActionsLayout->addWidget(removeButton);
+    defaultActionsLayout->addStretch(1);
+    layout->addWidget(row(app_.text("defaultPlayer"), defaultActions, page));
     auto* defaultHint = new QLabel(app_.text("defaultPlayerHint"), page);
     defaultHint->setWordWrap(true);
     defaultHint->setFont(Theme::instance().uiFont(10));

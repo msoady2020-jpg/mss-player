@@ -1,6 +1,7 @@
 #include <algorithm>
 #include <string>
 
+#include "mss/core/Fs.h"
 #include "mss/platform/FileAssociations.h"
 #include "test_framework.h"
 
@@ -17,9 +18,17 @@ bool hasEntry(const AssociationPlan& plan, const std::string& key, const std::st
 
 TEST(file_associations_cover_the_requested_extensions) {
     const auto extensions = supportedExtensions();
-    CHECK_EQ(static_cast<int>(extensions.size()), 10);
-    for (const char* expected : {".mp4", ".mkv", ".avi", ".mov", ".webm", ".mp3", ".flac", ".wav", ".m4a", ".srt"}) {
+    // Every format the player opens, not a hand-kept shortlist: a file the app
+    // can play must also be offerable in "Open with".
+    CHECK(static_cast<int>(extensions.size()) > 40);
+    for (const char* expected : {".mp4", ".mkv", ".avi", ".mov", ".webm", ".wmv", ".ts", ".m2ts", ".3gp",
+                                 ".mp3", ".flac", ".wav", ".m4a", ".opus", ".ape", ".srt", ".ass", ".vtt"}) {
         CHECK(std::find(extensions.begin(), extensions.end(), std::string(expected)) != extensions.end());
+    }
+    // Nothing the player cannot open sneaks in.
+    for (const auto& ext : extensions) {
+        const std::string bare = ext.front() == '.' ? ext.substr(1) : ext;
+        CHECK(mss::fs::isVideoExtension(bare) || mss::fs::isAudioExtension(bare) || mss::fs::isSubtitleExtension(bare));
     }
 }
 

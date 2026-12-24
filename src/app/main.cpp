@@ -290,7 +290,10 @@ int main(int argc, char** argv) {
     }
 
     const QStringList files = parser.positionalArguments();
-    if (!files.isEmpty()) window.openPath(files.first());
+    if (!files.isEmpty()) {
+        mss::diag::note("cli: " + std::to_string(files.size()) + " path(s), opening the first");
+        window.openPaths(files);
+    }
     else if (!core.settings().lastFile.empty() && mss::fs::isRegularFile(core.settings().lastFile)) {
         // Restoring the last session is a suggestion, never an autoplay.
         mss::logInfo("app", "last session: " + core.settings().lastFile);

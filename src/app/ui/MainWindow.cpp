@@ -414,6 +414,14 @@ void MainWindow::exitPlayer() {
     if (home_) home_->refresh();
 }
 
+void MainWindow::openPaths(const QStringList& paths) {
+    if (paths.isEmpty()) return;
+    if (paths.size() > 1) {
+        toasts_->showToast(app_.text("openFile"), app_.text("multipleFiles").arg(paths.size()), false, 4000);
+    }
+    openPath(paths.first());
+}
+
 void MainWindow::openPath(const QString& path) {
     mss::diag::note("open: picked " + path.toStdString());
     if (!fs::isMediaFile(path.toStdString())) {
@@ -519,14 +527,19 @@ void MainWindow::dragEnterEvent(QDragEnterEvent* event) {
 void MainWindow::dropEvent(QDropEvent* event) {
     const auto urls = event->mimeData()->urls();
     if (urls.isEmpty()) return;
-    const QString path = urls.first().toLocalFile();
-    if (QFileInfo(path).isDir()) {
-        QString error;
-        if (app_.addFolder(path, true, error)) toasts_->showToast(app_.text("addedFolder"), path, false);
-        else toasts_->showToast(app_.text("failed"), error, true);
-        return;
+    QStringList files;
+    for (const auto& url : urls) {
+        const QString path = url.toLocalFile();
+        if (path.isEmpty()) continue;
+        if (QFileInfo(path).isDir()) {
+            QString error;
+            if (app_.addFolder(path, true, error)) toasts_->showToast(app_.text("addedFolder"), path, false);
+            else toasts_->showToast(app_.text("failed"), error, true);
+            continue;
+        }
+        files.append(path);
     }
-    if (!path.isEmpty()) openPath(path);
+    openPaths(files);
 }
 
 // A Windows path is full of backslashes; written raw into JSON it makes the file

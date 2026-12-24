@@ -30,6 +30,8 @@ public:
     ~MainWindow() override;
 
     void openPath(const QString& path);
+    // Opens the first path and says so when more were handed over (CLI or drop).
+    void openPaths(const QStringList& paths);
     // Scripted playback check for CI: opens a file, watches the position move,
     // steps the volume, visits the settings page and writes a JSON report.
     void runSelfTest(const QString& dir, const QString& videoPath);

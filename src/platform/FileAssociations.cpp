@@ -3,6 +3,8 @@
 #include <algorithm>
 #include <cctype>
 
+#include "mss/core/Fs.h"
+
 namespace mss::platform {
 namespace {
 
@@ -18,17 +20,25 @@ std::string lower(std::string text) {
 }  // namespace
 
 std::vector<std::string> supportedExtensions() {
-    return {".mp4", ".mkv", ".avi", ".mov", ".webm", ".mp3", ".flac", ".wav", ".m4a", ".srt"};
+    // The real lists the player uses, so "Open with" covers every file the app
+    // can actually play instead of a hand-kept shortlist.
+    std::vector<std::string> out;
+    for (const auto& ext : fs::videoExtensionList()) out.push_back("." + ext);
+    for (const auto& ext : fs::audioExtensionList()) out.push_back("." + ext);
+    for (const char* ext : {"srt", "vtt", "ass", "ssa", "sub", "sbv"}) out.push_back(std::string(".") + ext);
+    std::sort(out.begin(), out.end());
+    out.erase(std::unique(out.begin(), out.end()), out.end());
+    return out;
 }
 
 std::string progIdForExtension(const std::string& extension) {
     std::string ext = lower(extension);
     if (!ext.empty() && ext.front() != '.') ext.insert(ext.begin(), '.');
-    static const std::vector<std::string> video{".mp4", ".mkv", ".avi", ".mov", ".webm"};
-    static const std::vector<std::string> audio{".mp3", ".flac", ".wav", ".m4a"};
-    if (std::find(video.begin(), video.end(), ext) != video.end()) return "mss.player.video";
-    if (std::find(audio.begin(), audio.end(), ext) != audio.end()) return "mss.player.audio";
-    if (ext == ".srt") return "mss.player.subtitle";
+    if (ext.empty() || ext.front() != '.') return {};
+    const std::string bare = ext.substr(1);
+    if (fs::isVideoExtension(bare)) return "mss.player.video";
+    if (fs::isAudioExtension(bare)) return "mss.player.audio";
+    if (fs::isSubtitleExtension(bare)) return "mss.player.subtitle";
     return {};
 }
 

@@ -10,6 +10,11 @@ namespace mss::platform {
 // are left alone: Windows only lets the user pick the default application.
 bool writeAssociations(const AssociationPlan& plan, std::string& error);
 
+// Undoes writeAssociations: the app's own ProgIDs, capabilities and
+// OpenWithProgids entries are removed. The user's chosen default is left
+// to Windows to reassign.
+bool removeAssociations(const AssociationPlan& plan, std::string& error);
+
 [[nodiscard]] bool associationsAvailable();
 
 }  // namespace mss::platform

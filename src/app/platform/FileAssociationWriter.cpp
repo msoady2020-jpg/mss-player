@@ -49,6 +49,16 @@ bool writeValue(const std::string& key, const std::string& name, const std::stri
     return true;
 }
 
+bool deleteTree(const std::string& key, std::string& error) {
+    const std::wstring wideKey = widen(key);
+    const LONG removed = RegDeleteTreeW(HKEY_CURRENT_USER, wideKey.c_str());
+    if (removed != ERROR_SUCCESS && removed != ERROR_FILE_NOT_FOUND) {
+        error = "Could not remove HKCU\\" + key + " (error " + std::to_string(removed) + ")";
+        return false;
+    }
+    return true;
+}
+
 }  // namespace
 #endif
 
@@ -61,6 +71,39 @@ bool writeAssociations(const AssociationPlan& plan, std::string& error) {
 #else
     (void)plan;
     error = "File associations are registered on Windows only.";
+    return false;
+#endif
+}
+
+
+bool removeAssociations(const AssociationPlan& plan, std::string& error) {
+#ifdef Q_OS_WIN
+    // Delete whole trees: the entries the plan wrote live under these keys.
+    for (const char* progId : {"mss.player.video", "mss.player.audio", "mss.player.subtitle"}) {
+        if (!deleteTree(std::string("Software\\Classes\\") + progId, error)) return false;
+    }
+    for (const auto& ext : plan.extensions) {
+        const std::string progId = progIdForExtension(ext);
+        if (progId.empty()) continue;
+        HKEY handle = nullptr;
+        const std::wstring wideKey = widen("Software\\Classes\\" + ext + "\\OpenWithProgids");
+        if (RegOpenKeyExW(HKEY_CURRENT_USER, wideKey.c_str(), 0, KEY_SET_VALUE, &handle) == ERROR_SUCCESS) {
+            RegDeleteValueW(handle, widen(progId).c_str());
+            RegCloseKey(handle);
+        }
+    }
+    if (!deleteTree(plan.capabilitiesKey, error)) return false;
+    // Only our own value here: the key is shared with every other app.
+    HKEY registered = nullptr;
+    const std::wstring registeredKey = widen("Software\\RegisteredApplications");
+    if (RegOpenKeyExW(HKEY_CURRENT_USER, registeredKey.c_str(), 0, KEY_SET_VALUE, &registered) == ERROR_SUCCESS) {
+        RegDeleteValueW(registered, widen("MSS Player").c_str());
+        RegCloseKey(registered);
+    }
+    return true;
+#else
+    (void)plan;
+    error = "File associations are a Windows feature";
     return false;
 #endif
 }

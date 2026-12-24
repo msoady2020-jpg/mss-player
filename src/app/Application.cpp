@@ -171,6 +171,13 @@ bool Application::registerFileAssociations(std::string& error) {
     return true;
 }
 
+bool Application::unregisterFileAssociations(std::string& error) {
+    const auto plan = platform::buildAssociationPlan(QCoreApplication::applicationFilePath().toStdString());
+    if (!platform::removeAssociations(plan, error)) return false;
+    diag::note("assoc: removed the registration");
+    return true;
+}
+
 bool Application::openDefaultAppsSettings(std::string& error) {
 #ifdef Q_OS_WIN
     if (QDesktopServices::openUrl(QUrl(QStringLiteral("ms-settings:defaultapps")))) return true;

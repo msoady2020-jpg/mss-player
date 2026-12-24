@@ -62,6 +62,7 @@ public:
     // Windows integration: register the ProgIDs/capabilities for this executable
     // and open the page where the user chooses the default app.
     bool registerFileAssociations(std::string& error);
+    bool unregisterFileAssociations(std::string& error);
     bool openDefaultAppsSettings(std::string& error);
     // Sleep-timer actions.
     void sleepComputer();
