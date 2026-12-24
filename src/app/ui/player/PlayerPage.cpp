@@ -822,6 +822,12 @@ QWidget* PlayerPage::buildInfoPanel() {
     auto* barsButton = new Btn(app_.text("detectBars"), Btn::Bare, page);
     connect(barsButton, &QPushButton::clicked, this, &PlayerPage::detectBlackBars);
     layout->addWidget(barsButton);
+    auto* barsToggle = new Toggle(app_.settings().autoCropBars, page);
+    connect(barsToggle, &QPushButton::toggled, this, [this](bool on) {
+        app_.settings().autoCropBars = on;
+        app_.saveSettings();
+    });
+    layout->addWidget(row(app_.text("barsOnOpen"), barsToggle, page));
     layout->addStretch(1);
     return page;
 }
@@ -1396,6 +1402,9 @@ void PlayerPage::playPath(const QString& path, double startPosition) {
         return;
     }
     engine->play();
+    if (app_.settings().autoCropBars) {
+        QTimer::singleShot(1500, this, [this] { detectBlackBars(); });
+    }
     if (auto* surface = ensureVideoWidget()) surface->attach(engine->nativeHandle());
     overlay_->clearTracks();
     pokeHud();
