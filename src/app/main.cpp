@@ -78,7 +78,8 @@ int main(int argc, char** argv) {
     for (int i = 1; i < argc; ++i) {
         if (std::strcmp(argv[i], "--self-test") == 0) unattended = true;
     }
-    mss::diag::setSilent(unattended);
+    mss::diag::setSilent(unattended || parser.isSet(selfTestPlay) || parser.isSet(selfTestVerify) ||
+                         parser.isSet(capture) || parser.isSet(mpvProbe));
     mss::diag::install();
     prepareQtPaths();
 

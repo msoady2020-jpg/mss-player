@@ -157,7 +157,7 @@ struct MpvEngine::Impl {
                     if (track.type != TrackType::Unknown) parsed.push_back(track);
                 }
             }
-            MpvLibrary::instance().freeNodeContents(&node);
+            if (MpvLibrary::instance().freeNodeContents) MpvLibrary::instance().freeNodeContents(&node);
         }
         {
             std::lock_guard<std::mutex> lock(mutex);
@@ -179,7 +179,7 @@ struct MpvEngine::Impl {
                     parsed.push_back(chapter);
                 }
             }
-            MpvLibrary::instance().freeNodeContents(&node);
+            if (MpvLibrary::instance().freeNodeContents) MpvLibrary::instance().freeNodeContents(&node);
         }
         std::lock_guard<std::mutex> lock(mutex);
         chapters = parsed;
@@ -216,7 +216,7 @@ struct MpvEngine::Impl {
                 if (const mpv_node* h = mapValue(params, "h")) next.height = static_cast<int>(nodeToDouble(*h));
                 if (const mpv_node* pixfmt = mapValue(params, "pixelformat")) next.videoFormat = nodeToString(*pixfmt);
             }
-            MpvLibrary::instance().freeNodeContents(&params);
+            if (MpvLibrary::instance().freeNodeContents) MpvLibrary::instance().freeNodeContents(&params);
         }
 
         if (!lastError.empty()) {

@@ -121,6 +121,9 @@ bool MpvLibrary::load(const std::string& explicitPath) {
     ok &= bind(errorString, "mpv_error_string");
     ok &= bind(clientApiVersion, "mpv_client_api_version");
     ok &= bind(free, "mpv_free");
+    // Optional in older builds, but the engine frees node contents after every
+    // node read: an unbound slot here was a null call at address 0.
+    bind(freeNodeContents, "mpv_free_node_contents");
 
     // Optional render API; absence only downgrades the video output path.
     bind(renderContextCreate, "mpv_render_context_create");
