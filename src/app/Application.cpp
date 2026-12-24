@@ -360,7 +360,15 @@ void Application::playQueue(const std::vector<PlaybackEntry>& queue, size_t inde
     playback_.setQueue(queue, index);
     const PlaybackEntry* current = playback_.current();
     if (!current) return;
-    const double start = settings().autoResume ? current->startPosition : 0.0;
+    double start = settings().autoResume ? current->startPosition : 0.0;
+    // A file that was watched to the end starts over. Resuming into the last
+    // seconds looks like a broken player - and on a short clip it means the
+    // file ends the instant it opens, which is exactly how the automated
+    // playback check read it.
+    if (start > 0.0 && current->duration > 0.0) {
+        const double remaining = current->duration - start;
+        if (remaining <= 10.0 || start / current->duration > 0.95) start = 0.0;
+    }
     emit playbackRequested(QString::fromStdString(current->path), start);
 }
 
