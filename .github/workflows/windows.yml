@@ -210,8 +210,6 @@ jobs:
           $exe = Join-Path $dist "mss-player.exe"
           $video = Join-Path $env:TEMP "mss-media\sample.mp4"
           if (-not (Test-Path $video)) { throw "the sample video is missing" }
-          choco install procdump -y --no-progress | Out-Null
-          $procdump = "C:\ProgramData\chocolatey\bin\procdump.exe"
           $reportDir = Join-Path $PWD "probe"
           New-Item -ItemType Directory -Force -Path $reportDir | Out-Null
           $modes = @(
@@ -228,9 +226,6 @@ jobs:
             & $exe @probeArgs 2>&1 | Out-File -FilePath $out -Encoding UTF8
             Write-Host "probe $($mode.name) exit: $LASTEXITCODE"
             Get-Content $out | Write-Host
-            # Then the same run under a debugger-less dump collector.
-            $all = @("-accepteula", "-ma", "-e", "-x", $dumpDir, $exe) + $probeArgs
-            & $procdump @all 2>&1 | Out-File -FilePath (Join-Path $reportDir ("procdump-" + $mode.name + ".txt")) -Encoding UTF8
             $dump = Get-ChildItem $dumpDir -Filter "*.dmp" -ErrorAction SilentlyContinue | Select-Object -First 1
             if ($dump) { Write-Host "::warning::libmpv probe $($mode.name) produced a dump: $($dump.Name) ($([math]::Round($dump.Length/1MB,1)) MB)" }
             # The Windows event log names the faulting module, which is what a dump
