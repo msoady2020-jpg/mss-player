@@ -202,45 +202,6 @@ jobs:
           New-Item -ItemType Directory -Force -Path dist/screens | Out-Null
           Copy-Item (Join-Path $shots "*.png") "dist/screens/" -Force
 
-      - name: libmpv probe (bare, with logs, with property watch)
-        shell: pwsh
-        run: |
-          $ErrorActionPreference = "Continue"
-          $dist = (Resolve-Path "dist/portable").Path
-          $exe = Join-Path $dist "mss-player.exe"
-          $video = Join-Path $env:TEMP "mss-media\sample.mp4"
-          if (-not (Test-Path $video)) { throw "the sample video is missing" }
-          $reportDir = Join-Path $PWD "probe"
-          New-Item -ItemType Directory -Force -Path $reportDir | Out-Null
-          $modes = @(
-            @{ name = "bare";  args = @() },
-            @{ name = "log";   args = @("--probe-log") },
-            @{ name = "watch"; args = @("--probe-log", "--probe-watch") }
-          )
-          foreach ($mode in $modes) {
-            $out = Join-Path $reportDir ("probe-" + $mode.name + ".txt")
-            $dumpDir = Join-Path $reportDir ("dumps-" + $mode.name)
-            New-Item -ItemType Directory -Force -Path $dumpDir | Out-Null
-            # First a plain run: its stdout is the evidence.
-            $probeArgs = @("--mpv-probe", $video) + $mode.args
-            & $exe @probeArgs 2>&1 | Out-File -FilePath $out -Encoding UTF8
-            Write-Host "probe $($mode.name) exit: $LASTEXITCODE"
-            Get-Content $out | Write-Host
-            $dump = Get-ChildItem $dumpDir -Filter "*.dmp" -ErrorAction SilentlyContinue | Select-Object -First 1
-            if ($dump) { Write-Host "::warning::libmpv probe $($mode.name) produced a dump: $($dump.Name) ($([math]::Round($dump.Length/1MB,1)) MB)" }
-            # The Windows event log names the faulting module, which is what a dump
-            # needs a debugger to tell us.
-            try {
-              $events = Get-WinEvent -FilterHashtable @{ LogName = "Application"; StartTime = (Get-Date).AddMinutes(-10) } -ErrorAction Stop |
-                Where-Object { $_.Id -in 1000, 1001 } | Select-Object -First 4
-              foreach ($event in $events) {
-                Add-Content -Path $out -Value ("EVENT: " + ($event.Message -replace "\r?\n", " | "))
-                Write-Host ("EVENT: " + ($event.Message -replace "\r?\n", " | "))
-              }
-            } catch { Write-Host "no application error events: $_" }
-          }
-          if (Test-Path "dist/screens") { Copy-Item "$reportDir/*.txt" "dist/screens/" -Force -ErrorAction SilentlyContinue }
-
       - name: Scripted playback check (position, subtitles, volume, settings page)
         shell: pwsh
         run: |
