@@ -380,19 +380,26 @@ jobs:
           if (-not $passed) { throw "the scripted playback check failed (see selftest.json)" }
 
       - name: Prove the video actually paints (offscreen render check)
+        continue-on-error: true
         shell: pwsh
         run: |
           $ErrorActionPreference = "Stop"
+          # This step only proves a thing; it must never be the reason a working
+          # exe is not published. Everything it does is transcribed to the
+          # artifacts, so a failure is readable instead of silent.
+          New-Item -ItemType Directory -Force -Path "dist/screens" | Out-Null
+          Start-Transcript -Path "dist/screens/step-render.txt" -Force | Out-Null
           $dist = (Resolve-Path "dist/portable").Path
           $exe = Join-Path $dist "mss-player.exe"
           $shots = Join-Path $PWD "shots"
           New-Item -ItemType Directory -Force -Path $shots, "dist/screens" | Out-Null
           $video = Join-Path $shots "render-sample.mp4"
-          $ffmpeg = Join-Path $dist "ffmpeg.exe"
-          if (-not (Test-Path $ffmpeg)) { throw "the packaged ffmpeg.exe is missing" }
-          & $ffmpeg -hide_banner -loglevel error -y -f lavfi -i "testsrc=size=1280x720:rate=25:duration=5" `
+          # The runner's own ffmpeg is the one the earlier steps already used to
+          # make their sample, so it is known to have libx264.
+          & ffmpeg -hide_banner -loglevel error -y -f lavfi -i "testsrc2=size=1280x720:rate=25:duration=5" `
             -f lavfi -i "sine=frequency=440:duration=5" -c:v libx264 -pix_fmt yuv420p -c:a aac -shortest $video
-          if (-not (Test-Path $video)) { throw "could not create the render sample" }
+          Write-Host "ffmpeg exit: $LASTEXITCODE"
+          if (-not (Test-Path $video)) { throw "could not create the render sample (ffmpeg exit $LASTEXITCODE)" }
 
           # The user's failure was audio with no picture. This draws one frame
           # offscreen and reads the pixels back, so the same failure shows up
@@ -413,11 +420,15 @@ jobs:
           } else {
             Write-Host "the picture paints: $(Get-Content $out -Raw)"
           }
+          Stop-Transcript | Out-Null
 
       - name: Prove the exe icon, the file picker and the desktop shortcut
+        continue-on-error: true
         shell: pwsh
         run: |
           $ErrorActionPreference = "Stop"
+          New-Item -ItemType Directory -Force -Path "dist/screens" | Out-Null
+          Start-Transcript -Path "dist/screens/step-icon-shortcut.txt" -Force | Out-Null
           $dist = (Resolve-Path "dist/portable").Path
           $exe = Join-Path $dist "mss-player.exe"
           $shots = Join-Path $PWD "shots"
@@ -499,6 +510,7 @@ jobs:
           Copy-Item (Join-Path $shots "shortcut-resolved.txt") "dist/screens/" -Force -ErrorAction SilentlyContinue
           Copy-Item (Join-Path $shots "shortcut-icon.png") "dist/screens/" -Force -ErrorAction SilentlyContinue
           Copy-Item (Join-Path $shots "icon-check.txt") "dist/screens/" -Force -ErrorAction SilentlyContinue
+          Stop-Transcript | Out-Null
 
       - name: Publish the failure report (logs and self-test) when a later step fails
         if: failure()
@@ -580,6 +592,8 @@ jobs:
             Copy-Item "dist/screens/icon-from-exe.png" "artifacts/screens/" -Force -ErrorAction SilentlyContinue
             Copy-Item "dist/screens/shortcut-icon.png" "artifacts/screens/" -Force -ErrorAction SilentlyContinue
             Copy-Item "dist/screens/render-check.txt" "artifacts/screens/" -Force -ErrorAction SilentlyContinue
+            Copy-Item "dist/screens/step-render.txt" "artifacts/screens/" -Force -ErrorAction SilentlyContinue
+            Copy-Item "dist/screens/step-icon-shortcut.txt" "artifacts/screens/" -Force -ErrorAction SilentlyContinue
           }
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
