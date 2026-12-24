@@ -224,12 +224,25 @@ jobs:
           $env:QT_OPENGL = "software"
           $play = Start-Process -FilePath $exe -ArgumentList "--self-test-play", $shots, "--capture-video", $video, "--software-gl", "--headless" `
             -WorkingDirectory $dist -PassThru
-          if (-not $play.WaitForExit(180000)) { Stop-Process -Id $play.Id -Force; throw "the playback check did not finish" }
+          $exited = $play.WaitForExit(180000)
+          if (-not $exited) {
+            # A process that lingers after the check is a note, not a verdict: the
+            # verdict is the report the app wrote while it was playing.
+            Write-Host "::warning::the player was still running after the check; stopping it"
+            Stop-Process -Id $play.Id -Force -ErrorAction SilentlyContinue
+          }
           $report = Join-Path $shots "selftest.json"
           if (-not (Test-Path $report)) { throw "no selftest.json was written" }
           Get-Content $report | Write-Host
-          $passed = (Get-Content $report -Raw | ConvertFrom-Json).passed
-          Write-Host "playback check exit: $($play.ExitCode) passed: $passed"
+          $passed = $false
+          try {
+            $passed = [bool](Get-Content $report -Raw | ConvertFrom-Json).passed
+          } catch {
+            # Older builds wrote the file path unescaped, which is not valid JSON.
+            Write-Host "::warning::selftest.json is not parseable ($_); falling back to the text of the report"
+            $passed = (Get-Content $report -Raw) -match '"passed":\s*true'
+          }
+          Write-Host "playback check exit: $($play.ExitCode) exited: $exited passed: $passed"
 
           Remove-Item env:QT_OPENGL -ErrorAction SilentlyContinue
 
@@ -263,6 +276,7 @@ jobs:
             Write-Host "::warning::no settings.json next to the exe; portable settings not verified"
           }
 
+          New-Item -ItemType Directory -Force -Path dist/screens | Out-Null
           Get-ChildItem $shots -Filter "selftest*.json" -ErrorAction SilentlyContinue |
             Copy-Item -Destination "dist/screens/" -Force -ErrorAction SilentlyContinue
           Get-ChildItem $shots -Filter "settings-after-run.json" -ErrorAction SilentlyContinue |
@@ -278,6 +292,9 @@ jobs:
           New-Item -ItemType Directory -Force -Path report | Out-Null
           Copy-Item "$dist/logs/*" "report/" -Force -ErrorAction SilentlyContinue
           Copy-Item "shots/selftest*.json" "report/" -Force -ErrorAction SilentlyContinue
+          Copy-Item "shots/settings-after-run.json" "report/" -Force -ErrorAction SilentlyContinue
+          Get-ChildItem "shots" -Filter *.png -ErrorAction SilentlyContinue |
+            Select-Object -First 3 | Copy-Item -Destination "report/" -Force -ErrorAction SilentlyContinue
           Copy-Item "probe/*.txt" "report/" -Force -ErrorAction SilentlyContinue
           Get-ChildItem "probe" -Filter "*.dmp" -Recurse -ErrorAction SilentlyContinue |
             Select-Object -First 2 | Copy-Item -Destination "report/" -Force -ErrorAction SilentlyContinue

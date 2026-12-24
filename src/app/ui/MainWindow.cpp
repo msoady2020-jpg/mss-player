@@ -520,6 +520,24 @@ void MainWindow::dropEvent(QDropEvent* event) {
     if (!path.isEmpty()) openPath(path);
 }
 
+// A Windows path is full of backslashes; written raw into JSON it makes the file
+// unreadable for any strict parser, so escape what the format requires.
+static QString jsonEscape(const QString& value) {
+    QString out;
+    out.reserve(value.size() + 8);
+    for (const QChar ch : value) {
+        switch (ch.unicode()) {
+        case '\\': out += QStringLiteral("\\\\"); break;
+        case '"': out += QStringLiteral("\\\""); break;
+        case '\n': out += QStringLiteral("\\n"); break;
+        case '\r': out += QStringLiteral("\\r"); break;
+        case '\t': out += QStringLiteral("\\t"); break;
+        default: out += ch; break;
+        }
+    }
+    return out;
+}
+
 void MainWindow::runSelfTest(const QString& dir, const QString& videoPath) {
     QDir().mkpath(dir);
     if (!videoPath.isEmpty()) openPath(videoPath);
@@ -555,7 +573,7 @@ void MainWindow::runSelfTest(const QString& dir, const QString& videoPath) {
         QStringList json;
         json << QStringLiteral("{");
         json << QStringLiteral("  \"passed\": %1,").arg(passed ? QStringLiteral("true") : QStringLiteral("false"));
-        json << QStringLiteral("  \"file\": \"%1\",").arg(videoPath);
+        json << QStringLiteral("  \"file\": \"%1\",").arg(jsonEscape(videoPath));
         json << QStringLiteral("  \"durationSec\": %1,").arg(duration, 0, 'f', 2);
         json << QStringLiteral("  \"firstPosition\": %1,").arg(first, 0, 'f', 2);
         json << QStringLiteral("  \"lastPosition\": %1,").arg(last, 0, 'f', 2);

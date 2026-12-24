@@ -205,14 +205,23 @@ int main(int argc, char** argv) {
         });
     }
 
+    // The scripted checks leave through the same shutdown path as a normal run:
+    // returning from the event loop without it left mpv's thread running and the
+    // process never exited on the CI runner.
     if (parser.isSet(selfTestPlay)) {
         window.runSelfTest(parser.value(selfTestPlay), parser.value(captureVideo));
-        return app.exec();
+        const int result = app.exec();
+        mss::diag::note("app: exit " + std::to_string(result));
+        core.shutdown();
+        return result;
     }
     if (parser.isSet(selfTestVerify)) {
         const QString dir = parser.value(selfTestVerify);
         QTimer::singleShot(0, &app, [&window, dir] { window.runSelfTestVerify(dir); });
-        return app.exec();
+        const int result = app.exec();
+        mss::diag::note("app: exit " + std::to_string(result));
+        core.shutdown();
+        return result;
     }
 
     if (parser.isSet(capture)) {
