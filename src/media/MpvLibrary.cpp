@@ -1,10 +1,15 @@
 #include "mss/media/MpvLibrary.h"
 
 #include <cstdint>
+#include <cstring>
+#include <fstream>
+#include <iterator>
+#include <string>
 #include <type_traits>
 #include <vector>
 
 #include "mss/core/Fs.h"
+#include "mss/media/PeImports.h"
 #include "mss/core/Log.h"
 
 #if defined(_WIN32)
@@ -47,13 +52,34 @@ std::string lastLoadError() {
 #endif
 }
 
-std::string executableSuffix() {
 #if defined(_WIN32)
-    return ".dll";
-#else
-    return "";
-#endif
+std::wstring widen(const std::string& text) {
+    if (text.empty()) return {};
+    const int size = MultiByteToWideChar(CP_UTF8, 0, text.c_str(), static_cast<int>(text.size()), nullptr, 0);
+    if (size <= 0) return {};
+    std::wstring out(static_cast<size_t>(size), L'\0');
+    MultiByteToWideChar(CP_UTF8, 0, text.c_str(), static_cast<int>(text.size()), out.data(), size);
+    return out;
 }
+
+// Windows says "error 126" and stops there: it never names the module it could
+// not find. libmpv is built without delay-load imports, so one absent import
+// (vulkan-1.dll on a machine with no Vulkan loader) makes the whole library
+// unloadable. Read the import table out of the file and ask Windows to load
+// each dependency in turn; the first one that fails is the answer the user
+// needs, and it costs one file read that only happens on failure.
+std::string firstMissingImport(const std::string& dllPath) {
+    for (const auto& name : peImportNames(dllPath)) {
+        // API sets (api-ms-win-*) are resolved by the loader, not by a file.
+        if (name.rfind("api-ms-", 0) == 0 || name.rfind("ext-ms-", 0) == 0) continue;
+        const HMODULE probe = LoadLibraryW(widen(name).c_str());
+        if (probe == nullptr) return name;
+        // Deliberately left loaded: it is one of libmpv's own dependencies and
+        // will be resident anyway once the engine runs.
+    }
+    return {};
+}
+#endif
 
 }  // namespace
 
@@ -91,7 +117,9 @@ bool MpvLibrary::load(const std::string& explicitPath) {
     candidates.push_back("/usr/local/lib/libmpv.so");
 #endif
 
+    std::string existing;
     for (const auto& candidate : candidates) {
+        if (existing.empty() && fs::isRegularFile(candidate)) existing = candidate;
         void* handle = openLibrary(candidate);
         if (!handle) continue;
         handle_ = handle;
@@ -99,7 +127,18 @@ bool MpvLibrary::load(const std::string& explicitPath) {
         break;
     }
     if (!handle_) {
-        error_ = "libmpv not found (" + lastLoadError() + "). Place mpv-2.dll beside the executable.";
+        std::string detail = lastLoadError();
+        if (!existing.empty()) {
+            // The file is there and Windows refused it. Say which dependency it
+            // wanted, so the next report names a file instead of a number.
+#if defined(_WIN32)
+            const std::string missing = firstMissingImport(existing);
+            if (!missing.empty()) detail += ", first import Windows could not load: " + missing;
+#endif
+            error_ = "libmpv is present but Windows could not load it (" + existing + "): " + detail;
+        } else {
+            error_ = "libmpv not found (" + detail + "). Place mpv-2.dll beside the executable.";
+        }
         logError("mpv", error_);
         return false;
     }

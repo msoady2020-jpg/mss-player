@@ -97,6 +97,29 @@ if (-not $mpvDll) { throw "libmpv runtime DLL (mpv-2.dll / libmpv-2.dll) not fou
 # and libmpv.dll, so either name loads; only one copy is needed.
 Copy-Item $mpvDll.FullName (Join-Path $OutDir "libmpv-2.dll") -Force
 
+# The Vulkan loader. libmpv-2.dll is built without delay-load imports, so every
+# one of its imports is resolved when Windows loads it, and vulkan-1.dll is the
+# only import that is not on every Windows install. Without it LoadLibrary fails
+# with error 126 and the app has no engine at all - which is exactly the crash
+# one user hit with the DLL sitting right there in the folder. It is the LunarG
+# runtime loader, MIT/Apache-2.0, redistributable; its license ships beside it.
+$vulkan = Join-Path $PSScriptRoot "redist\vulkan-1.dll"
+if (-not (Test-Path $vulkan)) {
+    $vulkan = $null
+    $candidates = @((Join-Path $MpvDir "vulkan-1.dll"), (Join-Path $env:SystemRoot "System32\vulkan-1.dll"))
+    foreach ($candidate in $candidates) {
+        if (Test-Path $candidate) { $vulkan = (Resolve-Path $candidate).Path; break }
+    }
+}
+if ($vulkan) {
+    Copy-Item $vulkan (Join-Path $OutDir "vulkan-1.dll") -Force
+    Write-Host "vulkan loader bundled: $vulkan"
+} else {
+    throw "vulkan-1.dll is missing. Put it in packaging\windows\redist or pass -MpvDir with a folder that has it."
+}
+$vulkanLicense = Join-Path $PSScriptRoot "redist\VulkanRT-License.txt"
+if (Test-Path $vulkanLicense) { Copy-Item $vulkanLicense (Join-Path $OutDir "VulkanRT-License.txt") -Force }
+
 # FFmpeg helper (optional but needed for probing, thumbnails and the toolbox).
 # Only ffmpeg.exe ships: it prints the same container and stream header that
 # ffprobe reports as JSON, so the second 105 MB binary bought nothing here.
@@ -150,7 +173,7 @@ Copy-Item "README.md" (Join-Path $OutDir "README.md") -Force -ErrorAction Silent
 
 # ---- verification: nothing may be missing ------------------------------
 $required = @(
-    "mss-player.exe", "qt.conf", "libmpv-2.dll", "opengl32sw.dll",
+    "mss-player.exe", "qt.conf", "libmpv-2.dll", "vulkan-1.dll", "opengl32sw.dll",
     "Qt6Core.dll", "Qt6Gui.dll", "Qt6Widgets.dll", "Qt6OpenGLWidgets.dll", "Qt6Svg.dll",
     "vcruntime140.dll", "vcruntime140_1.dll", "msvcp140.dll",
     "plugins\platforms\qwindows.dll"
@@ -173,6 +196,7 @@ $info = @(
     "exe version:      $exeVersion",
     "Qt runtime:       $qtVersion",
     "mpv runtime:      $($mpvDll.Name)",
+    "vulkan loader:    $(if (Test-Path (Join-Path $OutDir 'vulkan-1.dll')) { 'vulkan-1.dll' } else { 'MISSING' })",
     "files:            $($files.Count)",
     "size:             $total MB",
     "mss-player.exe SHA256: $exeHash",

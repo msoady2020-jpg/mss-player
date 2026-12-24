@@ -10,6 +10,7 @@ set(MSS_TEST_SOURCES
     test_database.cpp
     test_settings.cpp
     test_shortcut.cpp
+    test_pe_imports.cpp
     test_adaptive.cpp
     test_hwdec.cpp
     test_probe.cpp
@@ -31,6 +32,7 @@ set(MSS_TEST_SOURCES
     test_engine_guard.cpp)
 
 add_executable(mss_tests ${MSS_TEST_SOURCES} test_support.cpp)
+target_compile_definitions(mss_tests PRIVATE MSS_SOURCE_DIR="${CMAKE_SOURCE_DIR}")
 target_link_libraries(mss_tests PRIVATE mss_core)
 target_include_directories(mss_tests PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})
 mss_set_warnings(mss_tests)
