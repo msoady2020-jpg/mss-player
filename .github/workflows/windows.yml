@@ -282,12 +282,16 @@ jobs:
           $packagedFfmpeg = Join-Path $dist "ffmpeg.exe"
           if (-not (Test-Path $packagedFfmpeg)) { throw "ffmpeg.exe is missing from the package" }
           if (Test-Path (Join-Path $dist "ffprobe.exe")) { throw "ffprobe.exe should not be in the package" }
-          $header = ""
-          try {
-            $header = ((& $packagedFfmpeg -hide_banner -i $video) 2>&1 | Out-String)
-          } catch {
-            $header = "$_"
-          }
+          # ffmpeg writes its header to stderr and exits 1 when there is no
+          # output file, so capture it through cmd instead of fighting
+          # PowerShell's native-command error handling.
+          $headerFile = Join-Path $shots "packaged-ffmpeg.txt"
+          if (Test-Path $headerFile) { Remove-Item $headerFile -Force }
+          $previous = $ErrorActionPreference
+          $ErrorActionPreference = "Continue"
+          cmd /c "`"$packagedFfmpeg`" -hide_banner -i `"$video`" > `"$headerFile`" 2>&1"
+          $ErrorActionPreference = $previous
+          $header = if (Test-Path $headerFile) { Get-Content $headerFile -Raw } else { "" }
           if ($header -notmatch "Stream #") {
             Write-Host $header
             throw "the packaged ffmpeg.exe did not print a stream header"
