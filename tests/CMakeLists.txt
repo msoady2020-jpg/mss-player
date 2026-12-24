@@ -26,7 +26,8 @@ set(MSS_TEST_SOURCES
     test_bookmarks.cpp
     test_rescue_remote.cpp
     test_i18n.cpp
-    test_playback_model.cpp)
+    test_playback_model.cpp
+    test_engine_guard.cpp)
 
 add_executable(mss_tests ${MSS_TEST_SOURCES} test_support.cpp)
 target_link_libraries(mss_tests PRIVATE mss_core)

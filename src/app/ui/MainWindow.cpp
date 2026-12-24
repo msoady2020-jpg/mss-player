@@ -233,6 +233,13 @@ void MainWindow::buildUi() {
     toasts_ = new ToastHost(root_);
     toasts_->raise();
 
+    // No mpv-2.dll means no playback at all. Say it on screen at startup instead
+    // of failing quietly the first time a file is opened.
+    if (!app_.engine().isAvailable()) {
+        toasts_->showToast(app_.text("engineMissing"), app_.text("engineMissingBody"), true, 12000);
+        mss::diag::note("engine: libmpv missing at startup - playback is disabled");
+    }
+
     setCentralWidget(root_);
     setPage(0);
     updateHeader();

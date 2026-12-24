@@ -72,19 +72,29 @@ struct MpvEngine::Impl {
     std::string lastError;
     bool softwareFallbackApplied = false;
 
+    // Every read below goes through a pointer that is null when libmpv never
+    // loaded: calling it is a jump to address 0, which is exactly how the app
+    // died on a machine without mpv-2.dll. Nothing here may run unless the
+    // handle and the library are both there.
+    bool ready() const { return mpv != nullptr && MpvLibrary::instance().loaded(); }
+
     bool getDouble(const char* name, double& out) const {
+        if (!ready()) return false;
         return MpvLibrary::instance().getProperty(mpv, name, MPV_FORMAT_DOUBLE, &out) >= 0;
     }
     bool getFlag(const char* name, bool& out) const {
+        if (!ready()) return false;
         int flag = 0;
         if (MpvLibrary::instance().getProperty(mpv, name, MPV_FORMAT_FLAG, &flag) < 0) return false;
         out = flag != 0;
         return true;
     }
     bool getInt64(const char* name, int64_t& out) const {
+        if (!ready()) return false;
         return MpvLibrary::instance().getProperty(mpv, name, MPV_FORMAT_INT64, &out) >= 0;
     }
     std::string getString(const char* name) const {
+        if (!ready()) return {};
         char* value = MpvLibrary::instance().getPropertyString(mpv, name);
         if (!value) return {};
         std::string out(value);
@@ -118,6 +128,7 @@ struct MpvEngine::Impl {
     }
 
     void readTracks() {
+        if (!ready()) return;
         std::vector<TrackInfo> parsed;
         mpv_node node{};
         if (MpvLibrary::instance().getProperty(mpv, "track-list", MPV_FORMAT_NODE, &node) >= 0) {
@@ -167,6 +178,7 @@ struct MpvEngine::Impl {
     }
 
     void readChapters() {
+        if (!ready()) return;
         std::vector<Chapter> parsed;
         mpv_node node{};
         if (MpvLibrary::instance().getProperty(mpv, "chapter-list", MPV_FORMAT_NODE, &node) >= 0) {
@@ -371,6 +383,7 @@ struct MpvEngine::Impl {
     }
 
     void observe(const char* name, mpv_format format, uint64_t id) {
+        if (!ready()) return;
         MpvLibrary::instance().observeProperty(mpv, id, name, format);
     }
 };
