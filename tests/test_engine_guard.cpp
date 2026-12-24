@@ -60,3 +60,27 @@ TEST(opening_a_file_without_an_engine_returns_an_error) {
     CHECK(!error.empty());
     CHECK(engine.snapshot().path.empty());
 }
+
+TEST(initialize_without_a_loadable_library_fails_cleanly) {
+    // This is the user's machine: mpv-2.dll is not beside the exe, so
+    // LoadLibrary fails with error 126 and every mpv_* pointer stays null.
+    MpvEngine engine;
+    EngineConfig config;
+    std::string error;
+    const bool initialized = engine.initialize(config, error);
+    if (initialized) {
+        // A machine that does have libmpv proves nothing here; leave it clean.
+        engine.shutdown();
+        return;
+    }
+    CHECK(!error.empty());
+    CHECK(!engine.isAvailable());
+    std::string openError;
+    CHECK(!engine.open("D:/MSS Player/New folderفيديوهات/clip.mp4", 0.0, openError));
+    CHECK(!openError.empty());
+    CHECK(engine.snapshot().positionSec == 0.0);
+    CHECK(engine.tracks().empty());
+    engine.play();
+    engine.setVolume(1.2);
+    engine.stop();
+}

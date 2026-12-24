@@ -92,7 +92,10 @@ Copy-Item $exe (Join-Path $OutDir "mss-player.exe") -Force
 $mpvDll = Get-ChildItem -Path $MpvDir -Filter "*.dll" -Recurse -ErrorAction SilentlyContinue |
     Where-Object { $_.Name -in @("mpv-2.dll", "libmpv-2.dll") } | Select-Object -First 1
 if (-not $mpvDll) { throw "libmpv runtime DLL (mpv-2.dll / libmpv-2.dll) not found in $MpvDir." }
-Copy-Item $mpvDll.FullName (Join-Path $OutDir "mpv-2.dll") -Force
+# Ship it under the name the upstream dev archive uses, which is also the name
+# on the user's machine. The app searches mpv-2.dll, libmpv-2.dll, mpv-1.dll
+# and libmpv.dll, so either name loads; only one copy is needed.
+Copy-Item $mpvDll.FullName (Join-Path $OutDir "libmpv-2.dll") -Force
 
 # FFmpeg helper (optional but needed for probing, thumbnails and the toolbox).
 # Only ffmpeg.exe ships: it prints the same container and stream header that
@@ -147,7 +150,7 @@ Copy-Item "README.md" (Join-Path $OutDir "README.md") -Force -ErrorAction Silent
 
 # ---- verification: nothing may be missing ------------------------------
 $required = @(
-    "mss-player.exe", "qt.conf", "mpv-2.dll", "opengl32sw.dll",
+    "mss-player.exe", "qt.conf", "libmpv-2.dll", "opengl32sw.dll",
     "Qt6Core.dll", "Qt6Gui.dll", "Qt6Widgets.dll", "Qt6OpenGLWidgets.dll", "Qt6Svg.dll",
     "vcruntime140.dll", "vcruntime140_1.dll", "msvcp140.dll",
     "plugins\platforms\qwindows.dll"
