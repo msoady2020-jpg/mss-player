@@ -31,6 +31,8 @@ set(MSS_APP_SOURCES
     src/app/net/DlnaClient.h
     src/app/platform/PlatformInfo.cpp
     src/app/platform/PlatformInfo.h
+    src/app/platform/FileAssociationWriter.cpp
+    src/app/platform/FileAssociationWriter.h
     resources/resources.qrc)
 
 add_executable(mss-player ${MSS_APP_SOURCES})

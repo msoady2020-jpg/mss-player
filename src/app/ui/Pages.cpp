@@ -677,6 +677,78 @@ QWidget* SettingsPage::buildPlayback() {
     passthroughHint->setStyleSheet(QStringLiteral("color:%1;").arg(Theme::hex(Theme::instance().colors().mut)));
     layout->addWidget(passthroughHint);
 
+    auto addSettingToggle = [&](const char* labelKey, bool value, auto onChange, const char* hintKey) {
+        auto* toggle = new Toggle(value, page);
+        connect(toggle, &QPushButton::toggled, this, [this, onChange](bool on) {
+            onChange(on);
+            app_.saveSettings();
+        });
+        layout->addWidget(row(app_.text(labelKey), toggle, page));
+        if (hintKey) {
+            auto* hint = new QLabel(app_.text(hintKey), page);
+            hint->setWordWrap(true);
+            hint->setFont(Theme::instance().uiFont(10));
+            hint->setStyleSheet(QStringLiteral("color:%1;").arg(Theme::hex(Theme::instance().colors().mut)));
+            layout->addWidget(hint);
+        }
+    };
+
+    addSettingToggle("volumeBoost", app_.settings().boostQuiet,
+                     [this](bool on) {
+                         app_.settings().boostQuiet = on;
+                         app_.applyAudioSettings();
+                     },
+                     "volumeBoostHint");
+    addSettingToggle("nightMode", app_.settings().nightMode,
+                     [this](bool on) {
+                         app_.settings().nightMode = on;
+                         app_.applyAudioSettings();
+                     },
+                     "nightModeHint");
+
+    auto* clipWarn = new QLabel(app_.text("volumeWarn"), page);
+    clipWarn->setWordWrap(true);
+    clipWarn->setFont(Theme::instance().uiFont(10));
+    clipWarn->setStyleSheet(QStringLiteral("color:%1;").arg(Theme::hex(Theme::instance().colors().amber)));
+    layout->addWidget(clipWarn);
+
+    addSettingToggle("rememberPerFile", app_.settings().rememberPerFile,
+                     [this](bool on) {
+                         app_.settings().rememberPerFile = on;
+                         if (!on) {
+                             app_.settings().perFile.clear();
+                         }
+                     },
+                     "rememberPerFileHint");
+    addSettingToggle("alwaysOnTop", app_.settings().alwaysOnTop,
+                     [this](bool on) { app_.settings().alwaysOnTop = on; }, "alwaysOnTopHint");
+
+    auto* defaultButton = new Btn(app_.text("defaultPlayer"), Btn::Default, page);
+    auto* defaultStatus = new QLabel(page);
+    defaultStatus->setWordWrap(true);
+    defaultStatus->setFont(Theme::instance().uiFont(10));
+    defaultStatus->setStyleSheet(QStringLiteral("color:%1;").arg(Theme::hex(Theme::instance().colors().mut)));
+    connect(defaultButton, &QPushButton::clicked, this, [this, defaultStatus] {
+        std::string error;
+        if (!app_.registerFileAssociations(error)) {
+            defaultStatus->setText(app_.text("defaultPlayerFail").arg(QString::fromStdString(error)));
+            return;
+        }
+        std::string openError;
+        if (!app_.openDefaultAppsSettings(openError)) {
+            defaultStatus->setText(app_.text("defaultPlayerFail").arg(QString::fromStdString(openError)));
+            return;
+        }
+        defaultStatus->setText(app_.text("defaultPlayerDone"));
+    });
+    layout->addWidget(row(app_.text("defaultPlayer"), defaultButton, page));
+    auto* defaultHint = new QLabel(app_.text("defaultPlayerHint"), page);
+    defaultHint->setWordWrap(true);
+    defaultHint->setFont(Theme::instance().uiFont(10));
+    defaultHint->setStyleSheet(QStringLiteral("color:%1;").arg(Theme::hex(Theme::instance().colors().mut)));
+    layout->addWidget(defaultHint);
+    layout->addWidget(defaultStatus);
+
     auto* tone = new QComboBox(page);
     for (const char* mode : {"auto", "bt.2390", "mobius", "reinhard", "clip"}) {
         tone->addItem(QString::fromLatin1(mode));

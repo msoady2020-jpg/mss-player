@@ -1,5 +1,6 @@
 #include "ui/player/PlayerPage.h"
 
+#include <QComboBox>
 #include <QCoreApplication>
 #include <QFileDialog>
 #include <QFileInfo>
@@ -22,6 +23,7 @@
 #include "mss/adaptive/AdaptiveEngine.h"
 #include "mss/core/Fs.h"
 #include "mss/core/Str.h"
+#include "mss/media/AudioChain.h"
 #include "mss/media/HwDecPolicy.h"
 #include "mss/settings/Settings.h"
 #include "mss/core/Process.h"
@@ -214,6 +216,35 @@ PlayerPage::PlayerPage(app::Application& app, QWidget* parent) : QWidget(parent)
         }
     });
 
+    sleepTick_ = new QTimer(this);
+    sleepTick_->setInterval(1000);
+    connect(sleepTick_, &QTimer::timeout, this, [this] {
+        if (!sleepTimer_.active()) return;
+        sleepTimer_.tick(1.0);
+        updateSleepLabel();
+        if (!sleepTimer_.due()) return;
+        const auto action = sleepTimer_.action();
+        sleepTimer_.cancel();
+        sleepTick_->stop();
+        updateSleepLabel();
+        if (action == media::SleepAction::ShutDown) {
+            emit toastRequested(app_.text("sleepDone"), app_.text("sleepShuttingDown"), false);
+            app_.shutDownComputer();
+        } else if (action == media::SleepAction::SleepComputer) {
+            emit toastRequested(app_.text("sleepDone"), app_.text("sleepSuspending"), false);
+            app_.sleepComputer();
+        } else {
+            app_.engine().pause();
+            emit toastRequested(app_.text("sleepDone"), app_.text("sleepStopped"), false);
+        }
+    });
+    sleepTick_->start();
+
+    perFileSaveTimer_ = new QTimer(this);
+    perFileSaveTimer_->setSingleShot(true);
+    perFileSaveTimer_->setInterval(1200);
+    connect(perFileSaveTimer_, &QTimer::timeout, this, [this] { app_.saveSettings(); });
+
     hudTimer_ = new QTimer(this);
     hudTimer_->setSingleShot(true);
     hudTimer_->setInterval(kHudTimeoutMs);
@@ -289,6 +320,11 @@ void PlayerPage::buildUi() {
     pictureLabel_->setStyleSheet(QStringLiteral("color:%1;").arg(Theme::hex(Theme::instance().colors().amber)));
     pictureLabel_->hide();
     titleBox->addWidget(pictureLabel_);
+    sleepLabel_ = new QLabel(hudTop_);
+    sleepLabel_->setFont(Theme::instance().monoFont(9));
+    sleepLabel_->setStyleSheet(QStringLiteral("color:%1;").arg(Theme::hex(Theme::instance().colors().amber2)));
+    sleepLabel_->hide();
+    titleBox->addWidget(sleepLabel_);
     topLayout->addLayout(titleBox, 1);
 
     auto* offline = new QLabel(app_.text("offline"), hudTop_);
@@ -391,11 +427,17 @@ void PlayerPage::buildUi() {
     connect(muteBtn, &QToolButton::clicked, this, &PlayerPage::toggleMute);
     controls->addWidget(muteBtn);
     volumeSlider_ = new QSlider(Qt::Horizontal, hudBottom_);
-    volumeSlider_->setRange(0, 100);
-    volumeSlider_->setValue(static_cast<int>(app_.settings().volume * 100));
-    volumeSlider_->setFixedWidth(84);
+    volumeSlider_->setRange(0, 150);   // 100% is unity gain, 150% is a boost
+    volumeSlider_->setValue(media::volumePercent(app_.settings().volume));
+    volumeSlider_->setFixedWidth(96);
+    volumeSlider_->setToolTip(app_.text("volumeTooltip"));
     connect(volumeSlider_, &QSlider::valueChanged, this, [this](int value) { setVolume(value / 100.0); });
     controls->addWidget(volumeSlider_);
+    volumeWarn_ = new QLabel(app_.text("volumeWarnShort"), hudBottom_);
+    volumeWarn_->setFont(Theme::instance().monoFont(9));
+    volumeWarn_->setStyleSheet(QStringLiteral("color:%1;").arg(Theme::hex(Theme::instance().colors().amber)));
+    volumeWarn_->setVisible(media::clippingRisk(app_.settings().volume));
+    controls->addWidget(volumeWarn_);
 
     auto* speedBtn = new QPushButton(QStringLiteral("1.0×"), hudBottom_);
     speedBtn->setProperty("kind", "bare");
@@ -407,6 +449,7 @@ void PlayerPage::buildUi() {
             app_.engine().setSpeed(rate);
             app_.settings().speed = rate;
             speedBtn->setText(QStringLiteral("%1×").arg(rate));
+            queuePerFileSave();
         });
     }
     speedBtn->setMenu(speedMenu);
@@ -424,6 +467,12 @@ void PlayerPage::buildUi() {
     auto* infoBtn = new IconBtn(QStringLiteral("info"), app_.text("info"), 16, hudBottom_);
     connect(infoBtn, &QToolButton::clicked, this, [this] { showPanel(3); });
     controls->addWidget(infoBtn);
+    auto* sleepBtn = new IconBtn(QStringLiteral("clock"), app_.text("sleepTimer"), 16, hudBottom_);
+    connect(sleepBtn, &QToolButton::clicked, this, [this] { showPanel(4); });
+    controls->addWidget(sleepBtn);
+    auto* keysBtn = new IconBtn(QStringLiteral("keyboard"), app_.text("shortcutsTitle"), 16, hudBottom_);
+    connect(keysBtn, &QToolButton::clicked, this, [this] { showPanel(5); });
+    controls->addWidget(keysBtn);
     auto* compareBtn = new IconBtn(QStringLiteral("columns"), app_.text("compare"), 16, hudBottom_);
     connect(compareBtn, &QToolButton::clicked, this, &PlayerPage::startCompare);
     controls->addWidget(compareBtn);
@@ -508,6 +557,8 @@ QWidget* PlayerPage::buildQuickPanel() {
     panelStack_->addWidget(buildSubtitlePanel());
     panelStack_->addWidget(buildAudioPanel());
     panelStack_->addWidget(buildInfoPanel());
+    panelStack_->addWidget(buildSleepPanel());
+    panelStack_->addWidget(buildShortcutsPanel());
     layout->addWidget(panelStack_, 1);
     return panel;
 }
@@ -763,6 +814,159 @@ void PlayerPage::hidePanel() {
     if (panel_) panel_->hide();
 }
 
+QWidget* PlayerPage::buildSleepPanel() {
+    auto* page = new QWidget(this);
+    auto* layout = new QVBoxLayout(page);
+    layout->setContentsMargins(0, 0, 0, 0);
+    layout->setSpacing(6);
+    layout->addWidget(new SectionHead(app_.text("sleepTimer"), app_.text("sleepHint")));
+
+    auto* status = new QLabel(page);
+    status->setFont(Theme::instance().monoFont(10));
+    status->setStyleSheet(QStringLiteral("color:%1;").arg(Theme::hex(Theme::instance().colors().amber)));
+    status->setWordWrap(true);
+    layout->addWidget(status);
+
+    auto* grid = new QGridLayout();
+    grid->setHorizontalSpacing(6);
+    grid->setVerticalSpacing(6);
+    int index = 0;
+    for (const int minutes : {15, 30, 45, 60, 90, 120}) {
+        auto* button = new Btn(QStringLiteral("%1 %2").arg(minutes).arg(app_.text("minutes")), Btn::Bare, page);
+        connect(button, &QPushButton::clicked, this, [this, minutes] { startSleepTimer(minutes); });
+        grid->addWidget(button, index / 3, index % 3);
+        ++index;
+    }
+    layout->addLayout(grid);
+
+    auto* actionLabel = new QLabel(app_.text("sleepAction"), page);
+    actionLabel->setFont(Theme::instance().uiFont(11));
+    layout->addWidget(actionLabel);
+    sleepActionBox_ = new QComboBox(page);
+    sleepActionBox_->addItem(app_.text("sleepStop"), static_cast<int>(media::SleepAction::StopPlayback));
+    sleepActionBox_->addItem(app_.text("sleepSleep"), static_cast<int>(media::SleepAction::SleepComputer));
+    sleepActionBox_->addItem(app_.text("sleepShutdown"), static_cast<int>(media::SleepAction::ShutDown));
+    const auto stored = app_.settings().sleepAction;
+    const auto storedAction = stored == "sleep" ? media::SleepAction::SleepComputer
+                              : stored == "shutdown" ? media::SleepAction::ShutDown
+                                                     : media::SleepAction::StopPlayback;
+    sleepActionBox_->setCurrentIndex(std::max(0, sleepActionBox_->findData(static_cast<int>(storedAction))));
+    connect(sleepActionBox_, &QComboBox::currentIndexChanged, this, [this] {
+        const auto action = static_cast<media::SleepAction>(sleepActionBox_->currentData().toInt());
+        app_.settings().sleepAction = action == media::SleepAction::SleepComputer ? "sleep"
+                                       : action == media::SleepAction::ShutDown ? "shutdown"
+                                                                                : "stop";
+        app_.saveSettings();
+    });
+    layout->addWidget(sleepActionBox_);
+
+    auto* cancel = new Btn(app_.text("sleepCancel"), Btn::Bare, page);
+    connect(cancel, &QPushButton::clicked, this, [this] { cancelSleepTimer(); });
+    layout->addWidget(cancel);
+
+    auto* note = new QLabel(app_.text("sleepNote"), page);
+    note->setWordWrap(true);
+    note->setFont(Theme::instance().uiFont(10));
+    note->setStyleSheet(QStringLiteral("color:%1;").arg(Theme::hex(Theme::instance().colors().mut)));
+    layout->addWidget(note);
+    layout->addStretch(1);
+
+    sleepPanelStatus_ = status;
+    updateSleepLabel();
+    return page;
+}
+
+QWidget* PlayerPage::buildShortcutsPanel() {
+    auto* page = new QWidget(this);
+    auto* layout = new QVBoxLayout(page);
+    layout->setContentsMargins(0, 0, 0, 0);
+    layout->setSpacing(4);
+    layout->addWidget(new SectionHead(app_.text("shortcutsTitle"), app_.text("shortcutsHint2")));
+
+    auto* grid = new QGridLayout();
+    grid->setHorizontalSpacing(10);
+    grid->setVerticalSpacing(3);
+    int row = 0;
+    for (const auto& action : Settings::shortcutActions()) {
+        const std::string keys = app_.settings().shortcutFor(action);
+        if (keys.empty()) continue;
+        auto* label = new QLabel(app_.text(("key_" + action).c_str()), page);
+        label->setFont(Theme::instance().uiFont(11));
+        label->setStyleSheet(QStringLiteral("color:%1;").arg(Theme::hex(Theme::instance().colors().txt)));
+        auto* value = new QLabel(QString::fromStdString(keys), page);
+        value->setFont(Theme::instance().monoFont(10));
+        value->setStyleSheet(QStringLiteral("color:%1;").arg(Theme::hex(Theme::instance().colors().amber)));
+        grid->addWidget(label, row, 0);
+        grid->addWidget(value, row, 1);
+        ++row;
+    }
+    layout->addLayout(grid);
+    auto* note = new QLabel(app_.text("shortcutsHint"), page);
+    note->setWordWrap(true);
+    note->setFont(Theme::instance().uiFont(10));
+    note->setStyleSheet(QStringLiteral("color:%1;").arg(Theme::hex(Theme::instance().colors().mut)));
+    layout->addWidget(note);
+    layout->addStretch(1);
+    return page;
+}
+
+void PlayerPage::startSleepTimer(int minutes) {
+    const auto action = static_cast<media::SleepAction>(
+        sleepActionBox_ ? sleepActionBox_->currentData().toInt() : static_cast<int>(media::SleepAction::StopPlayback));
+    sleepTimer_.start(minutes, action);
+    app_.settings().sleepTimerMinutes = media::SleepTimer::clampMinutes(minutes);
+    app_.saveSettings();
+    if (sleepTick_ && !sleepTick_->isActive()) sleepTick_->start();
+    updateSleepLabel();
+    emit toastRequested(app_.text("sleepTimer"), sleepTimer_.countdown(), false);
+}
+
+void PlayerPage::cancelSleepTimer() {
+    sleepTimer_.cancel();
+    app_.settings().sleepTimerMinutes = 0;
+    app_.saveSettings();
+    updateSleepLabel();
+}
+
+void PlayerPage::updateSleepLabel() {
+    const bool active = sleepTimer_.active();
+    if (sleepLabel_) {
+        sleepLabel_->setText(active ? app_.text("sleepLeft").arg(sleepTimer_.countdown()) : QString());
+        sleepLabel_->setVisible(active);
+    }
+    if (sleepPanelStatus_) {
+        sleepPanelStatus_->setText(active ? app_.text("sleepLeft").arg(sleepTimer_.countdown())
+                                          : app_.text("sleepOff"));
+    }
+}
+
+void PlayerPage::applyPerFileState(const QString& path) {
+    if (!app_.settings().rememberPerFile) return;
+    const auto stored = app_.settings().perFile.get(path.toStdString());
+    if (!stored) return;
+    if (stored->hasVolume) {
+        app_.settings().volume = media::clampVolume(stored->volume);
+        app_.engine().setVolume(app_.settings().volume);
+        if (volumeSlider_) volumeSlider_->setValue(media::volumePercent(app_.settings().volume));
+        if (volumeWarn_) volumeWarn_->setVisible(media::clippingRisk(app_.settings().volume));
+    }
+    if (stored->hasSpeed) {
+        app_.settings().speed = stored->speed;
+        app_.engine().setSpeed(stored->speed);
+    }
+}
+
+void PlayerPage::queuePerFileSave() {
+    if (!app_.settings().rememberPerFile || currentPath_.isEmpty()) return;
+    FilePlaybackState state;
+    state.volume = app_.settings().volume;
+    state.speed = app_.settings().speed;
+    state.hasVolume = true;
+    state.hasSpeed = true;
+    app_.settings().perFile.set(currentPath_.toStdString(), state);
+    if (perFileSaveTimer_) perFileSaveTimer_->start();
+}
+
 void PlayerPage::refreshAutoPicture(const QString& path) {
     const auto mode = app_.settings().autoUpscale;
     autoPicture_ = media::PictureDecision{};
@@ -927,6 +1131,7 @@ void PlayerPage::playPath(const QString& path, double startPosition) {
     engine->setHwDec(settings.hwdec);
     engine->setVolume(settings.volume);
     engine->setMuted(settings.muted);
+    applyPerFileState(path);
     engine->setSubtitleDelay(settings.subtitle.delaySec);
     app_.applyAudioSettings();
     subtitleDelay_ = settings.subtitle.delaySec;
@@ -978,13 +1183,30 @@ void PlayerPage::seekTo(double seconds) {
 
 void PlayerPage::stepFrame(int direction) { app_.engine().stepFrame(direction); }
 
+void PlayerPage::showInfoPanel() { showPanel(3); }
+
+void PlayerPage::showSleepPanel() { showPanel(4); }
+
+void PlayerPage::showShortcutsPanel() { showPanel(5); }
+
+void PlayerPage::nudgeSpeed(double delta) {
+    const double rate = std::clamp(app_.settings().speed + delta, 0.25, 4.0);
+    app_.settings().speed = rate;
+    app_.engine().setSpeed(rate);
+    queuePerFileSave();
+    emit toastRequested(app_.text("speed"), QStringLiteral("%1×").arg(rate), false);
+}
+
 void PlayerPage::setVolume(double volume) {
-    app_.settings().volume = std::min(1.0, std::max(0.0, volume));
+    app_.settings().volume = media::clampVolume(volume);
     app_.engine().setVolume(app_.settings().volume);
     app_.engine().setMuted(false);
-    if (volumeSlider_ && std::abs(volumeSlider_->value() - static_cast<int>(volume * 100)) > 1) {
-        volumeSlider_->setValue(static_cast<int>(volume * 100));
-    }
+    const int percent = media::volumePercent(app_.settings().volume);
+    if (volumeSlider_ && std::abs(volumeSlider_->value() - percent) > 1) volumeSlider_->setValue(percent);
+    if (volumeWarn_) volumeWarn_->setVisible(media::clippingRisk(app_.settings().volume));
+    // The limiter has to follow the gain: it is part of the filter chain.
+    app_.applyAudioSettings();
+    queuePerFileSave();
 }
 
 void PlayerPage::toggleMute() {

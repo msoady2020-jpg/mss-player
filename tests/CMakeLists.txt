@@ -16,6 +16,10 @@ set(MSS_TEST_SOURCES
     test_plugins.cpp
     test_dlna.cpp
     test_picture_auto.cpp
+    test_audio_chain.cpp
+    test_sleep_timer.cpp
+    test_per_file_state.cpp
+    test_file_associations.cpp
     test_i18n.cpp
     test_playback_model.cpp)
 

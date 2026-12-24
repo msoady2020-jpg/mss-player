@@ -157,7 +157,7 @@ struct PictureSettings {
 };
 
 struct AudioSettings {
-    double volume = 0.9;
+    double volume = 1.0;
     bool muted = false;
     double speed = 1.0;
     double audioDelaySec = 0.0;
@@ -165,6 +165,11 @@ struct AudioSettings {
     double trebleDb = 0.0;    // -12..12
     bool normalize = false;
     bool dialogueBoost = false;
+    // Lift quiet files with dynamic normalization, and keep the signal from
+    // clipping above 100% with a limiter.
+    bool boostQuiet = false;
+    // One switch for watching at night: lift dialogue, cut the low end, tame peaks.
+    bool nightMode = false;
     // Bitstream the encoded track to the receiver instead of decoding it.
     bool passthrough = false;
     std::array<double, 10> eq{0, 0, 0, 0, 0, 0, 0, 0, 0, 0};  // -12..12 dB per band

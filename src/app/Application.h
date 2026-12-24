@@ -54,6 +54,14 @@ public:
     void refreshThumbnail(int64_t mediaId);
     void recordProgress(int64_t mediaId, double position, double duration);
 
+    // Windows integration: register the ProgIDs/capabilities for this executable
+    // and open the page where the user chooses the default app.
+    bool registerFileAssociations(std::string& error);
+    bool openDefaultAppsSettings(std::string& error);
+    // Sleep-timer actions.
+    void sleepComputer();
+    void shutDownComputer();
+
     void playMedia(int64_t mediaId);
     void playPath(const QString& path);
     void playQueue(const std::vector<PlaybackEntry>& queue, size_t index);

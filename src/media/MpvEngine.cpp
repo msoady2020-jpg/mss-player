@@ -14,6 +14,7 @@
 #include "mss/core/Fs.h"
 #include "mss/core/Log.h"
 #include "mss/core/Str.h"
+#include "mss/media/AudioChain.h"
 #include "mss/media/HwDecPolicy.h"
 #include "mss/media/MpvLibrary.h"
 
@@ -415,6 +416,8 @@ bool MpvEngine::initialize(const EngineConfig& config, std::string& error) {
     lib.setOptionString(impl_->mpv, "gpu-api", "auto");
     lib.setOptionString(impl_->mpv, "osd-level", "0");
     lib.setOptionString(impl_->mpv, "audio-normalize-downmix", "yes");
+    // 100% is unity gain; the slider may go to 150%, and mpv must not clamp it back.
+    lib.setOptionString(impl_->mpv, "volume-max", "150");
     if (!config.audioDevice.empty()) lib.setOptionString(impl_->mpv, "audio-device", config.audioDevice.c_str());
     if (!config.audioNormalize) lib.setOptionString(impl_->mpv, "af", "");
 
@@ -524,7 +527,7 @@ void MpvEngine::stepFrame(int direction) {
 
 void MpvEngine::setVolume(double volume) {
     char buffer[32];
-    std::snprintf(buffer, sizeof buffer, "%.2f", std::min(100.0, std::max(0.0, volume * 100.0)));
+    std::snprintf(buffer, sizeof buffer, "%.2f", clampVolume(volume) * 100.0);
     impl_->setString("volume", buffer);
 }
 
@@ -662,33 +665,16 @@ void MpvEngine::setAudioSettings(const AudioSettings& audio) {
     std::snprintf(buffer, sizeof buffer, "%.3f", audio.audioDelaySec);
     impl_->setString("audio-delay", buffer);
 
-    std::vector<std::string> filters;
-    static const double kFrequencies[10] = {31, 62, 125, 250, 500, 1000, 2000, 4000, 8000, 16000};
-    for (size_t i = 0; i < 10; ++i) {
-        if (std::fabs(audio.eq[i]) < 0.05) continue;
-        char band[96];
-        std::snprintf(band, sizeof band, "equalizer=f=%.0f:width_type=o:width=1:g=%.1f", kFrequencies[i], audio.eq[i]);
-        filters.emplace_back(band);
-    }
-    if (std::fabs(audio.bassDb) > 0.05) {
-        char band[64];
-        std::snprintf(band, sizeof band, "bass=g=%.1f", audio.bassDb);
-        filters.emplace_back(band);
-    }
-    if (std::fabs(audio.trebleDb) > 0.05) {
-        char band[64];
-        std::snprintf(band, sizeof band, "treble=g=%.1f", audio.trebleDb);
-        filters.emplace_back(band);
-    }
-    if (audio.dialogueBoost) filters.emplace_back("equalizer=f=2500:width_type=o:width=1:g=3");
-    if (audio.normalize) filters.emplace_back("dynaudnorm=f=250:g=15");
-
-    std::string chain;
-    for (const auto& filter : filters) {
-        if (!chain.empty()) chain.push_back(',');
-        chain += filter;
-    }
-    impl_->setString("af", chain);
+    AudioChainInput chainInput;
+    chainInput.eq = audio.eq;
+    chainInput.bassDb = audio.bassDb;
+    chainInput.trebleDb = audio.trebleDb;
+    chainInput.dialogueBoost = audio.dialogueBoost;
+    chainInput.normalize = audio.normalize;
+    chainInput.boostQuiet = audio.boostQuiet;
+    chainInput.nightMode = audio.nightMode;
+    chainInput.volume = audio.volume;
+    impl_->setString("af", buildAudioFilterChain(chainInput));
 }
 
 void MpvEngine::setHwDec(HwDecMode mode) {

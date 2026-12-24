@@ -1,5 +1,10 @@
 #include "Application.h"
 
+#include <QCoreApplication>
+#include <QDesktopServices>
+#include <QProcess>
+#include <QUrl>
+
 #include <QDateTime>
 #include <QRegularExpression>
 #include <QDir>
@@ -12,6 +17,8 @@
 #include "mss/core/Log.h"
 #include "mss/core/Str.h"
 #include "Diagnostics.h"
+#include "mss/platform/FileAssociations.h"
+#include "platform/FileAssociationWriter.h"
 #include "platform/PlatformInfo.h"
 
 namespace mss::app {
@@ -119,8 +126,48 @@ void Application::applyAudioSettings() {
     audio.trebleDb = s.trebleDb;
     audio.normalize = s.normalize;
     audio.dialogueBoost = s.dialogueBoost;
+    audio.boostQuiet = s.boostQuiet;
+    audio.nightMode = s.nightMode;
     audio.passthrough = s.audioPassthrough;
     engine_->setAudioSettings(audio);
+}
+
+bool Application::registerFileAssociations(std::string& error) {
+    const auto plan = platform::buildAssociationPlan(QCoreApplication::applicationFilePath().toStdString());
+    if (!platform::writeAssociations(plan, error)) return false;
+    diag::note("assoc: registered " + std::to_string(plan.entries.size()) + " registry values");
+    return true;
+}
+
+bool Application::openDefaultAppsSettings(std::string& error) {
+#ifdef Q_OS_WIN
+    if (QDesktopServices::openUrl(QUrl(QStringLiteral("ms-settings:defaultapps")))) return true;
+    error = "Windows did not open the default apps page.";
+    return false;
+#else
+    error = "The default apps page is a Windows feature.";
+    return false;
+#endif
+}
+
+void Application::sleepComputer() {
+#ifdef Q_OS_WIN
+    QProcess::startDetached(QStringLiteral("rundll32.exe"),
+                            {QStringLiteral("powrprof.dll,SetSuspendState"), QStringLiteral("0"), QStringLiteral("1"),
+                             QStringLiteral("0")});
+    diag::note("sleep: suspend requested");
+#else
+    diag::note("sleep: suspend is a Windows feature");
+#endif
+}
+
+void Application::shutDownComputer() {
+#ifdef Q_OS_WIN
+    QProcess::startDetached(QStringLiteral("shutdown"), {QStringLiteral("/s"), QStringLiteral("/t"), QStringLiteral("0")});
+    diag::note("sleep: shutdown requested");
+#else
+    diag::note("sleep: shutdown is a Windows feature");
+#endif
 }
 
 void Application::saveSettings() {

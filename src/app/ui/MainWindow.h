@@ -54,6 +54,7 @@ private:
     void exitPlayer();
     void applyLanguage();
     void applyCinema(bool enabled);
+    void applyAlwaysOnTop();
     void updateHeader();
 
     app::Application& app_;

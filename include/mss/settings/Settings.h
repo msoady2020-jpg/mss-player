@@ -9,6 +9,7 @@
 #include "mss/core/Json.h"
 #include "mss/core/Types.h"
 #include "mss/media/PictureAuto.h"
+#include "mss/settings/PerFileState.h"
 
 namespace mss {
 
@@ -63,9 +64,17 @@ struct Settings {
     double trebleDb = 0.0;
     bool normalize = false;
     bool dialogueBoost = false;
+    bool boostQuiet = false;
+    bool nightMode = false;
     bool audioPassthrough = false;
     double audioDelaySec = 0.0;
-    double volume = 0.9;
+    double volume = 1.0;   // 0..1.5, 100% is the natural maximum
+    // Remember volume and speed per file, and keep the mini player above other windows.
+    bool rememberPerFile = true;
+    bool alwaysOnTop = false;
+    int sleepTimerMinutes = 0;
+    std::string sleepAction = "stop";   // stop | sleep | shutdown
+    PerFileStore perFile;
     bool muted = false;
     double speed = 1.0;
     RepeatMode repeat = RepeatMode::Off;

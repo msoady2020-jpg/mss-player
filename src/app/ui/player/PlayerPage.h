@@ -7,7 +7,9 @@
 #include "mss/core/Types.h"
 #include "mss/media/IPlayerEngine.h"
 #include "mss/media/PictureAuto.h"
+#include "mss/media/SleepTimer.h"
 
+class QComboBox;
 class QLabel;
 class QPushButton;
 class QSlider;
@@ -66,6 +68,10 @@ public:
     void takeScreenshot();
     void toggleAbLoop();
     void startCompare();
+    void showInfoPanel();
+    void showSleepPanel();
+    void showShortcutsPanel();
+    void nudgeSpeed(double delta);
     void toggleCinema();
     void setCinema(bool enabled);
     void setCompact(bool compact);
@@ -108,6 +114,15 @@ private:
     // Reads the file's resolution and decides whether to upscale or sharpen it.
     void refreshAutoPicture(const QString& path);
     void updatePictureLabel();
+    // Sleep timer: counts down once a second and stops playback (or the machine).
+    QWidget* buildSleepPanel();
+    QWidget* buildShortcutsPanel();
+    void startSleepTimer(int minutes);
+    void cancelSleepTimer();
+    void updateSleepLabel();
+    // Per-file volume/speed: restored on open, saved with a short debounce.
+    void applyPerFileState(const QString& path);
+    void queuePerFileSave();
     void applySubtitleStyle();
     void updateContentRect();
     // The video surface is created on demand: a QOpenGLWidget forces a graphics
@@ -137,6 +152,13 @@ private:
     QLabel* metaLabel_ = nullptr;
     QLabel* pictureLabel_ = nullptr;
     media::PictureDecision autoPicture_;
+    media::SleepTimer sleepTimer_;
+    QLabel* sleepLabel_ = nullptr;
+    QLabel* volumeWarn_ = nullptr;
+    QLabel* sleepPanelStatus_ = nullptr;
+    QTimer* sleepTick_ = nullptr;
+    QTimer* perFileSaveTimer_ = nullptr;
+    QComboBox* sleepActionBox_ = nullptr;
     QLabel* timeLabel_ = nullptr;
     QLabel* durationLabel_ = nullptr;
     QLabel* errorLabel_ = nullptr;

@@ -12,7 +12,7 @@ TEST(settings_defaults_match_reference) {
     CHECK(settings.uiMode == UiMode::Advanced);
     CHECK(settings.perfMode == PerfMode::Balanced);
     CHECK(settings.hwdec == HwDecMode::AutoSafe);
-    CHECK_NEAR(settings.volume, 0.9, 1e-9);
+    CHECK_NEAR(settings.volume, 1.0, 1e-9);
     CHECK(settings.autoResume);
     CHECK(settings.autoplayNext);
     CHECK_EQ(settings.subtitle.size, 42);
@@ -58,7 +58,7 @@ TEST(settings_clamps_untrusted_values) {
     })");
     CHECK(parsed.ok());
     const Settings settings = Settings::fromJson(parsed.value());
-    CHECK_NEAR(settings.volume, 1.0, 1e-9);
+    CHECK_NEAR(settings.volume, 1.5, 1e-9);
     CHECK_NEAR(settings.speed, 4.0, 1e-9);
     CHECK_NEAR(settings.zoom, 0.5, 1e-9);
     CHECK_NEAR(settings.effects.sharpen.value, 100.0, 1e-9);
@@ -74,10 +74,10 @@ TEST(settings_clamps_untrusted_values) {
 TEST(settings_garbage_input_keeps_defaults) {
     const Settings fromArray = Settings::fromJson(JsonValue::array());
     CHECK(fromArray.language == Language::English);
-    CHECK_NEAR(fromArray.volume, 0.9, 1e-9);
+    CHECK_NEAR(fromArray.volume, 1.0, 1e-9);
 
     const Settings fromString = Settings::fromJson(JsonValue("nonsense"));
-    CHECK_NEAR(fromString.volume, 0.9, 1e-9);
+    CHECK_NEAR(fromString.volume, 1.0, 1e-9);
 }
 
 TEST(settings_store_roundtrip_file) {
@@ -110,7 +110,7 @@ TEST(settings_store_corrupt_file_uses_defaults) {
     std::string error;
     CHECK(!store.load(&error));
     CHECK(!error.empty());
-    CHECK_NEAR(store.settings().volume, 0.9, 1e-9);
+    CHECK_NEAR(store.settings().volume, 1.0, 1e-9);
 }
 
 TEST(settings_mode_names) {

@@ -49,6 +49,7 @@ file(GLOB_RECURSE MSS_CORE_SOURCES CONFIGURE_DEPENDS
     src/library/*.cpp
     src/adaptive/*.cpp
     src/settings/*.cpp
+    src/platform/*.cpp
     src/plugins/*.cpp)
 
 add_library(mss_core STATIC ${MSS_CORE_SOURCES})

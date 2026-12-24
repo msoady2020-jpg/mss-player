@@ -238,6 +238,29 @@ void MainWindow::buildShortcuts() {
     add(settings.shortcutFor("next").c_str(), [this] { if (player_) player_->seekBy(30.0); });
     add(settings.shortcutFor("frameBack").c_str(), [this] { if (player_) player_->stepFrame(-1); });
     add(settings.shortcutFor("frameFwd").c_str(), [this] { if (player_) player_->stepFrame(1); });
+    add(settings.shortcutFor("speedUp").c_str(), [this] { if (player_) player_->nudgeSpeed(0.25); });
+    add(settings.shortcutFor("speedDown").c_str(), [this] { if (player_) player_->nudgeSpeed(-0.25); });
+    add(settings.shortcutFor("cycleSubs").c_str(), [this] { if (player_) player_->cycleSubtitleTrack(); });
+    add(settings.shortcutFor("cycleAudio").c_str(), [this] { if (player_) player_->cycleAudioTrack(); });
+    add(settings.shortcutFor("compare").c_str(), [this] { if (player_) player_->startCompare(); });
+    add(settings.shortcutFor("info").c_str(), [this] { if (player_) player_->showInfoPanel(); });
+    add(settings.shortcutFor("open").c_str(), [this] { openFile(); });
+    add(settings.shortcutFor("sleep").c_str(), [this] { if (player_) player_->showSleepPanel(); });
+    add(settings.shortcutFor("shortcuts").c_str(), [this] { if (player_) player_->showShortcutsPanel(); });
+    add(settings.shortcutFor("nightMode").c_str(), [this] {
+        app_.settings().nightMode = !app_.settings().nightMode;
+        app_.applyAudioSettings();
+        app_.saveSettings();
+        toasts_->showToast(app_.text("nightMode"), app_.settings().nightMode ? app_.text("on") : app_.text("off"),
+                           false, 2200);
+    });
+    add(settings.shortcutFor("alwaysOnTop").c_str(), [this] {
+        app_.settings().alwaysOnTop = !app_.settings().alwaysOnTop;
+        app_.saveSettings();
+        applyAlwaysOnTop();
+        toasts_->showToast(app_.text("alwaysOnTop"), app_.settings().alwaysOnTop ? app_.text("on") : app_.text("off"),
+                           false, 2200);
+    });
     add(settings.shortcutFor("cycleSubs").c_str(), [this] { if (player_) player_->cycleSubtitleTrack(); });
     add(settings.shortcutFor("cycleAudio").c_str(), [this] { if (player_) player_->cycleAudioTrack(); });
     add(settings.shortcutFor("open").c_str(), [this] {
@@ -376,7 +399,9 @@ void MainWindow::toggleMiniPlayer() {
     mini_ = !mini_;
     if (mini_) {
         if (!miniWindow_) {
-            miniWindow_ = new QWidget(nullptr, Qt::Tool | Qt::FramelessWindowHint | Qt::WindowStaysOnTopHint);
+            Qt::WindowFlags flags = Qt::Tool | Qt::FramelessWindowHint;
+            if (app_.settings().alwaysOnTop) flags |= Qt::WindowStaysOnTopHint;
+            miniWindow_ = new QWidget(nullptr, flags);
             miniWindow_->setStyleSheet(Theme::instance().styleSheet());
             miniWindow_->resize(460, 280);
             auto* layout = new QVBoxLayout(miniWindow_);
@@ -401,6 +426,17 @@ void MainWindow::toggleMiniPlayer() {
         playerHost_->show();
         pages_->hide();
         player_->show();
+    }
+}
+
+void MainWindow::applyAlwaysOnTop() {
+    if (!miniWindow_) return;
+    const bool on = app_.settings().alwaysOnTop;
+    const bool wasVisible = miniWindow_->isVisible();
+    miniWindow_->setWindowFlag(Qt::WindowStaysOnTopHint, on);
+    if (wasVisible) {
+        miniWindow_->show();  // re-showing applies the new window flag
+        miniWindow_->raise();
     }
 }
 

@@ -41,6 +41,7 @@ const std::map<std::string, std::string>& Settings::defaultShortcuts() {
         {"open", "Ctrl+O"},       {"prev", "["},             {"next", "]"},          {"speedUp", "="},
         {"speedDown", "-"},       {"frameBack", ","},        {"frameFwd", "."},      {"ab", "A"},
         {"mini", "G"},            {"cinema", "C"},           {"cycleSubs", "V"},     {"cycleAudio", "U"},
+        {"sleep", "Z"},           {"nightMode", "N"},        {"alwaysOnTop", "Y"},   {"shortcuts", "?"},
     };
     return defaults;
 }
@@ -49,7 +50,8 @@ const std::vector<std::string>& Settings::shortcutActions() {
     static const std::vector<std::string> actions = {
         "playPause", "seekBack", "seekFwd", "volDown", "volUp", "mute", "fullscreen", "subs",
         "theatre", "compare", "info", "screenshot", "open", "prev", "next", "speedUp",
-        "speedDown", "frameBack", "frameFwd", "ab", "mini", "cinema", "cycleSubs", "cycleAudio"};
+        "speedDown", "frameBack", "frameFwd", "ab", "mini", "cinema", "cycleSubs", "cycleAudio",
+        "sleep", "nightMode", "alwaysOnTop", "shortcuts"};
     return actions;
 }
 
@@ -126,6 +128,22 @@ JsonValue Settings::toJson() const {
     audio["toneMapping"] = JsonValue(toneMapping);
     audio["upscaleShaders"] = JsonValue(upscaleShaders);
     audio["delay"] = JsonValue(audioDelaySec);
+    audio["boostQuiet"] = JsonValue(boostQuiet);
+    audio["nightMode"] = JsonValue(nightMode);
+    audio["rememberPerFile"] = JsonValue(rememberPerFile);
+    audio["alwaysOnTop"] = JsonValue(alwaysOnTop);
+    audio["sleepTimerMinutes"] = JsonValue(sleepTimerMinutes);
+    audio["sleepAction"] = JsonValue(sleepAction);
+    JsonValue perFileJson = JsonValue::object();
+    for (const auto& [filePath, state] : perFile.entries()) {
+        JsonValue entry = JsonValue::object();
+        entry["volume"] = JsonValue(state.volume);
+        entry["speed"] = JsonValue(state.speed);
+        entry["hasVolume"] = JsonValue(state.hasVolume);
+        entry["hasSpeed"] = JsonValue(state.hasSpeed);
+        perFileJson[filePath] = entry;
+    }
+    audio["perFile"] = perFileJson;
     root["audio"] = audio;
 
     JsonValue subtitles = JsonValue::object();
@@ -202,7 +220,7 @@ Settings Settings::fromJson(const JsonValue& json) {
         settings.fit = fitModeFromName(playback->stringAt("fit", "contain"));
         settings.zoom = clamp(playback->numberAt("zoom", 1.0), 0.5, 4.0);
         settings.picturePreset = playback->stringAt("preset", "natural");
-        settings.volume = clamp(playback->numberAt("volume", 0.9), 0.0, 1.0);
+        settings.volume = clamp(playback->numberAt("volume", 1.0), 0.0, 1.5);
         settings.muted = playback->boolAt("muted", false);
         settings.speed = clamp(playback->numberAt("speed", 1.0), 0.25, 4.0);
         const std::string repeat = playback->stringAt("repeat", "off");
@@ -238,6 +256,25 @@ Settings Settings::fromJson(const JsonValue& json) {
         settings.toneMapping = audio->stringAt("toneMapping", "auto");
         settings.upscaleShaders = audio->boolAt("upscaleShaders", false);
         settings.audioDelaySec = clamp(audio->numberAt("delay", 0.0), -10.0, 10.0);
+        settings.boostQuiet = audio->boolAt("boostQuiet", false);
+        settings.nightMode = audio->boolAt("nightMode", false);
+        settings.rememberPerFile = audio->boolAt("rememberPerFile", true);
+        settings.alwaysOnTop = audio->boolAt("alwaysOnTop", false);
+        settings.sleepTimerMinutes = clampInt(static_cast<int>(audio->numberAt("sleepTimerMinutes", 0)), 0, 1440);
+        const std::string sleepAction = audio->stringAt("sleepAction", "stop");
+        settings.sleepAction = sleepAction == "sleep" || sleepAction == "shutdown" ? sleepAction : "stop";
+        if (const JsonValue* perFile = audio->find("perFile"); perFile && perFile->isObject()) {
+            std::map<std::string, FilePlaybackState> entries;
+            for (const auto& [filePath, value] : perFile->members()) {
+                FilePlaybackState state;
+                state.volume = clamp(value.numberAt("volume", 1.0), 0.0, 1.5);
+                state.speed = clamp(value.numberAt("speed", 1.0), 0.1, 4.0);
+                state.hasVolume = value.boolAt("hasVolume", false);
+                state.hasSpeed = value.boolAt("hasSpeed", false);
+                if (!state.empty()) entries[filePath] = state;
+            }
+            settings.perFile.load(entries);
+        }
     }
 
     if (const JsonValue* subtitles = json.find("subtitles")) {
