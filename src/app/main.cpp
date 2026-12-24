@@ -150,6 +150,9 @@ int main(int argc, char** argv) {
     QCommandLineOption probeFile(QStringLiteral("probe"),
                                  QStringLiteral("Read a media file with the bundled probe and print the result"),
                                  QStringLiteral("file"));
+    QCommandLineOption workingDir(QStringLiteral("working-dir"),
+                                  QStringLiteral("Start with this working directory, the way Explorer does"),
+                                  QStringLiteral("dir"));
     QCommandLineOption probeOut(QStringLiteral("probe-out"),
                                 QStringLiteral("Also write the probe result to this file"),
                                 QStringLiteral("file"));
@@ -169,6 +172,7 @@ int main(int argc, char** argv) {
     parser.addOption(captureLibrary);
     parser.addOption(probeFile);
     parser.addOption(probeOut);
+    parser.addOption(workingDir);
     parser.process(app);
 
     mss::diag::note("qt: runtime " + QByteArray(qVersion()).toStdString() + " platform " +
@@ -184,6 +188,12 @@ int main(int argc, char** argv) {
     // C:\Windows\System32. Pin it to the executable's folder so anything that
     // resolves a relative path - ours or a library's - means the same thing on
     // every launch.
+    if (parser.isSet(workingDir)) {
+        // Only for the CI check that reproduces a double-click, where Windows
+        // starts the process in C:\Windows\System32.
+        QDir::setCurrent(parser.value(workingDir));
+        mss::diag::note("app: working directory forced to " + parser.value(workingDir).toStdString());
+    }
     const QString exeDir = QString::fromStdString(mss::fs::executableDir());
     if (!exeDir.isEmpty()) QDir::setCurrent(exeDir);
     mss::diag::note("app: working directory pinned to " + exeDir.toStdString());

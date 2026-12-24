@@ -1,5 +1,7 @@
 #include "Diagnostics.h"
 
+#include <algorithm>
+
 #include <cstdint>
 #include <cstdio>
 #include <cstdlib>
@@ -190,8 +192,16 @@ LONG WINAPI crashFilter(EXCEPTION_POINTERS* info) {
         TerminateProcess(GetCurrentProcess(), 3);
         return EXCEPTION_EXECUTE_HANDLER;
     }
+    // Print the exact files that exist, with the separators Explorer shows.
+    auto native = [](std::string path) {
+#if defined(_WIN32)
+        std::replace(path.begin(), path.end(), '/', '\\');
+#endif
+        return path;
+    };
     const std::string message = "MSS Player stopped unexpectedly.\n\n" + details +
-                                "\n\nThe details are saved in:\n" + crashPath() + "\n" + diagPath() +
+                                "\n\nThe details are saved in these two files:\n" + native(crashPath()) + "\n" +
+                                native(diagPath()) +
                                 "\n\nPlease send these two files back so the crash can be fixed.";
     MessageBoxA(nullptr, message.c_str(), "MSS Player", MB_ICONERROR | MB_OK | MB_SETFOREGROUND);
     TerminateProcess(GetCurrentProcess(), 3);

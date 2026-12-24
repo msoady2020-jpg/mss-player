@@ -224,6 +224,27 @@ jobs:
           $env:QT_OPENGL = "software"
           $play = Start-Process -FilePath $exe -ArgumentList "--self-test-play", $shots, "--capture-video", $video, "--software-gl", "--headless" `
             -WorkingDirectory $dist -PassThru
+          # The way Explorer starts the app when a video is double-clicked: the
+          # working directory is C:\Windows\System32, not the exe folder. Same
+          # check, second run - a crash here is the bug he hit.
+          $system32Shots = Join-Path $shots "from-system32"
+          New-Item -ItemType Directory -Force -Path $system32Shots | Out-Null
+          $env:QT_OPENGL = "software"
+          $play2 = Start-Process -FilePath $exe -ArgumentList "--self-test-play", $system32Shots, "--capture-video", $video, "--software-gl", "--headless", "--working-dir", "C:\\Windows\\System32" `
+            -WorkingDirectory "C:\\Windows\\System32" -PassThru
+          $exited2 = $play2.WaitForExit(180000)
+          if (-not $exited2) { Stop-Process -Id $play2.Id -Force -ErrorAction SilentlyContinue }
+          Remove-Item env:QT_OPENGL -ErrorAction SilentlyContinue
+          $system32Report = Join-Path $system32Shots "selftest.json"
+          if (-not (Test-Path $system32Report)) {
+            Write-Host "::warning::no selftest.json when started from C:\\Windows\\System32"
+          } else {
+            Get-Content $system32Report | Write-Host
+            $fromSystem32 = [bool](Get-Content $system32Report -Raw | ConvertFrom-Json).passed
+            if (-not $fromSystem32) { Write-Host "::warning::the playback check failed when started from C:\\Windows\\System32" }
+            Copy-Item $system32Report (Join-Path $shots "selftest-system32.json") -Force -ErrorAction SilentlyContinue
+          }
+
           $exited = $play.WaitForExit(180000)
           if (-not $exited) {
             # A process that lingers after the check is a note, not a verdict: the
