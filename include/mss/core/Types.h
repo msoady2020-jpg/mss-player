@@ -128,6 +128,9 @@ struct EngineConfig {
     std::string logLevel = "warn";
     bool preferHwdecForLowRes = false;   // let the adaptive engine decide
     bool osdSubtitles = false;           // subtitles are drawn by the UI layer
+    // "libmpv" renders into the Qt widget; "null" decodes without a surface,
+    // which is what a machine with no usable GPU needs for a playback check.
+    std::string videoOutput = "libmpv";
 };
 
 // Picture processing. Every field is optional and independently switchable, so

@@ -1305,6 +1305,7 @@ void PlayerPage::applySubtitleStyle() {
 }
 
 MpvVideoWidget* PlayerPage::ensureVideoWidget() {
+    if (app_.headless()) return nullptr;  // no surface to attach to
     if (video_) return video_;
     if (!videoHost_) return nullptr;
     auto* layout = qobject_cast<QVBoxLayout*>(videoHost_->layout());

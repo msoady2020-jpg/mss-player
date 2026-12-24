@@ -72,6 +72,13 @@ bool Application::initialize(const QStringList& arguments, QString& error) {
 
     engine_ = std::make_unique<media::MpvEngine>();
     EngineConfig config;
+    // A CI machine has no usable GPU: decode without a video surface so the
+    // timeline still moves and the checks mean something.
+    if (arguments.contains(QStringLiteral("--headless"))) {
+        config.videoOutput = "null";
+        headless_ = true;
+        logInfo("app", "engine: headless (vo=null)");
+    }
     config.hwdec = settings().hwdec;
     config.demuxerMaxBytes = settings().demuxerCacheMb * 1024 * 1024;
     std::string engineError;

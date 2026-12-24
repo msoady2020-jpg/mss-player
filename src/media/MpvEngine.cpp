@@ -395,7 +395,13 @@ bool MpvEngine::initialize(const EngineConfig& config, std::string& error) {
         return false;
     }
 
-    lib.setOptionString(impl_->mpv, "vo", "libmpv");
+    lib.setOptionString(impl_->mpv, "vo", config.videoOutput.c_str());
+    if (config.videoOutput == "null") {
+        // No display and no audio device on a CI runner: decode both streams and
+        // throw them away, the clock still runs.
+        lib.setOptionString(impl_->mpv, "ao", "null");
+        lib.setOptionString(impl_->mpv, "audio-display", "no");
+    }
     lib.setOptionString(impl_->mpv, "idle", "yes");
     lib.setOptionString(impl_->mpv, "keep-open", "yes");
     lib.setOptionString(impl_->mpv, "osc", "no");

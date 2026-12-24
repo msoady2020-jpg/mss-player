@@ -222,7 +222,7 @@ jobs:
 
           # Same software renderer the screenshot step uses: this runner has no GPU.
           $env:QT_OPENGL = "software"
-          $play = Start-Process -FilePath $exe -ArgumentList "--self-test-play", $shots, "--capture-video", $video, "--software-gl" `
+          $play = Start-Process -FilePath $exe -ArgumentList "--self-test-play", $shots, "--capture-video", $video, "--software-gl", "--headless" `
             -WorkingDirectory $dist -PassThru
           if (-not $play.WaitForExit(180000)) { Stop-Process -Id $play.Id -Force; throw "the playback check did not finish" }
           $report = Join-Path $shots "selftest.json"

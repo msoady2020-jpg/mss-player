@@ -113,6 +113,8 @@ int main(int argc, char** argv) {
                                   QStringLiteral("Draw with the bundled software OpenGL renderer"));
     QCommandLineOption selfTest(QStringLiteral("self-test"),
                                 QStringLiteral("Start, paint one frame, write the result and exit"));
+    QCommandLineOption headless(QStringLiteral("headless"),
+                                QStringLiteral("Decode without a video surface (machines with no GPU)"));
     QCommandLineOption selfTestPlay(QStringLiteral("self-test-play"),
                                     QStringLiteral("Scripted playback check; writes selftest.json in this folder"),
                                     QStringLiteral("dir"));
@@ -132,6 +134,7 @@ int main(int argc, char** argv) {
     parser.addOption(safeMode);
     parser.addOption(softwareGl);
     parser.addOption(selfTest);
+    parser.addOption(headless);
     parser.addOption(selfTestPlay);
     parser.addOption(selfTestVerify);
     parser.addOption(capture);

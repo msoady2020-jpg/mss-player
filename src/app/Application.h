@@ -44,6 +44,7 @@ public:
     [[nodiscard]] const adaptive::HardwareProfile& hardware() const { return hardware_; }
     [[nodiscard]] const AppPaths& paths() const { return paths_; }
     [[nodiscard]] bool portable() const { return paths_.portable; }
+    [[nodiscard]] bool headless() const { return headless_; }
 
     [[nodiscard]] QString text(const char* key) const;
     void setLanguage(Language language);
@@ -91,6 +92,7 @@ private:
     PlaybackModel playback_;
     adaptive::HardwareProfile hardware_;
     AppPaths paths_;
+    bool headless_ = false;
 };
 
 }  // namespace mss::app
