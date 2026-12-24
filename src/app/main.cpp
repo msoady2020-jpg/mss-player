@@ -74,12 +74,17 @@ void writeSelfTestResult(const QString& line) {
 }  // namespace
 
 int main(int argc, char** argv) {
+    // Scripted runs must never wait for someone to click a message box.
     bool unattended = false;
     for (int i = 1; i < argc; ++i) {
-        if (std::strcmp(argv[i], "--self-test") == 0) unattended = true;
+        const char* arg = argv[i];
+        if (std::strcmp(arg, "--self-test") == 0 || std::strcmp(arg, "--self-test-play") == 0 ||
+            std::strcmp(arg, "--self-test-verify") == 0 || std::strcmp(arg, "--capture") == 0 ||
+            std::strcmp(arg, "--mpv-probe") == 0) {
+            unattended = true;
+        }
     }
-    mss::diag::setSilent(unattended || parser.isSet(selfTestPlay) || parser.isSet(selfTestVerify) ||
-                         parser.isSet(capture) || parser.isSet(mpvProbe));
+    mss::diag::setSilent(unattended);
     mss::diag::install();
     prepareQtPaths();
 
