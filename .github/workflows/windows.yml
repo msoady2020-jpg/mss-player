@@ -245,6 +245,12 @@ jobs:
             Copy-Item $system32Report (Join-Path $shots "selftest-system32.json") -Force -ErrorAction SilentlyContinue
           }
 
+          # Publish what each run wrote before any later check can fail, so the
+          # evidence reaches the artifacts either way.
+          New-Item -ItemType Directory -Force -Path dist/screens | Out-Null
+          Get-ChildItem $shots -Filter "selftest*.json" -ErrorAction SilentlyContinue |
+            Copy-Item -Destination "dist/screens/" -Force -ErrorAction SilentlyContinue
+
           $exited = $play.WaitForExit(180000)
           if (-not $exited) {
             # A process that lingers after the check is a note, not a verdict: the
