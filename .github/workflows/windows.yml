@@ -333,18 +333,22 @@ jobs:
           if (Test-Path $probeJson) { Remove-Item $probeJson -Force }
           $savedPath = $env:PATH
           $env:PATH = "C:\Windows\System32;C:\Windows"
-          $env:QT_QPA_PLATFORM = "offscreen"
+          # The packaged folder ships only the windows platform plugin, so do not
+          # ask for offscreen here: a missing plugin is why the first attempts
+          # wrote nothing. Capture the output so a failure is readable.
+          $probeStdout = Join-Path $shots "probe-stdout.txt"
+          $probeStderr = Join-Path $shots "probe-stderr.txt"
           $probeProc = Start-Process -FilePath $exe -ArgumentList "--probe", $video, "--probe-out", $probeJson, "--headless" `
-            -WorkingDirectory $dist -PassThru -NoNewWindow
+            -WorkingDirectory $dist -PassThru -RedirectStandardOutput $probeStdout -RedirectStandardError $probeStderr
           if (-not $probeProc.WaitForExit(120000)) {
             Stop-Process -Id $probeProc.Id -Force -ErrorAction SilentlyContinue
             $env:PATH = $savedPath
-            Remove-Item env:QT_QPA_PLATFORM -ErrorAction SilentlyContinue
             throw "the app did not finish --probe within two minutes"
           }
-          Write-Host "probe exit: $($probeProc.ExitCode)"
           $env:PATH = $savedPath
-          Remove-Item env:QT_QPA_PLATFORM -ErrorAction SilentlyContinue
+          Write-Host "probe exit: $($probeProc.ExitCode)"
+          if (Test-Path $probeStdout) { Write-Host "probe stdout:"; Get-Content $probeStdout | Write-Host }
+          if (Test-Path $probeStderr) { Write-Host "probe stderr:"; Get-Content $probeStderr | Write-Host }
           if (-not (Test-Path $probeJson)) {
             Write-Host "::warning::the app wrote no probe.json"
           } else {
@@ -359,6 +363,8 @@ jobs:
             }
           }
           Copy-Item $probeJson "dist/screens/probe.json" -Force -ErrorAction SilentlyContinue
+          Copy-Item $probeStdout "dist/screens/probe-stdout.txt" -Force -ErrorAction SilentlyContinue
+          Copy-Item $probeStderr "dist/screens/probe-stderr.txt" -Force -ErrorAction SilentlyContinue
 
           New-Item -ItemType Directory -Force -Path dist/screens | Out-Null
           Copy-Item (Join-Path $shots "*.png") "dist/screens/" -Force
