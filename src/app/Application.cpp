@@ -36,7 +36,11 @@ Application& Application::instance() {
 }
 
 bool Application::initialize(const QStringList& arguments, QString& error) {
-    const bool portable = hasArg(arguments, QStringLiteral("--portable"));
+    // The package ships portable.txt next to the executable: that marker is what
+    // makes the build portable, so the settings travel with it instead of landing
+    // in %APPDATA% where the user would never find them.
+    const bool portable = hasArg(arguments, QStringLiteral("--portable")) ||
+                          fs::isRegularFile(fs::join(fs::executableDir(), "portable.txt"));
     paths_ = platform::resolvePaths(portable);
     hardware_ = adaptive::HardwareProbe::probe();
 
