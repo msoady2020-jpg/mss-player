@@ -107,10 +107,18 @@ void MpvVideoWidget::setupRenderContext() {
     // into nothing: audio plays and the picture never arrives. Inside
     // initializeGL the context is already current, so only switch when needed.
     const bool current = QOpenGLContext::currentContext() == context();
-    if (!current && !makeCurrent()) {
-        logError("video", "cannot make the widget's OpenGL context current; no render context");
-        setPlaceholderText(videoFailureText(QStringLiteral("the widget's OpenGL context could not be made current")));
-        return;
+    bool switched = false;
+    if (!current) {
+        // makeCurrent() returns void in Qt 6, so the only proof it worked is
+        // asking which context is current afterwards.
+        makeCurrent();
+        switched = QOpenGLContext::currentContext() == context();
+        if (!switched) {
+            logError("video", "cannot make the widget's OpenGL context current; no render context");
+            setPlaceholderText(
+                videoFailureText(QStringLiteral("the widget's OpenGL context could not be made current")));
+            return;
+        }
     }
 
     mpv_opengl_init_params glInit{};
@@ -125,7 +133,7 @@ void MpvVideoWidget::setupRenderContext() {
         {MPV_RENDER_PARAM_INVALID, nullptr},
     };
     const int rc = lib.renderContextCreate(&renderContext_, static_cast<mpv_handle*>(mpv_), params);
-    if (!current) doneCurrent();
+    if (switched) doneCurrent();
     if (rc < 0) {
         renderContext_ = nullptr;
         const std::string reason = lib.errorString(rc);
@@ -138,7 +146,7 @@ void MpvVideoWidget::setupRenderContext() {
     lib.renderContextSetUpdateCallback(renderContext_, &onMpvRenderUpdate, this);
     ready_ = true;
     logInfo("video", "mpv OpenGL render context ready (GL context " +
-                         std::string(current ? "already current" : "made current") + ")");
+                         std::string(switched ? "made current" : "already current") + ")");
 }
 
 void MpvVideoWidget::teardownRenderContext() {
