@@ -687,6 +687,39 @@ jobs:
           }
           exit 0
 
+      - name: Prove the zoom buttons on the picture, by tapping them
+        continue-on-error: false
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = "Continue"
+          $dist = (Resolve-Path "dist/portable").Path
+          $exe = Join-Path $dist "mss-player.exe"
+          $shots = Join-Path $PWD "shots"
+          $clip = Join-Path $shots "swap-360p.mp4"
+          $proof = Join-Path $shots "zoom"
+          New-Item -ItemType Directory -Force -Path $proof | Out-Null
+          $env:QT_OPENGL = "software"
+          $proc = Start-Process -FilePath $exe -ArgumentList "--zoom-proof", $proof, "--capture-video", $clip, "--software-gl" `
+            -WorkingDirectory $dist -PassThru
+          if (-not $proc.WaitForExit(45000)) { Stop-Process -Id $proc.Id -Force -ErrorAction SilentlyContinue }
+          Remove-Item env:QT_OPENGL -ErrorAction SilentlyContinue
+          foreach ($name in @("zoom-before.png", "zoom-after.png", "zoom.txt")) {
+            $path = Join-Path $proof $name
+            if (Test-Path $path) { Copy-Item $path "dist/screens/$name" -Force } else { throw "$name was not written - the zoom proof did not run" }
+          }
+          # The zoom must have changed, and the two captures must differ.
+          $before = Join-Path $proof "zoom-before.png"
+          $after = Join-Path $proof "zoom-after.png"
+          if ((Get-FileHash $before -Algorithm SHA256).Hash -eq (Get-FileHash $after -Algorithm SHA256).Hash) {
+            throw "the picture is identical before and after three taps - the zoom buttons did nothing"
+          }
+          $text = Get-Content (Join-Path $proof "zoom.txt") -Raw
+          if ($text -notmatch "after three taps 1 zoom ([0-9.]+)") { throw "zoom.txt has no final zoom value" }
+          $final = [double]$Matches[1]
+          if ($final -le 1.0) { throw "the zoom value after three taps is $final - the taps did not reach the picture" }
+          Write-Host "zoom reached $final by tapping, and the picture changed"
+          exit 0
+
       - name: Measure what each enhancement mode costs on the same clip
         continue-on-error: true
         shell: pwsh

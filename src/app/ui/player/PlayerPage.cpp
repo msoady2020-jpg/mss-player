@@ -98,8 +98,10 @@ protected:
         painter.setPen(QPen(amber, 2));
         painter.drawLine(splitX, 0, splitX, area.height());
         painter.setPen(QColor(240, 240, 240));
-        painter.drawText(QRect(10, 8, 120, 20), Qt::AlignLeft, QStringLiteral("BEFORE"));
-        painter.drawText(QRect(area.width() - 130, 8, 120, 20), Qt::AlignRight, QStringLiteral("AFTER"));
+        // Below the title band: at the top edge they collided with the window title
+        // and both became unreadable ("BEFOREswap-360p").
+        painter.drawText(QRect(10, 44, 140, 20), Qt::AlignLeft, QStringLiteral("BEFORE"));
+        painter.drawText(QRect(area.width() - 150, 44, 140, 20), Qt::AlignRight, QStringLiteral("AFTER"));
     }
 
     void mousePressEvent(QMouseEvent* event) override {
@@ -708,6 +710,7 @@ QWidget* PlayerPage::buildPicturePanel() {
     zoomRow->addWidget(zoomTitle);
     zoomRow->addStretch(1);
     auto* zoomOut = new Btn(QStringLiteral("−"), Btn::Bare, page);
+    zoomOut->setObjectName(QStringLiteral("zoomOut"));
     zoomOut->setFixedWidth(38);
     connect(zoomOut, &QPushButton::clicked, this, [this] { nudgeZoom(-0.1); });
     zoomRow->addWidget(zoomOut);
@@ -717,6 +720,7 @@ QWidget* PlayerPage::buildPicturePanel() {
     zoomLabel_->setFixedWidth(64);
     zoomRow->addWidget(zoomLabel_);
     auto* zoomIn = new Btn(QStringLiteral("+"), Btn::Bare, page);
+    zoomIn->setObjectName(QStringLiteral("zoomIn"));
     zoomIn->setFixedWidth(38);
     connect(zoomIn, &QPushButton::clicked, this, [this] { nudgeZoom(0.1); });
     zoomRow->addWidget(zoomIn);

@@ -52,6 +52,8 @@ public:
     // Holds one frame, captures it with and without the chain, and photographs
     // the wipe: a comparison is only evidence if both halves are the same frame.
     void runCompareProof(const QString& dir, const QString& videoPath);
+    // Drives the zoom buttons on the picture, because that is how he uses it.
+    void runZoomProof(const QString& dir, const QString& videoPath);
     void runAvsyncProof(const QString& dir, const QString& videoPath, int seconds, const QString& phase);
     void runStageCost(const QString& dir, const QString& videoPath, int seconds);
     void toggleFullscreen();

@@ -721,6 +721,55 @@ void MainWindow::runSelfTestVerify(const QString& dir) {
     QCoreApplication::exit(0);
 }
 
+// Zoom and pan are proved through the buttons on the picture, not through keys:
+// he taps, he does not type chords, so a proof that drives the keyboard would prove
+// something he will never do.
+void MainWindow::runZoomProof(const QString& dir, const QString& videoPath) {
+    QDir().mkpath(dir);
+    if (videoPath.isEmpty()) {
+        mss::diag::note("zoom-proof: no video given");
+        QCoreApplication::exit(2);
+        return;
+    }
+    const auto note = [dir](const std::string& line) {
+        mss::diag::note("zoom-proof: " + line);
+        QFile file(dir + "/zoom.txt");
+        if (file.open(QIODevice::Append | QIODevice::Text)) {
+            file.write(QString::fromStdString(line + "\n").toUtf8());
+            file.close();
+        }
+    };
+    openPath(videoPath);
+    QTimer::singleShot(2500, this, [this, note] {
+        if (!player_) return;
+        player_->seekTo(1.0);
+        if (!player_->isPlaying()) player_->togglePlayPause();
+        player_->showInfoPanel();  // the picture panel, where the zoom row lives
+        note("playing at " + std::to_string(player_->positionSeconds()) + " zoom " +
+             std::to_string(app_.settings().zoom));
+    });
+    QTimer::singleShot(4000, this, [this, dir, note] {
+        if (!player_) return;
+        const bool saved = grab().save(dir + "/zoom-before.png");
+        auto* zoomIn = player_->findChild<QPushButton*>(QStringLiteral("zoomIn"));
+        if (!zoomIn) {
+            note("no zoomIn button found - the tap path is missing");
+            QCoreApplication::exit(3);
+            return;
+        }
+        note(std::string("before ") + std::to_string(saved ? 1 : 0) + " zoom " + std::to_string(app_.settings().zoom));
+        zoomIn->click();
+        zoomIn->click();
+        zoomIn->click();
+    });
+    QTimer::singleShot(6000, this, [this, dir, note] {
+        const bool saved = grab().save(dir + "/zoom-after.png");
+        note(std::string("after three taps ") + std::to_string(saved ? 1 : 0) + " zoom " +
+             std::to_string(app_.settings().zoom));
+        QCoreApplication::exit(0);
+    });
+}
+
 void MainWindow::runCompareProof(const QString& dir, const QString& videoPath) {
     QDir().mkpath(dir);
     if (videoPath.isEmpty()) {

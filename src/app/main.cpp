@@ -175,6 +175,9 @@ int main(int argc, char** argv) {
     QCommandLineOption compareProof(QStringLiteral("compare-proof"),
                                     QStringLiteral("Run the before/after comparison on a paused frame and capture it"),
                                     QStringLiteral("dir"));
+    QCommandLineOption zoomProof(QStringLiteral("zoom-proof"),
+                                  QStringLiteral("Tap the zoom buttons on the picture and capture before and after"),
+                                  QStringLiteral("dir"));
     QCommandLineOption avsyncProof(QStringLiteral("avsync-proof"),
                                    QStringLiteral("Log mpv's avsync and frame counters over a playback, then exit"),
                                    QStringLiteral("dir"));
@@ -220,6 +223,7 @@ int main(int argc, char** argv) {
     parser.addOption(shaderSwapProof);
     parser.addOption(enhanceFpsProof);
     parser.addOption(compareProof);
+    parser.addOption(zoomProof);
     parser.addOption(avsyncProof);
     parser.addOption(avsyncSeconds);
     parser.addOption(avsyncPhase);
@@ -386,6 +390,11 @@ int main(int argc, char** argv) {
 
     if (parser.isSet(compareProof)) {
         window.runCompareProof(parser.value(compareProof), parser.value(captureVideo));
+        QTimer::singleShot(40000, &app, [&app] { app.exit(2); });
+    }
+
+    if (parser.isSet(zoomProof)) {
+        window.runZoomProof(parser.value(zoomProof), parser.value(captureVideo));
         QTimer::singleShot(40000, &app, [&app] { app.exit(2); });
     }
 
