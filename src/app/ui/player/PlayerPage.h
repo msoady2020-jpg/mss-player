@@ -1,5 +1,6 @@
 #pragma once
 
+#include <QStringList>
 #include <QWidget>
 
 #include <vector>
@@ -87,6 +88,18 @@ public:
     void setFillScreen(bool fill);
     // Used by the proof run: turn the enhancement stages on or off and apply
     // them through the same path the controls use.
+    // The Anime4K chain, embedded in the exe: written to a temp folder on demand
+    // and handed to mpv. Off unless the user turns the switch on.
+    QStringList materializeShaders();
+    void applyShaders();
+    void startShaderFpsWatch();
+    QStringList shaderPaths_;
+    bool shaderActive_ = false;
+    bool shaderCleared_ = false;
+    QTimer* shaderFpsTimer_ = nullptr;
+    int shaderFpsTicks_ = 0;
+    double shaderFpsSum_ = 0.0;
+    int shaderFpsSamples_ = 0;
     void setProofStages(int stages);
     void setEnhancementForProof(bool on);
     // The proof runs need a picture with nothing applied at all, which the

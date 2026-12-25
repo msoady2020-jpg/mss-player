@@ -10,6 +10,9 @@
 #include <QProcess>
 #include <QCoreApplication>
 #include <QCursor>
+#include <QFile>
+#include <cmath>
+#include <QDir>
 
 #include "mss/media/MpvLibrary.h"
 #include <QFileDialog>
@@ -24,6 +27,7 @@
 #include <QPushButton>
 #include <QRect>
 #include <QScreen>
+#include <QStandardPaths>
 #include <QSlider>
 #include <QStackedWidget>
 #include <QTimer>
@@ -1330,6 +1334,106 @@ void PlayerPage::applyPicture() {
     picture.zoom = app_.settings().zoom;
     picture.toneMapping = app_.settings().toneMapping;
     app_.engine().setPicture(picture);
+    applyShaders();
+}
+
+QStringList PlayerPage::materializeShaders() {
+    // The shaders live inside the exe, so a bare executable has the feature with
+    // nothing to install beside it - the folder-next-to-the-exe trap is the reason
+    // this feature was removed once already.
+    if (!shaderPaths_.isEmpty()) return shaderPaths_;
+    const QString dir = QStandardPaths::writableLocation(QStandardPaths::TempLocation) + QStringLiteral("/mss-shaders");
+    QDir().mkpath(dir);
+    const QStringList names{QStringLiteral("Anime4K_Clamp_Highlights.glsl"),
+                            QStringLiteral("Anime4K_Restore_CNN_M.glsl"),
+                            QStringLiteral("Anime4K_Upscale_CNN_x2_M.glsl")};
+    QStringList paths;
+    for (const QString& name : names) {
+        const QString target = dir + "/" + name;
+        QFile out(target);
+        if (!out.exists()) {
+            QFile in(":/shaders/" + name);
+            if (!in.open(QIODevice::ReadOnly)) {
+                mss::diag::note("shaders: embedded file missing " + name.toStdString());
+                return {};
+            }
+            const QByteArray bytes = in.readAll();
+            if (!out.open(QIODevice::WriteOnly) || out.write(bytes) != bytes.size()) {
+                mss::diag::note("shaders: could not write " + target.toStdString());
+                return {};
+            }
+            out.close();
+        }
+        paths << target;
+    }
+    shaderPaths_ = paths;
+    return paths;
+}
+
+void PlayerPage::applyShaders() {
+    const bool wanted = app_.settings().animeShaders;
+    // applyPicture() runs on every picture change; do not re-send the shader list
+    // (and re-log it) when nothing about it has changed.
+    if (!wanted && shaderCleared_) return;
+    if (wanted && shaderActive_) return;
+    if (!wanted) {
+        std::string applied;
+        app_.engine().setShaders(std::string(), applied);
+        shaderActive_ = false;
+        shaderCleared_ = true;
+        return;
+    }
+    const QStringList paths = materializeShaders();
+    if (paths.isEmpty()) {
+        shaderActive_ = false;
+        emit toastRequested(app_.text("animeShaders"), app_.text("animeShadersFailed"), true);
+        return;
+    }
+    const QString joined = paths.join(';');
+    std::string applied;
+    const bool kept = app_.engine().setShaders(joined.toStdString(), applied);
+    shaderActive_ = kept;
+    if (!kept) {
+        // The switch has to say what it did: a shader list mpv refused looks
+        // exactly like a shader that is running and doing nothing.
+        mss::diag::note("shaders: refused, applied '" + applied + "'");
+        emit toastRequested(app_.text("animeShaders"), app_.text("animeShadersRefused"), true);
+        return;
+    }
+    mss::diag::note("shaders: active, applied '" + applied + "'");
+    shaderCleared_ = false;
+    startShaderFpsWatch();
+}
+
+void PlayerPage::startShaderFpsWatch() {
+    // The only machine that can say what these cost is his, so the app measures
+    // the first minute itself and shows the number instead of guessing.
+    if (!shaderFpsTimer_) {
+        shaderFpsTimer_ = new QTimer(this);
+        shaderFpsTimer_->setInterval(2000);
+        connect(shaderFpsTimer_, &QTimer::timeout, this, [this] {
+            if (++shaderFpsTicks_ > 30) {
+                shaderFpsTimer_->stop();
+                const double average = shaderFpsSamples_ > 0 ? shaderFpsSum_ / shaderFpsSamples_ : 0.0;
+                if (average > 0.0) {
+                    mss::diag::note("shaders: average " + std::to_string(average) + " fps over the first minute");
+                    emit toastRequested(app_.text("animeShaders"),
+                                        app_.text("animeShadersFps").arg(QString::number(average, 'f', 1)), false);
+                }
+                return;
+            }
+            const double fps = app_.engine().readNumber("estimated-vf-fps");
+            if (!std::isnan(fps) && fps > 0.0) {
+                shaderFpsSum_ += fps;
+                ++shaderFpsSamples_;
+                mss::diag::note("shaders: " + std::to_string(fps) + " fps");
+            }
+        });
+    }
+    shaderFpsTicks_ = 0;
+    shaderFpsSum_ = 0.0;
+    shaderFpsSamples_ = 0;
+    shaderFpsTimer_->start();
 }
 
 void PlayerPage::setProofStages(int stages) {

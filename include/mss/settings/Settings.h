@@ -57,6 +57,9 @@ struct Settings {
     std::string picturePreset = "natural";
     std::string toneMapping = "auto";
     media::AutoUpscaleMode autoUpscale = media::AutoUpscaleMode::Auto;
+    // Anime4K shader upscaling, embedded in the exe and written out at run time.
+    // Off by default: it invents detail, it can halo text, and it costs frames.
+    bool animeShaders = false;
     SubtitleStyle subtitle;
     std::array<double, 10> eq{0, 0, 0, 0, 0, 0, 0, 0, 0, 0};
     double bassDb = 0.0;

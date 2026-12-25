@@ -851,6 +851,16 @@ bool MpvEngine::captureScreenshot(const std::string& path, bool includeSubtitles
 
 bool MpvEngine::isHwDecActive() const { return HwDecPolicy::isHardware(impl_->snapshot.hwdecActive); }
 
+bool MpvEngine::setShaders(const std::string& list, std::string& applied) {
+    applied.clear();
+    if (!impl_->mpv) return false;
+    impl_->setString("glsl-shaders", list);
+    applied = impl_->getString("glsl-shaders");
+    logInfo("picture", "glsl-shaders requested '" + list + "' applied '" + applied + "'");
+    if (list.empty()) return true;                       // clearing is always fine
+    return !applied.empty();
+}
+
 std::string MpvEngine::readProperty(const std::string& name) const {
     if (!impl_->mpv) return {};
     auto& lib = MpvLibrary::instance();

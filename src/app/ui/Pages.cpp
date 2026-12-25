@@ -801,6 +801,18 @@ QWidget* SettingsPage::buildPlayback() {
     });
     layout->addWidget(row(app_.text("toneMapping"), tone, page));
 
+    auto* animeShaders = new Toggle(app_.settings().animeShaders, page);
+    connect(animeShaders, &QPushButton::toggled, this, [this](bool on) {
+        app_.settings().animeShaders = on;
+        app_.saveSettings();
+    });
+    layout->addWidget(row(app_.text("animeShaders"), animeShaders, page));
+    auto* animeHint = new QLabel(app_.text("animeShadersHint"), page);
+    animeHint->setWordWrap(true);
+    animeHint->setFont(Theme::instance().uiFont(10));
+    animeHint->setStyleSheet(QStringLiteral("color:%1;").arg(Theme::hex(Theme::instance().colors().mut)));
+    layout->addWidget(animeHint);
+
     auto* autoUpscale = new QComboBox(page);
     autoUpscale->addItem(app_.text("autoUpscaleAuto"), static_cast<int>(media::AutoUpscaleMode::Auto));
     autoUpscale->addItem(app_.text("autoUpscaleAlways"), static_cast<int>(media::AutoUpscaleMode::Always));

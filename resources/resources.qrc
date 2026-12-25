@@ -1,4 +1,10 @@
 <RCC>
+    <qresource prefix="/shaders">
+        <file alias="Anime4K_Clamp_Highlights.glsl">shaders/Anime4K_Clamp_Highlights.glsl</file>
+        <file alias="Anime4K_Restore_CNN_M.glsl">shaders/Anime4K_Restore_CNN_M.glsl</file>
+        <file alias="Anime4K_Upscale_CNN_x2_M.glsl">shaders/Anime4K_Upscale_CNN_x2_M.glsl</file>
+        <file alias="LICENSE-Anime4K.txt">shaders/LICENSE-Anime4K.txt</file>
+    </qresource>
     <qresource prefix="/icons">
         <file alias="home.svg">icons/home.svg</file>
         <file alias="film.svg">icons/film.svg</file>

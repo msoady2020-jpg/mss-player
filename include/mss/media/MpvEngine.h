@@ -73,6 +73,10 @@ public:
     // the clock the picture is actually being shown against. Empty or NaN when
     // the engine is not initialized or mpv does not know the property.
     [[nodiscard]] std::string readProperty(const std::string& name) const;
+    // Point mpv at a list of GLSL shader files (or clear it with an empty list).
+    // Returns true only when mpv kept something for a non-empty request: a shader
+    // list that was refused must not look like one that is running.
+    bool setShaders(const std::string& list, std::string& applied);
     [[nodiscard]] double readNumber(const std::string& name) const;
 
     // Raw mpv handle for the render-API video widget. Null when not initialized.
