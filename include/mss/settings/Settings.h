@@ -56,7 +56,6 @@ struct Settings {
     Effects effects;
     std::string picturePreset = "natural";
     std::string toneMapping = "auto";
-    bool upscaleShaders = false;
     media::AutoUpscaleMode autoUpscale = media::AutoUpscaleMode::Auto;
     SubtitleStyle subtitle;
     std::array<double, 10> eq{0, 0, 0, 0, 0, 0, 0, 0, 0, 0};

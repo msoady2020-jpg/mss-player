@@ -1290,8 +1290,6 @@ void PlayerPage::updatePictureLabel() {
         text = app_.text("picAutoHd");
     } else if (reason == QStringLiteral("forced")) {
         text = app_.text("picAutoForced").arg(autoPicture_.sharpenAmount);
-    } else if (autoPicture_.upscale && autoPicture_.sharpen) {
-        text = app_.text("picAutoLow").arg(autoPicture_.sharpenAmount);
     } else if (autoPicture_.sharpen) {
         text = app_.text("picAutoSharp").arg(autoPicture_.sharpenAmount);
     } else {
@@ -1330,7 +1328,6 @@ void PlayerPage::applyPicture() {
     picture.fit = app_.settings().fit;
     picture.zoom = app_.settings().zoom;
     picture.toneMapping = app_.settings().toneMapping;
-    picture.upscale = app_.settings().upscaleShaders || (!proofOverride_ && autoPicture_.upscale);
     app_.engine().setPicture(picture);
 }
 
@@ -1495,7 +1492,6 @@ void PlayerPage::playPath(const QString& path, double startPosition) {
         const auto rescue = media::rescueSettingsFor(profile);
         engine->setHwDec(rescue.hwdec);
         PictureSettings plain;
-        plain.upscale = false;
         engine->setPicture(plain);
         mss::diag::note("rescue: opening with saved profile " + rescue.label);
     }
@@ -1526,7 +1522,6 @@ bool PlayerPage::tryRescue(const QString& path, double startPosition, std::strin
         const auto rescue = media::rescueSettingsFor(profile);
         app_.engine().setHwDec(rescue.hwdec);
         PictureSettings plain;
-        plain.upscale = false;
         plain.toneMapping = rescue.toneMapping ? app_.settings().toneMapping : std::string();
         app_.engine().setPicture(plain);
         std::string error;

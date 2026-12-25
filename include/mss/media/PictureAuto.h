@@ -6,9 +6,10 @@ namespace mss::media {
 
 // Automatic picture enhancement: a low-resolution file is sharpened without the
 // user having to know what a filter is, a good file is left alone so it keeps the
-// GPU to itself. Automatic means automatic and cheap: the sharpen filter and the
-// scaler, never the Anime4K shader chain. A user who wants the shaders asks for
-// them - "always" - and that is the only mode that turns them on.
+// GPU to itself. The chain is the filter chain and the scaler. The Anime4K shader
+// mode is gone: it needed three files to sit next to the exe, and a mode whose
+// availability depends on something the user has to have put there is a switch
+// that silently does nothing - which is the bug this whole feature started as.
 enum class AutoUpscaleMode { Auto = 0, Always, Off };
 
 // What the machine can afford, decided once when the app starts from what the
@@ -28,7 +29,6 @@ struct MachineBudget {
 MachineBudget budgetFor(int gpuTier, int logicalCores, long long ramMb);
 
 struct PictureDecision {
-    bool upscale = false;    // Anime4K shaders on: only ever in "always" mode
     bool sharpen = false;    // mpv sharpen stage on
     int sharpenAmount = 0;   // 0..100, meaningful when sharpen is true
     bool deband = false;     // gradfun, only when the machine budget allows it

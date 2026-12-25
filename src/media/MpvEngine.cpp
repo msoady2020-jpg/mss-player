@@ -648,35 +648,6 @@ void MpvEngine::setSecondarySubtitle(int trackId) {
 }
 
 namespace {
-int shaderFileCount() {
-    const char* files[] = {"Anime4K_Clamp_Highlights.glsl", "Anime4K_Restore_CNN_M.glsl",
-                           "Anime4K_Upscale_CNN_x2_M.glsl"};
-    const std::string dir = fs::join(fs::executableDir(), "shaders");
-    int found = 0;
-    for (const char* file : files) {
-        if (fs::isRegularFile(fs::join(dir, file))) ++found;
-    }
-    return found;
-}
-
-std::string shaderList() {
-    const std::string dir = fs::join(fs::executableDir(), "shaders");
-    const char* files[] = {"Anime4K_Clamp_Highlights.glsl", "Anime4K_Restore_CNN_M.glsl",
-                           "Anime4K_Upscale_CNN_x2_M.glsl"};
-#if defined(_WIN32)
-    const char* separator = ";";
-#else
-    const char* separator = ":";
-#endif
-    std::string list;
-    for (const char* file : files) {
-        const std::string path = fs::join(dir, file);
-        if (!fs::isRegularFile(path)) continue;
-        if (!list.empty()) list += separator;
-        list += path;
-    }
-    return list;
-}
 }  // namespace
 
 void MpvEngine::setPicture(const PictureSettings& picture) {
@@ -689,15 +660,6 @@ void MpvEngine::setPicture(const PictureSettings& picture) {
 
     impl_->setString("tone-mapping", picture.toneMapping.empty() ? std::string("auto") : picture.toneMapping);
     impl_->setString("hdr-compute-peak", "yes");
-    const std::string shaders = picture.upscale ? shaderList() : std::string();
-    impl_->setString("glsl-shaders", shaders);
-    // Shaders do not go through vf, so they need their own answer: what was
-    // asked for, what mpv kept, and whether the files were even next to the exe.
-    // An empty list is not "shaders on" - it is shaders that do not exist here.
-    const std::string shadersBack = impl_->getString("glsl-shaders");
-    logInfo("picture", "glsl-shaders requested '" + shaders + "' applied '" + shadersBack + "' dir '" +
-                           fs::join(fs::executableDir(), "shaders") + "' found " +
-                           std::to_string(shaderFileCount()) + " of 3");
     impl_->setString("brightness", format(picture.brightness.enabled ? picture.brightness.value : 0.0));
     impl_->setString("contrast", format(picture.contrast.enabled ? picture.contrast.value : 0.0));
     impl_->setString("saturation", format(picture.saturation.enabled ? picture.saturation.value : 0.0));
@@ -741,7 +703,7 @@ void MpvEngine::setPicture(const PictureSettings& picture) {
     // A 360p source shown on a 1080p screen is mostly the scaler's work, and the
     // default bilinear-ish path is the cheapest one. When the enhancement is on,
     // ask for a proper scaler; mpv applies these when the next file opens.
-    if (!filters.empty() || picture.upscale) {
+    if (!filters.empty()) {
         impl_->setString("scale", "lanczos");
         impl_->setString("cscale", "lanczos");
         impl_->setString("dscale", "mitchell");
@@ -752,8 +714,7 @@ void MpvEngine::setPicture(const PictureSettings& picture) {
     logInfo("picture", "eq brightness " + format(picture.brightness.enabled ? picture.brightness.value : 0.0) +
                            " contrast " + format(picture.contrast.enabled ? picture.contrast.value : 0.0) +
                            " saturation " + format(picture.saturation.enabled ? picture.saturation.value : 0.0) +
-                           " gamma " + format(picture.gamma.enabled ? picture.gamma.value : 0.0) +
-                           " shaders " + (picture.upscale ? "on" : "off"));
+                           " gamma " + format(picture.gamma.enabled ? picture.gamma.value : 0.0));
     logDebug("mpv", "setPicture end");
 }
 

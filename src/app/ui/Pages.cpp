@@ -801,18 +801,6 @@ QWidget* SettingsPage::buildPlayback() {
     });
     layout->addWidget(row(app_.text("toneMapping"), tone, page));
 
-    auto* upscale = new Toggle(app_.settings().upscaleShaders, page);
-    connect(upscale, &QPushButton::toggled, this, [this](bool on) {
-        app_.settings().upscaleShaders = on;
-        app_.saveSettings();
-    });
-    layout->addWidget(row(app_.text("upscale"), upscale, page));
-    auto* upscaleHint = new QLabel(app_.text("upscaleHint"), page);
-    upscaleHint->setWordWrap(true);
-    upscaleHint->setFont(Theme::instance().uiFont(10));
-    upscaleHint->setStyleSheet(QStringLiteral("color:%1;").arg(Theme::hex(Theme::instance().colors().mut)));
-    layout->addWidget(upscaleHint);
-
     auto* autoUpscale = new QComboBox(page);
     autoUpscale->addItem(app_.text("autoUpscaleAuto"), static_cast<int>(media::AutoUpscaleMode::Auto));
     autoUpscale->addItem(app_.text("autoUpscaleAlways"), static_cast<int>(media::AutoUpscaleMode::Always));

@@ -57,7 +57,6 @@ PictureDecision decidePicture(int videoWidth, int videoHeight, int screenWidth, 
     const int reference = screenHeight > 0 ? screenHeight : 1080;
 
     if (mode == AutoUpscaleMode::Always) {
-        decision.upscale = true;
         decision.sharpen = true;
         decision.sharpenAmount = videoHeight < 720 ? 45 : 30;
         decision.reason = "forced";
