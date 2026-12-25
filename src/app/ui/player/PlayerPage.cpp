@@ -2596,7 +2596,30 @@ void PlayerPage::takeScreenshot() {
 }
 
 void PlayerPage::startCompare() {
-    if (currentPath_.isEmpty() || !app_.engine().isAvailable()) return;
+    // Every way out of this function writes compare-frames.txt, including the
+    // ones that do nothing. Three CI runs were spent on a step that failed with
+    // "the file was not written" while the app had quietly decided not to run the
+    // comparison at all: an early return that says nothing looks exactly like a
+    // proof that is broken, and it cost an hour each time.
+    const auto writeVerdict = [this](const QString& line) {
+        const QString path = QString::fromStdString(app_.paths().logDir) + QStringLiteral("/compare-frames.txt");
+        QFile proof(path);
+        if (!proof.open(QIODevice::WriteOnly | QIODevice::Text | QIODevice::Truncate)) {
+            mss::diag::note("compare: could not write " + path.toStdString());
+            return;
+        }
+        proof.write(QStringLiteral("# written by PlayerPage::startCompare - the verdict and the frame index of each half\n").toUtf8());
+        proof.write(line.toUtf8());
+        proof.write("\n");
+        proof.flush();
+        proof.close();
+        mss::diag::note("compare: verdict " + line.toStdString());
+    };
+
+    if (currentPath_.isEmpty() || !app_.engine().isAvailable()) {
+        writeVerdict(QStringLiteral("status=failed reason=no_media path=%1").arg(currentPath_));
+        return;
+    }
     if (!compareOverlay_) {
         compareOverlay_ = new CompareOverlay(videoHost_ ? static_cast<QWidget*>(videoHost_) : this);
     }
@@ -2605,9 +2628,15 @@ void PlayerPage::startCompare() {
     // Clearing glsl-shaders is the only honest way to show what the chain does.
     const std::string liveMode = shaderActiveMode_;
     if (liveMode.empty()) {
+        writeVerdict(QStringLiteral("status=failed reason=no_chain_active setting=%1")
+                         .arg(QString::fromStdString(app_.settings().shaderMode)));
         emit toastRequested(app_.text("compare"), app_.text("compareNeedsEnhancement"), true);
         return;
     }
+    // A started line goes down before the first grab: if the process dies between
+    // the two halves the file says where it stopped instead of being absent.
+    writeVerdict(QStringLiteral("status=started position=%1 mode=%2").arg(QString::number(positionSeconds(), 'f', 3),
+                                                                        QString::fromStdString(liveMode)));
     // The frame has to be the same frame. Two captures a few hundred milliseconds
     // apart during playback are two different moments, and a comparison of two
     // moments proves nothing however convincing it looks. Pause, capture, clear the
@@ -2622,6 +2651,9 @@ void PlayerPage::startCompare() {
     const QPixmap withChainPixmap = (videoHost_ ? static_cast<QWidget*>(videoHost_) : this)->grab();
     if (withChainPixmap.isNull() || !withChainPixmap.save(afterPath)) {
         if (wasPlaying) togglePlayPause();
+        writeVerdict(QStringLiteral("status=failed reason=first_grab_failed null=%1 path=%2")
+                         .arg(withChainPixmap.isNull() ? 1 : 0)
+                         .arg(afterPath));
         emit toastRequested(app_.text("failed"), app_.text("compareCaptureFailed"), true);
         return;
     }
@@ -2630,18 +2662,15 @@ void PlayerPage::startCompare() {
     // if the second half has not landed in four seconds, say so in the same file so
     // the proof fails with a named error instead of sitting there until CI kills it.
     compareFinished_ = false;
-    QTimer::singleShot(4000, this, [this] {
+    QTimer::singleShot(4000, this, [this, writeVerdict, liveMode, frameWithChain] {
         if (compareFinished_) return;
         mss::diag::note("compare: timed out holding the second frame");
-        QFile proof(QString::fromStdString(app_.paths().logDir + "/compare-frames.txt"));
-        if (proof.open(QIODevice::WriteOnly | QIODevice::Text)) {
-            proof.write(QStringLiteral("# written by PlayerPage::startCompare\ntimeout=1 with_chain= without_chain=\n").toUtf8());
-            proof.close();
-        }
+        writeVerdict(QStringLiteral("status=failed reason=second_half_timeout mode=%1 with_chain=%2 without_chain=")
+                         .arg(QString::fromStdString(liveMode), QString::fromStdString(frameWithChain)));
     });
     std::string applied;
     app_.engine().setShaders(std::string(), applied);
-    QTimer::singleShot(400, this, [this, beforePath, afterPath, frameWithChain, liveMode, wasPlaying] {
+    QTimer::singleShot(400, this, [this, beforePath, afterPath, frameWithChain, liveMode, wasPlaying, writeVerdict] {
         const std::string frameWithoutChain = app_.engine().readProperty("estimated-frame-number");
         const QPixmap withoutChain = (videoHost_ ? static_cast<QWidget*>(videoHost_) : this)->grab();
         const bool ok = !withoutChain.isNull() && withoutChain.save(beforePath);
@@ -2651,16 +2680,15 @@ void PlayerPage::startCompare() {
         // The frame index goes into a file as well as the log: a side-by-side of
         // two different frames is not evidence, and the file is what a proof reads.
         compareFinished_ = true;
-        QFile proof(QString::fromStdString(app_.paths().logDir + "/compare-frames.txt"));
-        if (proof.open(QIODevice::WriteOnly | QIODevice::Text)) {
-            // A header saying what this file is and who writes it: tonight was lost
-            // partly to two logs and not knowing which one we were reading.
-            proof.write(QStringLiteral("# written by PlayerPage::startCompare - the frame index of each half\n").toUtf8());
-            proof.write(QStringLiteral("position=%1 mode=%2 with_chain=%3 without_chain=%4\n")
-                            .arg(QString::number(positionSeconds(), 'f', 3), QString::fromStdString(liveMode),
-                                 QString::fromStdString(frameWithChain), QString::fromStdString(frameWithoutChain))
-                            .toUtf8());
-            proof.close();
+        if (!ok) {
+            writeVerdict(QStringLiteral("status=failed reason=second_grab_failed null=%1 path=%2 with_chain=%3 without_chain=%4")
+                             .arg(withoutChain.isNull() ? 1 : 0)
+                             .arg(beforePath, QString::fromStdString(frameWithChain),
+                                  QString::fromStdString(frameWithoutChain)));
+        } else {
+            writeVerdict(QStringLiteral("status=ok position=%1 mode=%2 with_chain=%3 without_chain=%4")
+                             .arg(QString::number(positionSeconds(), 'f', 3), QString::fromStdString(liveMode),
+                                  QString::fromStdString(frameWithChain), QString::fromStdString(frameWithoutChain)));
         }
         if (wasPlaying) togglePlayPause();
         if (!ok) {
@@ -2678,8 +2706,6 @@ void PlayerPage::startCompare() {
         if (introPrompt_) introPrompt_->hide();
     });
 }
-
-
 
 void PlayerPage::toggleAbLoop() {
     if (!loopAActive_) {

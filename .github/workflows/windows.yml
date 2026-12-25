@@ -668,22 +668,35 @@ jobs:
             $path = Join-Path $proof $name
             if (Test-Path $path) { Copy-Item $path "dist/screens/$name" -Force } else { Write-Host "::warning::$name was not written" }
           }
-          # The app records the frame index for both halves. If the two halves are
-          # different frames the comparison proves nothing, so say so out loud.
+          # The app records a verdict and the frame index for both halves. If the
+          # two halves are different frames the comparison proves nothing, so say
+          # so out loud - and if the comparison never ran, say which step refused
+          # it. A run that fails with "the file was not written" and nothing else
+          # cost three hours tonight.
           $frames = Join-Path $dist "logs/compare-frames.txt"
-          if (Test-Path $frames) {
-            $text = Get-Content $frames -Raw
-            Copy-Item $frames "dist/screens/compare-frames.txt" -Force
-            Write-Host $text
-            if ($text -match "with_chain=(\d+).*without_chain=(\d+)") {
-              $a = [int]$Matches[1]; $b = [int]$Matches[2]
-              if ([math]::Abs($a - $b) -gt 1) { throw "the two halves of the comparison are frames $a and $b - not the same frame, so the picture proves nothing" }
-              Write-Host "comparison held one frame: $a and $b"
-            } else {
-              throw "no frame index in compare-frames.txt - the comparison cannot be trusted"
-            }
+          $fromProof = Join-Path $proof "compare-frames.txt"
+          if (Test-Path $fromProof) { Copy-Item $fromProof $frames -Force }
+          $said = Join-Path $proof "compare.txt"
+          $saidText = if (Test-Path $said) { Get-Content $said -Raw } else { "(compare.txt was not written)" }
+          Write-Host "compare.txt:"; Write-Host $saidText
+          if (-not (Test-Path $frames)) {
+            throw "compare-frames.txt was not written. The app said: $saidText"
+          }
+          $text = Get-Content $frames -Raw
+          Copy-Item $frames "dist/screens/compare-frames.txt" -Force
+          Write-Host $text
+          if ($text -match "status=failed reason=([a-z_]+)") {
+            throw "the comparison refused to run: $($Matches[1]). The app said: $saidText"
+          }
+          if ($text -notmatch "status=ok") {
+            throw "compare-frames.txt has no finished verdict: $text"
+          }
+          if ($text -match "with_chain=(\d+).*without_chain=(\d+)") {
+            $a = [int]$Matches[1]; $b = [int]$Matches[2]
+            if ([math]::Abs($a - $b) -gt 1) { throw "the two halves of the comparison are frames $a and $b - not the same frame, so the picture proves nothing" }
+            Write-Host "comparison held one frame: $a and $b"
           } else {
-            throw "compare-frames.txt was not written"
+            throw "no frame index in compare-frames.txt - the comparison cannot be trusted: $text"
           }
           exit 0
 
@@ -706,6 +719,13 @@ jobs:
           foreach ($name in @("zoom-before.png", "zoom-after.png", "zoom.txt")) {
             $path = Join-Path $proof $name
             if (Test-Path $path) { Copy-Item $path "dist/screens/$name" -Force } else { throw "$name was not written - the zoom proof did not run" }
+          }
+          # The same zoomed state with Media Info open, so the resolution and the
+          # duration in that panel can be read next to the file that is playing.
+          if (Test-Path (Join-Path $proof "zoom-info.png")) {
+            Copy-Item (Join-Path $proof "zoom-info.png") "dist/screens/zoom-info.png" -Force
+          } else {
+            Write-Host "::warning::zoom-info.png was not written - Media Info was not captured"
           }
           # The zoom must have changed, and the two captures must differ.
           $before = Join-Path $proof "zoom-before.png"

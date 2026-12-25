@@ -101,6 +101,9 @@ public:
     void takeScreenshot();
     void toggleAbLoop();
     void startCompare();
+    // The comparison writes its own verdict file. The proof waits for this flag
+    // instead of guessing how long two widget grabs take on a loaded runner.
+    [[nodiscard]] bool compareProofFinished() const { return compareFinished_; }
     void showInfoPanel();
     void showSleepPanel();
     void showShortcutsPanel();

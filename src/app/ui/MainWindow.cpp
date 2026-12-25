@@ -766,6 +766,15 @@ void MainWindow::runZoomProof(const QString& dir, const QString& videoPath) {
         const bool saved = grab().save(dir + "/zoom-after.png");
         note(std::string("after three taps ") + std::to_string(saved ? 1 : 0) + " zoom " +
              std::to_string(app_.settings().zoom));
+        // The picture panel is the one the tap path lives on, so it is what the
+        // capture shows. Media Info is a different panel, and a picture of the
+        // buttons says nothing about the resolution and duration it reports -
+        // so the same zoomed state is captured again with the info panel open.
+        if (player_) player_->showInfoPanel();
+    });
+    QTimer::singleShot(7800, this, [this, dir, note] {
+        const bool saved = grab().save(dir + "/zoom-info.png");
+        note(std::string("info panel ") + std::to_string(saved ? 1 : 0));
         QCoreApplication::exit(0);
     });
 }
@@ -798,16 +807,47 @@ void MainWindow::runCompareProof(const QString& dir, const QString& videoPath) {
         note("playing at " + std::to_string(player_->positionSeconds()) + " mode anime");
     });
     QTimer::singleShot(5000, this, [this, note] {
-        if (!player_) return;
+        if (!player_) {
+            note("no player - the comparison cannot run");
+            QCoreApplication::exit(2);
+            return;
+        }
         note("requesting the comparison at " + std::to_string(player_->positionSeconds()));
         player_->startCompare();
     });
-    QTimer::singleShot(8000, this, [this, dir, note] {
-        const bool saved = grab().save(dir + "/compare.png");
-        const std::string frame = app_.engine().readProperty("estimated-frame-number");
-        note(std::string("captured ") + std::to_string(saved ? 1 : 0) + " frame " + frame);
+    // Wait for the comparison to say it is finished instead of exiting on a fixed
+    // clock. Two widget grabs take seconds on a loaded runner, and the old fixed
+    // 8s/9s timers could fire before the second half had run: the app exited with
+    // the comparison half written and nothing said why. Thirty seconds is the
+    // deadline; a comparison that has not finished by then is reported as such.
+    auto* wait = new QTimer(this);
+    auto waited = std::make_shared<int>(0);
+    connect(wait, &QTimer::timeout, this, [this, dir, note, wait, waited] {
+        *waited += 250;
+        const bool done = player_ && player_->compareProofFinished();
+        if (!done && *waited < 30000) return;
+        wait->stop();
+        wait->deleteLater();
+        if (!done) note("the comparison never finished within 30s");
+        // The verdict file belongs next to the pictures as well as in the logs:
+        // the log directory is what the proof reads, and the proof directory is
+        // what the artifact carries.
+        const QString verdict = QString::fromStdString(app_.paths().logDir) + "/compare-frames.txt";
+        const QString carried = dir + "/compare-frames.txt";
+        if (QFile::exists(verdict)) {
+            QFile::remove(carried);
+            QFile::copy(verdict, carried);
+        }
+        // One more turn of the event loop, so the overlay is on screen before the
+        // capture: a picture of the frame before the wipe proves nothing.
+        QTimer::singleShot(600, this, [this, dir, note] {
+            const bool saved = grab().save(dir + "/compare.png");
+            const std::string frame = app_.engine().readProperty("estimated-frame-number");
+            note(std::string("captured ") + std::to_string(saved ? 1 : 0) + " frame " + frame);
+            QCoreApplication::exit(0);
+        });
     });
-    QTimer::singleShot(9000, this, [this] { QCoreApplication::exit(0); });
+    wait->start(250);
 }
 
 // What each mode costs, measured on one clip in one run. The number that matters
