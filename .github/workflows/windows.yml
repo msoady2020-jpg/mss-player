@@ -541,28 +541,60 @@ jobs:
           $proof = Join-Path $shots "avsync"
           New-Item -ItemType Directory -Force -Path $proof | Out-Null
           $env:QT_OPENGL = "software"
-          $proc = Start-Process -FilePath $exe `
-            -ArgumentList "--avsync-proof", $proof, "--capture-video", $video, "--avsync-seconds", "120", "--software-gl" `
-            -WorkingDirectory $dist -PassThru
-          if (-not $proc.WaitForExit(420000)) {
-            Stop-Process -Id $proc.Id -Force -ErrorAction SilentlyContinue
-            Write-Host "::warning::the avsync proof run did not finish"
+
+          # One pass per process, because mpv's log is per process: a single run
+          # that plays both passes writes one log for both, and the drift could
+          # not be attributed to the enhancement or to its absence.
+          foreach ($phase in @("off", "on")) {
+            $phaseDir = Join-Path $proof $phase
+            New-Item -ItemType Directory -Force -Path $phaseDir | Out-Null
+            $env:MSS_MPV_LOG = Join-Path $phaseDir "mpv.log"
+            $proc = Start-Process -FilePath $exe `
+              -ArgumentList "--avsync-proof", $phaseDir, "--capture-video", $video, "--avsync-seconds", "120", "--avsync-phase", $phase, "--software-gl" `
+              -WorkingDirectory $dist -PassThru
+            if (-not $proc.WaitForExit(300000)) {
+              Stop-Process -Id $proc.Id -Force -ErrorAction SilentlyContinue
+              Write-Host "::warning::the avsync proof run for the $phase pass did not finish"
+            }
+            Remove-Item env:MSS_MPV_LOG -ErrorAction SilentlyContinue
+
+            # mpv's own status line carries the audio/video difference. This is
+            # the route that does not depend on the player handing over a property.
+            $mpvLog = Join-Path $phaseDir "mpv.log"
+            if (Test-Path $mpvLog) {
+              $matches = @(Select-String -Path $mpvLog -Pattern "A-V:\s*(-?[0-9.]+)" -AllMatches |
+                ForEach-Object { $_.Matches } | ForEach-Object { $_.Groups[1].Value })
+              if ($matches.Count -gt 0) {
+                $values = $matches | ForEach-Object { [math]::Abs([double]$_) }
+                $maxMs = [math]::Round((($values | Measure-Object -Maximum).Maximum) * 1000, 1)
+                Write-Host "mpv log A-V samples for the $phase pass: $($matches.Count), max |A-V| $maxMs ms"
+                Add-Content -Path "dist/screens/avsync-mpvlog.txt" -Value "phase=$phase samples=$($matches.Count) max_drift_ms=$maxMs" -Encoding ASCII
+              } else {
+                Write-Host "::warning::the mpv log for the $phase pass has no A-V line - drift not measurable from the log either"
+                Add-Content -Path "dist/screens/avsync-mpvlog.txt" -Value "phase=$phase samples=0 max_drift_ms=unreadable" -Encoding ASCII
+              }
+              Remove-Item $mpvLog -Force -ErrorAction SilentlyContinue
+            }
           }
           Remove-Item env:QT_OPENGL -ErrorAction SilentlyContinue
 
-          foreach ($name in @("avsync.txt", "avsync-off.csv", "avsync-on.csv")) {
-            $path = Join-Path $proof $name
-            if (Test-Path $path) {
-              Copy-Item $path "dist/screens/$name" -Force
-              Write-Host "saved $name ($((Get-Item $path).Length) bytes)"
-            } else {
-              Write-Host "::warning::$name was not written"
+          foreach ($phase in @("off", "on")) {
+            $phaseDir = Join-Path $proof $phase
+            foreach ($name in @("avsync.txt", "avsync-$phase.csv")) {
+              $path = Join-Path $phaseDir $name
+              if (Test-Path $path) {
+                Copy-Item $path "dist/screens/$phase-$name" -Force
+              }
             }
+          }
+          foreach ($name in @("avsync.txt", "avsync-verdict.txt", "avsync-mpvlog.txt")) {
+            $path = Join-Path "dist/screens" $name
+            if (Test-Path $path) { Write-Host "saved $name" }
           }
 
           # The verdict, in numbers: if the enhancement is clean and switching it on
           # makes the drift jump, the filter chain is the cause and it does not ship.
-          $report = Join-Path $proof "avsync.txt"
+          $report = Join-Path $proof "on/avsync.txt"
           if (Test-Path $report) {
             Get-Content $report | Write-Host
             $off = $null; $on = $null

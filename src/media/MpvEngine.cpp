@@ -7,6 +7,7 @@
 #include <chrono>
 #include <cmath>
 #include <cstdio>
+#include <cstdlib>
 #include <cstring>
 #include <limits>
 #include <mutex>
@@ -461,6 +462,15 @@ bool MpvEngine::initialize(const EngineConfig& config, std::string& error) {
     lib.setOptionString(impl_->mpv, "input-vo-keyboard", "no");
     lib.setOptionString(impl_->mpv, "sub-auto", "no");          // sidecars are managed by the app
     lib.setOptionString(impl_->mpv, "audio-file-auto", "fuzzy");
+    // The drift proof needs a clock the player will not hand over as a property.
+    // mpv writes its own status line - which carries the audio/video difference -
+    // into this log when it is asked to, so the proof asks for the log instead.
+    // Off unless the environment asks for it: a verbose mpv log is not something
+    // to leave running on a user's machine.
+    if (const char* mpvLog = std::getenv("MSS_MPV_LOG"); mpvLog != nullptr && *mpvLog != '\0') {
+        lib.setOptionString(impl_->mpv, "log-file", mpvLog);
+        lib.setOptionString(impl_->mpv, "msg-level", "all=v");
+    }
     lib.setOptionString(impl_->mpv, "screenshot-format", "png");
     lib.setOptionString(impl_->mpv, "screenshot-sw", "no");
     lib.setOptionString(impl_->mpv, "hwdec", HwDecPolicy::mpvValue(config.hwdec).c_str());

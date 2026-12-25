@@ -43,7 +43,7 @@ public:
     void captureScreens(const QString& dir, const QString& videoPath);
     // Two frames of the same moment, enhancement off then on, for the proof run.
     void runEnhanceProof(const QString& dir, const QString& videoPath);
-    void runAvsyncProof(const QString& dir, const QString& videoPath, int seconds);
+    void runAvsyncProof(const QString& dir, const QString& videoPath, int seconds, const QString& phase);
     void runStageCost(const QString& dir, const QString& videoPath, int seconds);
     void toggleFullscreen();
     void toggleMiniPlayer();

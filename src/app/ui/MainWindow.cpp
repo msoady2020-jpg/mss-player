@@ -739,7 +739,7 @@ void MainWindow::runEnhanceProof(const QString& dir, const QString& videoPath) {
 //
 // Enhancement off first, on second, because the lavfi graph sits in the video
 // path: if off is clean and on drifts, the filter chain is the cause.
-void MainWindow::runAvsyncProof(const QString& dir, const QString& videoPath, int seconds) {
+void MainWindow::runAvsyncProof(const QString& dir, const QString& videoPath, int seconds, const QString& phase) {
     QDir().mkpath(dir);
     if (videoPath.isEmpty()) {
         mss::diag::note("avsync-proof: no video given");
@@ -821,7 +821,17 @@ void MainWindow::runAvsyncProof(const QString& dir, const QString& videoPath, in
     };
 
     openPath(videoPath);
-    if (player_) player_->setEnhancementForProof(false);
+    // One phase per run when asked: the player's own log is per process, so a run
+    // that plays both phases writes one log for both and the numbers cannot be
+    // attributed to the enhancement or to the absence of it.
+    const bool offOnly = phase == QStringLiteral("off");
+    const bool onOnly = phase == QStringLiteral("on");
+    if (onOnly) {
+        state->phase = 1;
+        if (player_) player_->setEnhancementForProof(true);
+    } else if (player_) {
+        player_->setEnhancementForProof(false);
+    }
 
     auto* timer = new QTimer(this);
     timer->setInterval(5000);
@@ -871,6 +881,18 @@ void MainWindow::runAvsyncProof(const QString& dir, const QString& videoPath, in
         if (state->tick < samples) return;
 
         finishPhase(state->phase);
+        if (offOnly && state->phase == 0) {
+            QFile report(dir + "/avsync.txt");
+            if (report.open(QIODevice::WriteOnly | QIODevice::Text)) {
+                report.write(state->summary.join('\n').toUtf8());
+                report.write("\n");
+                report.close();
+            }
+            for (const QString& line : state->summary) mss::diag::note("avsync-proof: " + line.toStdString());
+            timer->stop();
+            QCoreApplication::exit(0);
+            return;
+        }
         if (state->phase == 0) {
             // Same file, same moment, enhancement on: the only thing that changed
             // is the filter chain, which is what the second half has to clear.

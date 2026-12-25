@@ -170,6 +170,9 @@ int main(int argc, char** argv) {
     QCommandLineOption avsyncSeconds(QStringLiteral("avsync-seconds"),
                                      QStringLiteral("Length of each avsync proof pass in seconds (default 120)"),
                                      QStringLiteral("seconds"), QStringLiteral("120"));
+    QCommandLineOption avsyncPhase(QStringLiteral("avsync-phase"),
+                                   QStringLiteral("Which drift pass to run: off, on, or both (default both)"),
+                                   QStringLiteral("phase"), QStringLiteral("both"));
     QCommandLineOption stageCost(QStringLiteral("stage-cost"),
                                  QStringLiteral("Measure the drop counters for each enhancement stage, then exit"),
                                  QStringLiteral("dir"));
@@ -205,6 +208,7 @@ int main(int argc, char** argv) {
     parser.addOption(enhanceProof);
     parser.addOption(avsyncProof);
     parser.addOption(avsyncSeconds);
+    parser.addOption(avsyncPhase);
     parser.addOption(stageCost);
     parser.addOption(stageSeconds);
     parser.addOption(openDialog);
@@ -359,7 +363,8 @@ int main(int argc, char** argv) {
     if (parser.isSet(avsyncProof)) {
         int seconds = parser.value(avsyncSeconds).toInt();
         if (seconds <= 0) seconds = 120;
-        window.runAvsyncProof(parser.value(avsyncProof), parser.value(captureVideo), seconds);
+        window.runAvsyncProof(parser.value(avsyncProof), parser.value(captureVideo), seconds,
+                              parser.value(avsyncPhase));
         // Two passes plus the opening settle, with a minute of slack: a proof
         // run that hangs must end itself rather than hang the job.
         QTimer::singleShot((seconds * 2 + 60) * 1000, &app, [&app] { app.exit(2); });
