@@ -2170,10 +2170,19 @@ void PlayerPage::seekBy(double deltaSeconds) {
     // One tap of learning: a deliberate forward jump inside the first five
     // minutes, with no window stored for this series yet, is him skipping the
     // opening. Nothing is analysed and nothing runs on the decode path.
-    if (deltaSeconds >= 15.0 && snapshot_.positionSec > 1.0 && snapshot_.positionSec < 300.0 &&
-        !currentPath_.isEmpty()) {
+    if (deltaSeconds >= 15.0 && snapshot_.positionSec > 1.0 && snapshot_.positionSec < 150.0 &&
+        snapshot_.positionSec + deltaSeconds < 240.0 && !currentPath_.isEmpty()) {
         const std::string series = seriesKey();
-        if (storedIntroWindow(series).empty()) {
+        // Only inside a folder that holds more than one video. A jump in the first
+        // minutes of a single film in a downloads folder is not a series opening,
+        // and a wrong skip button that lands him in the middle of a scene is worse
+        // than no button at all.
+        const QString folder = QFileInfo(currentPath_).dir().absolutePath();
+        const QStringList videos = QDir(folder).entryList(
+            {QStringLiteral("*.mp4"), QStringLiteral("*.mkv"), QStringLiteral("*.avi"), QStringLiteral("*.mov"),
+             QStringLiteral("*.webm"), QStringLiteral("*.m4v"), QStringLiteral("*.ts")},
+            QDir::Files);
+        if (videos.size() >= 2 && storedIntroWindow(series).empty()) {
             rememberIntroWindow(series, snapshot_.positionSec, snapshot_.positionSec + deltaSeconds);
         }
     }
