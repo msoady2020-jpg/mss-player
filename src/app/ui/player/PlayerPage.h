@@ -127,6 +127,9 @@ public:
     // before and after without leaving the video.
     void cycleEnhancement();
     void pressEnhancementForProof() { cycleEnhancement(); }
+    // The proof opens the same panel a tap opens, so the capture shows the row
+    // the thumb would press rather than a panel chosen by the harness.
+    void showPanelForProof(int index) { showPanel(index); }
     [[nodiscard]] bool enhancementCountdownVisible() const;
 
     QStringList shaderPaths_;

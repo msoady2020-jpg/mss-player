@@ -598,7 +598,7 @@ jobs:
           }
           Remove-Item env:QT_OPENGL -ErrorAction SilentlyContinue
 
-          foreach ($name in @("swap-before.png", "swap-countdown.png", "swap-after.png", "swap-gated.png")) {
+          foreach ($name in @("swap-before.png", "swap-countdown.png", "swap-after.png", "swap-gated.png", "swap.txt")) {
             $path = Join-Path $proof $name
             if (Test-Path $path) {
               Copy-Item $path "dist/screens/$name" -Force

@@ -744,7 +744,7 @@ void MainWindow::runZoomProof(const QString& dir, const QString& videoPath) {
         if (!player_) return;
         player_->seekTo(1.0);
         if (!player_->isPlaying()) player_->togglePlayPause();
-        player_->showInfoPanel();  // the picture panel, where the zoom row lives
+        player_->showPanelForProof(0);  // the picture panel, where the zoom row lives
         note("playing at " + std::to_string(player_->positionSeconds()) + " zoom " +
              std::to_string(app_.settings().zoom));
     });
