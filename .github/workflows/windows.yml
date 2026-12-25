@@ -524,7 +524,7 @@ jobs:
           exit 0
 
       - name: Prove the what-is-new line shows once per build, not once per launch
-        continue-on-error: true
+        continue-on-error: false
         shell: pwsh
         run: |
           $ErrorActionPreference = "Continue"
@@ -555,16 +555,16 @@ jobs:
           Set-Content -Path "dist/screens/whats-new-count.txt" -Value $line -Encoding ASCII
           Write-Host $line
           if ($before -lt 1) {
-            Write-Host "::warning::the what-is-new line never showed in any launch - a zero before and a zero after proves nothing"
+            throw "the what-is-new line never showed in any launch - a zero before and a zero after proves nothing"
           } elseif ($after -ne $before) {
-            Write-Host "::warning::the what-is-new line repeated on a relaunch of the same build"
+            throw "the what-is-new line repeated on a relaunch of the same build"
           } else {
             Write-Host "what-is-new: shown once and stayed quiet on two relaunches"
           }
           exit 0
 
       - name: Prove the enhancement switches under the playing picture
-        continue-on-error: true
+        continue-on-error: false
         shell: pwsh
         run: |
           $ErrorActionPreference = "Continue"
@@ -626,6 +626,12 @@ jobs:
           $before = Join-Path $proof "swap-before.png"
           $during = Join-Path $proof "swap-countdown.png"
           $after = Join-Path $proof "swap-after.png"
+          $swapText = Join-Path $proof "swap.txt"
+          if (-not (Test-Path $swapText)) { throw "swap.txt was not written - the position log that makes the swap a proof is missing" }
+          $swapLines = Get-Content $swapText
+          foreach ($needed in @("before", "countdown", "after", "gated")) {
+            if (-not ($swapLines | Where-Object { $_ -like "$needed *" })) { throw "swap.txt has no '$needed' line" }
+          }
           if ((Test-Path $before) -and (Test-Path $during)) {
             if ((Get-FileHash $before -Algorithm SHA256).Hash -eq (Get-FileHash $during -Algorithm SHA256).Hash) {
               Write-Host "::warning::the countdown capture matches the frame before it - the countdown was not drawn"
@@ -643,7 +649,7 @@ jobs:
           exit 0
 
       - name: Prove the before/after comparison holds one frame
-        continue-on-error: true
+        continue-on-error: false
         shell: pwsh
         run: |
           $ErrorActionPreference = "Continue"
@@ -671,16 +677,13 @@ jobs:
             Write-Host $text
             if ($text -match "with_chain=(\d+).*without_chain=(\d+)") {
               $a = [int]$Matches[1]; $b = [int]$Matches[2]
-              if ([math]::Abs($a - $b) -gt 1) {
-                Write-Host "::warning::the two halves of the comparison are frames $a and $b - not the same frame"
-              } else {
-                Write-Host "comparison held one frame: $a and $b"
-              }
+              if ([math]::Abs($a - $b) -gt 1) { throw "the two halves of the comparison are frames $a and $b - not the same frame, so the picture proves nothing" }
+              Write-Host "comparison held one frame: $a and $b"
             } else {
-              Write-Host "::warning::no frame index in compare-frames.txt - the comparison cannot be trusted"
+              throw "no frame index in compare-frames.txt - the comparison cannot be trusted"
             }
           } else {
-            Write-Host "::warning::compare-frames.txt was not written"
+            throw "compare-frames.txt was not written"
           }
           exit 0
 
