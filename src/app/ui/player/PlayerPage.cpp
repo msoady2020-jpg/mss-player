@@ -490,6 +490,15 @@ void PlayerPage::buildUi() {
     controls->addSpacing(8);
     controls->addWidget(timeLabel_);
     controls->addWidget(durationLabel_);
+    // The zoom readout lives next to the timecodes, where there is room. In the
+    // right-hand group the enhancement button overlapped it and cut the number in
+    // half, which reads as a broken control rather than a zoom value.
+    zoomReadout_ = new QLabel(hudBottom_);
+    zoomReadout_->setFont(Theme::instance().monoFont(10));
+    zoomReadout_->setStyleSheet(QStringLiteral("color:%1;").arg(Theme::hex(Theme::instance().colors().amber)));
+    zoomReadout_->setMinimumWidth(56);
+    zoomReadout_->hide();
+    controls->addWidget(zoomReadout_);
     controls->addStretch(1);
 
     auto* muteBtn = new IconBtn(QStringLiteral("volume"), app_.text("mute"), 16, hudBottom_);
@@ -539,11 +548,6 @@ void PlayerPage::buildUi() {
     enhanceButton_ = new QPushButton(hudBottom_);
     enhanceButton_->setCursor(Qt::PointingHandCursor);
     enhanceButton_->setFont(Theme::instance().uiFont(10));
-    zoomReadout_ = new QLabel(hudBottom_);
-    zoomReadout_->setFont(Theme::instance().monoFont(10));
-    zoomReadout_->setStyleSheet(QStringLiteral("color:%1;").arg(Theme::hex(Theme::instance().colors().amber)));
-    zoomReadout_->hide();
-    controls->addWidget(zoomReadout_);
     enhanceButton_->setStyleSheet(
         QStringLiteral("QPushButton { background: rgba(0,0,0,0.35); color: %1; border: 1px solid %2;"
                        " border-radius: 4px; padding: 3px 8px; } QPushButton:hover { border-color: %1; }")

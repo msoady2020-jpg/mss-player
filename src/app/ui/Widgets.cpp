@@ -412,6 +412,11 @@ void ToastHost::showToast(const QString& title, const QString& body, bool warnin
     cardLayout->addWidget(bodyLabel);
 
     layout_->insertWidget(layout_->count() - 1, card, 0, Qt::AlignHCenter);
+    // A hidden widget contributes nothing to its layout's size hint, so the card
+    // is shown before anything measures the host: a host sized from a layout that
+    // cannot see its children is zero pixels tall, and a zero-height toast is an
+    // invisible toast - the app's only feedback channel, silently gone.
+    card->show();
     auto* timer = new QTimer(card);
     timer->setSingleShot(true);
     connect(timer, &QTimer::timeout, this, [this, card] { removeItem(card); });
@@ -445,7 +450,15 @@ void ToastHost::relayout() {
     setFixedWidth(width);
     // The host is a strip at the bottom, above the bar, and it grows upward with
     // the cards in it: the newest card is the one nearest the bar.
-    const int wanted = layout_->sizeHint().height();
+    int wanted = layout_->sizeHint().height();
+    if (wanted <= 0) {
+        // Belt and braces: measure the cards themselves if the layout has not
+        // caught up yet.
+        wanted = 0;
+        for (const auto& item : items_) {
+            if (item.widget && item.widget->isVisible()) wanted += item.widget->sizeHint().height() + 8;
+        }
+    }
     const int height = std::max(0, std::min(wanted, parentWidget()->height() - kToastBarGap - 20));
     setFixedHeight(height);
     move((parentWidget()->width() - width) / 2, parentWidget()->height() - kToastBarGap - height);
