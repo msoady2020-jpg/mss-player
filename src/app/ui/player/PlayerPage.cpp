@@ -1714,10 +1714,14 @@ void PlayerPage::startEnhancementCountdown(const std::string& mode) {
                 enhanceCountdownTimer_->stop();
                 if (enhanceCountdown_) enhanceCountdown_->hide();
                 const std::string previous = app_.settings().shaderMode;
+                mss::diag::note("shaders: countdown done, applying '" + enhancePendingMode_ + "' over '" + previous +
+                                "', glsl-shaders before '" + app_.engine().readProperty("glsl-shaders") + "'");
                 app_.settings().shaderMode = enhancePendingMode_;
                 app_.saveSettings();
                 updateEnhancementButton();
                 applyShaders(enhancePendingMode_);
+                mss::diag::note("shaders: after apply, setting '" + app_.settings().shaderMode + "', glsl-shaders '" +
+                                app_.engine().readProperty("glsl-shaders") + "'");
                 startEnhancementSelfCheck(previous);
                 return;
             }
@@ -2591,26 +2595,46 @@ void PlayerPage::startCompare() {
     if (wasPlaying) togglePlayPause();
     const QString afterPath = app_.screenshotPath(QStringLiteral("compare-after"));
     const QString beforePath = app_.screenshotPath(QStringLiteral("compare-before"));
-    std::string error;
-    if (!app_.engine().captureScreenshot(afterPath.toStdString(), true, error)) {
+    // The frame is taken from the widget, not from mpv: mpv's screenshot command
+    // blocks waiting for a render that this same thread has to do, so asking for one
+    // from here deadlocks the app. The widget's own grab is the frame on screen.
+    const QPixmap withChainPixmap = (videoHost_ ? static_cast<QWidget*>(videoHost_) : this)->grab();
+    if (withChainPixmap.isNull() || !withChainPixmap.save(afterPath)) {
         if (wasPlaying) togglePlayPause();
-        emit toastRequested(app_.text("failed"), QString::fromStdString(error), true);
+        emit toastRequested(app_.text("failed"), app_.text("compareCaptureFailed"), true);
         return;
     }
     const std::string frameWithChain = app_.engine().readProperty("estimated-frame-number");
+    // A capture that can deadlock the render thread must not take the run with it:
+    // if the second half has not landed in four seconds, say so in the same file so
+    // the proof fails with a named error instead of sitting there until CI kills it.
+    compareFinished_ = false;
+    QTimer::singleShot(4000, this, [this] {
+        if (compareFinished_) return;
+        mss::diag::note("compare: timed out holding the second frame");
+        QFile proof(QString::fromStdString(app_.paths().logDir + "/compare-frames.txt"));
+        if (proof.open(QIODevice::WriteOnly | QIODevice::Text)) {
+            proof.write(QStringLiteral("# written by PlayerPage::startCompare\ntimeout=1 with_chain= without_chain=\n").toUtf8());
+            proof.close();
+        }
+    });
     std::string applied;
     app_.engine().setShaders(std::string(), applied);
     QTimer::singleShot(400, this, [this, beforePath, afterPath, frameWithChain, liveMode, wasPlaying] {
-        std::string captureError;
         const std::string frameWithoutChain = app_.engine().readProperty("estimated-frame-number");
-        const bool ok = app_.engine().captureScreenshot(beforePath.toStdString(), true, captureError);
+        const QPixmap withoutChain = (videoHost_ ? static_cast<QWidget*>(videoHost_) : this)->grab();
+        const bool ok = !withoutChain.isNull() && withoutChain.save(beforePath);
         // Back to the live mode, not to whatever the settings page says: the bar
         // button can have moved it since the setting was written.
         applyShaders(liveMode);
         // The frame index goes into a file as well as the log: a side-by-side of
         // two different frames is not evidence, and the file is what a proof reads.
+        compareFinished_ = true;
         QFile proof(QString::fromStdString(app_.paths().logDir + "/compare-frames.txt"));
         if (proof.open(QIODevice::WriteOnly | QIODevice::Text)) {
+            // A header saying what this file is and who writes it: tonight was lost
+            // partly to two logs and not knowing which one we were reading.
+            proof.write(QStringLiteral("# written by PlayerPage::startCompare - the frame index of each half\n").toUtf8());
             proof.write(QStringLiteral("position=%1 mode=%2 with_chain=%3 without_chain=%4\n")
                             .arg(QString::number(positionSeconds(), 'f', 3), QString::fromStdString(liveMode),
                                  QString::fromStdString(frameWithChain), QString::fromStdString(frameWithoutChain))
@@ -2619,7 +2643,7 @@ void PlayerPage::startCompare() {
         }
         if (wasPlaying) togglePlayPause();
         if (!ok) {
-            emit toastRequested(app_.text("failed"), QString::fromStdString(captureError), true);
+            emit toastRequested(app_.text("failed"), app_.text("compareCaptureFailed"), true);
             return;
         }
         auto* overlay = static_cast<CompareOverlay*>(compareOverlay_);

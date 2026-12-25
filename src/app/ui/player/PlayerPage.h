@@ -154,6 +154,7 @@ public:
     double introEnd_ = 0.0;
     bool introDismissed_ = false;
     bool introFromChapter_ = false;
+    bool compareFinished_ = false;
     double panX_ = 0.0;
     double panY_ = 0.0;
     QLabel* zoomLabel_ = nullptr;
