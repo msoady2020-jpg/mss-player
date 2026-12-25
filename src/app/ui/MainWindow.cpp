@@ -109,7 +109,7 @@ MainWindow::MainWindow(app::Application& app, QWidget* parent) : QMainWindow(par
         mss::diag::note("whats-new: shown for build " + std::string(kBuildTag));
         // A file, not a log line: the CI counts this, and a check that reads the
         // wrong sink passes on zero and proves nothing.
-        QFile marker(app_.paths().logDir + "/whats-new.txt");
+        QFile marker(QString::fromStdString(app_.paths().logDir + "/whats-new.txt"));
         if (marker.open(QIODevice::Append | QIODevice::Text)) {
             marker.write(QString::fromStdString(std::string(kBuildTag) + "\n").toUtf8());
             marker.close();
@@ -860,25 +860,25 @@ void MainWindow::runShaderSwapProof(const QString& dir, const QString& videoPath
         player_->applyShaders("off");
         note("playing at " + std::to_string(player_->positionSeconds()) + " mode " + app_.settings().shaderMode);
     });
-    QTimer::singleShot(3200, this, [this, dir] {
+    QTimer::singleShot(3200, this, [this, dir, note] {
         if (!player_) return;
         const bool saved = grab().save(dir + "/swap-before.png");
         note(std::string("before ") + std::to_string(saved ? 1 : 0) + " position " +
              std::to_string(player_->positionSeconds()) + " glsl-shaders '" +
              app_.engine().readProperty("glsl-shaders") + "'");
     });
-    QTimer::singleShot(3600, this, [this] {
+    QTimer::singleShot(3600, this, [this, note] {
         if (!player_) return;
         note("pressing the enhancement button at " + std::to_string(player_->positionSeconds()));
         player_->pressEnhancementForProof();
     });
-    QTimer::singleShot(5000, this, [this, dir] {
+    QTimer::singleShot(5000, this, [this, dir, note] {
         const bool saved = grab().save(dir + "/swap-countdown.png");
         note(std::string("countdown ") + std::to_string(saved ? 1 : 0) + " visible " +
              std::to_string(player_ && player_->enhancementCountdownVisible() ? 1 : 0) + " position " +
              std::to_string(player_ ? player_->positionSeconds() : -1.0));
     });
-    QTimer::singleShot(15500, this, [this, dir] {
+    QTimer::singleShot(15500, this, [this, dir, note] {
         const bool saved = grab().save(dir + "/swap-after.png");
         const std::string shaders = app_.engine().readProperty("glsl-shaders");
         note(std::string("after ") + std::to_string(saved ? 1 : 0) + " position " +
@@ -888,7 +888,7 @@ void MainWindow::runShaderSwapProof(const QString& dir, const QString& videoPath
     // The gate: shrink the window below the source width and the chain must stop by
     // itself, because at that size it would invent pixels and throw them away. A
     // chain that keeps running here is costing frames for nothing.
-    QTimer::singleShot(16500, this, [this, dir] {
+    QTimer::singleShot(16500, this, [this, dir, note] {
         resize(600, 420);
         note("window shrunk below the source width");
         QTimer::singleShot(1500, this, [this, dir, note] {
