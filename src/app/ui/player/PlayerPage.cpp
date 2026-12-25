@@ -2575,23 +2575,42 @@ void PlayerPage::startCompare() {
     if (!compareOverlay_) {
         compareOverlay_ = new CompareOverlay(videoHost_ ? static_cast<QWidget*>(videoHost_) : this);
     }
+    // The frame has to be the same frame. Two captures a few hundred milliseconds
+    // apart during playback are two different moments, and a comparison of two
+    // moments proves nothing however convincing it looks - which is exactly why
+    // three upscaled pictures once looked identical. Pause first, capture, switch,
+    // capture, then put everything back including the play state.
+    const bool wasPlaying = isPlaying();
+    if (wasPlaying) togglePlayPause();
     const QString afterPath = app_.screenshotPath(QStringLiteral("compare-after"));
     const QString beforePath = app_.screenshotPath(QStringLiteral("compare-before"));
     std::string error;
     if (!app_.engine().captureScreenshot(afterPath.toStdString(), true, error)) {
+        if (wasPlaying) togglePlayPause();
         emit toastRequested(app_.text("failed"), QString::fromStdString(error), true);
         return;
     }
-    // Same frame, this time without the picture stages, then put the user's
-    // settings back exactly as they were.
+    const std::string frameWithChain = app_.engine().readProperty("estimated-frame-number");
     PictureSettings plain;
     plain.fit = app_.settings().fit;
     plain.zoom = app_.settings().zoom;
     app_.engine().setPicture(plain);
-    QTimer::singleShot(260, this, [this, beforePath, afterPath] {
+    QTimer::singleShot(400, this, [this, beforePath, afterPath, frameWithChain, wasPlaying] {
         std::string captureError;
+        const std::string frameWithoutChain = app_.engine().readProperty("estimated-frame-number");
         const bool ok = app_.engine().captureScreenshot(beforePath.toStdString(), true, captureError);
         applyPicture();
+        // The frame index goes into a file as well as the log: a side-by-side of
+        // two different frames is not evidence, and the file is what a proof reads.
+        QFile proof(app_.paths().logDir + "/compare-frames.txt");
+        if (proof.open(QIODevice::WriteOnly | QIODevice::Text)) {
+            proof.write(QStringLiteral("position=%1 with_chain=%2 without_chain=%3\n")
+                            .arg(QString::number(positionSeconds(), 'f', 3),
+                                 QString::fromStdString(frameWithChain), QString::fromStdString(frameWithoutChain))
+                            .toUtf8());
+            proof.close();
+        }
+        if (wasPlaying) togglePlayPause();
         if (!ok) {
             emit toastRequested(app_.text("failed"), QString::fromStdString(captureError), true);
             return;

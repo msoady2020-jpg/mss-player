@@ -721,6 +721,46 @@ void MainWindow::runSelfTestVerify(const QString& dir) {
     QCoreApplication::exit(0);
 }
 
+void MainWindow::runCompareProof(const QString& dir, const QString& videoPath) {
+    QDir().mkpath(dir);
+    if (videoPath.isEmpty()) {
+        mss::diag::note("compare-proof: no video given");
+        QCoreApplication::exit(2);
+        return;
+    }
+    const auto note = [dir](const std::string& line) {
+        mss::diag::note("compare-proof: " + line);
+        QFile file(dir + "/compare.txt");
+        if (file.open(QIODevice::Append | QIODevice::Text)) {
+            file.write(QString::fromStdString(line + "\n").toUtf8());
+            file.close();
+        }
+    };
+    openPath(videoPath);
+    // A chain has to be on for the comparison to have two halves, and it has to be
+    // a known one rather than whatever the previous proof left behind.
+    app_.settings().shaderMode = "anime";
+    app_.saveSettings();
+    QTimer::singleShot(2500, this, [this, note] {
+        if (!player_) return;
+        player_->seekTo(2.0);
+        if (!player_->isPlaying()) player_->togglePlayPause();
+        player_->applyShaders("anime");
+        note("playing at " + std::to_string(player_->positionSeconds()) + " mode anime");
+    });
+    QTimer::singleShot(5000, this, [this, note] {
+        if (!player_) return;
+        note("requesting the comparison at " + std::to_string(player_->positionSeconds()));
+        player_->startCompare();
+    });
+    QTimer::singleShot(8000, this, [this, dir, note] {
+        const bool saved = grab().save(dir + "/compare.png");
+        const std::string frame = app_.engine().readProperty("estimated-frame-number");
+        note(std::string("captured ") + std::to_string(saved ? 1 : 0) + " frame " + frame);
+    });
+    QTimer::singleShot(9000, this, [this] { QCoreApplication::exit(0); });
+}
+
 // What each mode costs, measured on one clip in one run. The number that matters
 // is the one from his machine, but a number from any machine beats an opinion, and
 // this one also proves the modes are actually reaching the video output.

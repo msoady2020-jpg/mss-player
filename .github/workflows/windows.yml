@@ -642,6 +642,48 @@ jobs:
           Stop-Transcript | Out-Null
           exit 0
 
+      - name: Prove the before/after comparison holds one frame
+        continue-on-error: true
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = "Continue"
+          $dist = (Resolve-Path "dist/portable").Path
+          $exe = Join-Path $dist "mss-player.exe"
+          $shots = Join-Path $PWD "shots"
+          $clip = Join-Path $shots "swap-360p.mp4"
+          $proof = Join-Path $shots "compare"
+          New-Item -ItemType Directory -Force -Path $proof | Out-Null
+          $env:QT_OPENGL = "software"
+          $proc = Start-Process -FilePath $exe -ArgumentList "--compare-proof", $proof, "--capture-video", $clip, "--software-gl" `
+            -WorkingDirectory $dist -PassThru
+          if (-not $proc.WaitForExit(45000)) { Stop-Process -Id $proc.Id -Force -ErrorAction SilentlyContinue }
+          Remove-Item env:QT_OPENGL -ErrorAction SilentlyContinue
+          foreach ($name in @("compare.png", "compare.txt")) {
+            $path = Join-Path $proof $name
+            if (Test-Path $path) { Copy-Item $path "dist/screens/$name" -Force } else { Write-Host "::warning::$name was not written" }
+          }
+          # The app records the frame index for both halves. If the two halves are
+          # different frames the comparison proves nothing, so say so out loud.
+          $frames = Join-Path $dist "logs/compare-frames.txt"
+          if (Test-Path $frames) {
+            $text = Get-Content $frames -Raw
+            Copy-Item $frames "dist/screens/compare-frames.txt" -Force
+            Write-Host $text
+            if ($text -match "with_chain=(\d+).*without_chain=(\d+)") {
+              $a = [int]$Matches[1]; $b = [int]$Matches[2]
+              if ([math]::Abs($a - $b) -gt 1) {
+                Write-Host "::warning::the two halves of the comparison are frames $a and $b - not the same frame"
+              } else {
+                Write-Host "comparison held one frame: $a and $b"
+              }
+            } else {
+              Write-Host "::warning::no frame index in compare-frames.txt - the comparison cannot be trusted"
+            }
+          } else {
+            Write-Host "::warning::compare-frames.txt was not written"
+          }
+          exit 0
+
       - name: Measure what each enhancement mode costs on the same clip
         continue-on-error: true
         shell: pwsh

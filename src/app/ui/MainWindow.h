@@ -49,6 +49,9 @@ public:
     // Every mode on the same clip, so the cost of each one is a number and not
     // an opinion. Off is the baseline the others are read against.
     void runEnhanceFpsProof(const QString& dir, const QString& videoPath);
+    // Holds one frame, captures it with and without the chain, and photographs
+    // the wipe: a comparison is only evidence if both halves are the same frame.
+    void runCompareProof(const QString& dir, const QString& videoPath);
     void runAvsyncProof(const QString& dir, const QString& videoPath, int seconds, const QString& phase);
     void runStageCost(const QString& dir, const QString& videoPath, int seconds);
     void toggleFullscreen();
