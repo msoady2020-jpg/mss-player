@@ -451,10 +451,15 @@ jobs:
           # is the picture this feature exists for.
           $hi = Join-Path $shots "enhance-source.mp4"
           $low = Join-Path $shots "enhance-360p.mp4"
-          & ffmpeg -hide_banner -loglevel error -y -f lavfi -i "mandelbrot=size=1280x720:rate=25" -t 6 `
-            -f lavfi -i "sine=frequency=440:duration=6" -c:v libx264 -pix_fmt yuv420p -c:a aac -shortest $hi
-          & ffmpeg -hide_banner -loglevel error -y -i $hi -vf "gblur=sigma=2.0,scale=640:360:flags=bilinear" `
-            -c:v libx264 -crf 36 -pix_fmt yuv420p -c:a copy $low
+          # ONE still frame, held for six seconds. Every frame of the file is then
+          # the same picture, so the before/after pair cannot differ because the
+          # video moved between the two captures - the only thing left that can
+          # change between them is the filter chain.
+          $still = Join-Path $shots "enhance-still.png"
+          & ffmpeg -hide_banner -loglevel error -y -f lavfi -i "mandelbrot=size=1280x720:rate=25" -frames:v 1 $still
+          & ffmpeg -hide_banner -loglevel error -y -loop 1 -i $still -f lavfi -i "sine=frequency=440:duration=6" `
+            -t 6 -vf "gblur=sigma=2.0,scale=640:360:flags=bilinear" -c:v libx264 -crf 36 -pix_fmt yuv420p `
+            -c:a aac -shortest $low
           Write-Host "360p sample: $((Get-Item $low).Length) bytes"
 
           $proof = Join-Path $shots "enhance"
