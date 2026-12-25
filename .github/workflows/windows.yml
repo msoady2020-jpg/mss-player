@@ -580,13 +580,13 @@ jobs:
           $env:QT_OPENGL = "software"
           $proc = Start-Process -FilePath $exe -ArgumentList "--shader-swap-proof", $proof, "--capture-video", $clip, "--software-gl" `
             -WorkingDirectory $dist -PassThru
-          if (-not $proc.WaitForExit(60000)) {
+          if (-not $proc.WaitForExit(75000)) {
             Stop-Process -Id $proc.Id -Force -ErrorAction SilentlyContinue
             Write-Host "::warning::the swap proof run did not finish"
           }
           Remove-Item env:QT_OPENGL -ErrorAction SilentlyContinue
 
-          foreach ($name in @("swap-before.png", "swap-countdown.png", "swap-after.png")) {
+          foreach ($name in @("swap-before.png", "swap-countdown.png", "swap-after.png", "swap-gated.png")) {
             $path = Join-Path $proof $name
             if (Test-Path $path) {
               Copy-Item $path "dist/screens/$name" -Force

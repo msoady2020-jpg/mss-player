@@ -372,7 +372,7 @@ int main(int argc, char** argv) {
 
     if (parser.isSet(shaderSwapProof)) {
         window.runShaderSwapProof(parser.value(shaderSwapProof), parser.value(captureVideo));
-        QTimer::singleShot(40000, &app, [&app] { app.exit(2); });
+        QTimer::singleShot(60000, &app, [&app] { app.exit(2); });
     }
 
     if (parser.isSet(enhanceFpsProof)) {

@@ -792,13 +792,17 @@ QWidget* SettingsPage::buildPlayback() {
     layout->addWidget(defaultHint);
     layout->addWidget(defaultStatus);
 
+    // No stored enum is ever shown raw: every value a combo displays comes through
+    // the translation table, and the stored key stays the same in every language.
     auto* tone = new QComboBox(page);
-    for (const char* mode : {"auto", "bt.2390", "mobius", "reinhard", "clip"}) {
-        tone->addItem(QString::fromLatin1(mode));
+    for (const auto& entry : {std::make_pair("auto", "toneAuto"), std::make_pair("bt.2390", "toneBt2390"),
+                              std::make_pair("mobius", "toneMobius"), std::make_pair("reinhard", "toneReinhard"),
+                              std::make_pair("clip", "toneClip")}) {
+        tone->addItem(app_.text(entry.second), QString::fromLatin1(entry.first));
     }
-    tone->setCurrentIndex(std::max(0, tone->findText(QString::fromStdString(app_.settings().toneMapping))));
-    connect(tone, &QComboBox::currentTextChanged, this, [this](const QString& text) {
-        app_.settings().toneMapping = text.toStdString();
+    tone->setCurrentIndex(std::max(0, tone->findData(QString::fromStdString(app_.settings().toneMapping))));
+    connect(tone, &QComboBox::currentIndexChanged, this, [this, tone] {
+        app_.settings().toneMapping = tone->currentData().toString().toStdString();
         app_.saveSettings();
     });
     layout->addWidget(row(app_.text("toneMapping"), tone, page));
@@ -849,15 +853,19 @@ QWidget* SettingsPage::buildPlayback() {
     layout->addWidget(autoUpscaleHint);
 
     auto* fit = new QComboBox(page);
-    for (const auto mode : {FitMode::Contain, FitMode::Cover, FitMode::Stretch, FitMode::Original}) {
-        fit->addItem(QString::fromLatin1(fitModeName(mode)), static_cast<int>(mode));
+    for (const auto& entry : {std::make_pair(FitMode::Contain, "fitScreen"), std::make_pair(FitMode::Cover, "fillScreen"),
+                              std::make_pair(FitMode::Stretch, "stretch"),
+                              std::make_pair(FitMode::Original, "original")}) {
+        fit->addItem(app_.text(entry.second), static_cast<int>(entry.first));
     }
     fit->setCurrentIndex(static_cast<int>(app_.settings().fit));
     connect(fit, &QComboBox::currentIndexChanged, this, [this, fit] {
         app_.settings().fit = static_cast<FitMode>(fit->currentData().toInt());
         app_.saveSettings();
     });
-    layout->addWidget(row(app_.text("scaling"), fit, page));
+    // "Scaling" and "zoom" are the same word in Arabic, and zoom is now a feature
+    // he asked for by name: this row is about how the picture fills the screen.
+    layout->addWidget(row(app_.text("aspectMode"), fit, page));
 
     auto* repeat = new QComboBox(page);
     repeat->addItem(app_.text("repeatOff"), QStringLiteral("off"));

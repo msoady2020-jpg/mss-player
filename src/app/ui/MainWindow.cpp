@@ -13,6 +13,9 @@
 #include <QFileDialog>
 #include <QHBoxLayout>
 #include <QKeyEvent>
+#include <QLineEdit>
+#include <QTextEdit>
+#include <QPlainTextEdit>
 #include <QLabel>
 #include <QMimeData>
 #include <QPixmap>
@@ -282,7 +285,17 @@ void MainWindow::buildShortcuts() {
         if (keys.isEmpty()) return;
         auto* shortcut = new QShortcut(QKeySequence(keys), this);
         shortcut->setContext(Qt::ApplicationShortcut);
-        connect(shortcut, &QShortcut::activated, this, std::move(action));
+        // A single letter must never fire while he is typing in a field: the
+        // search box, a rename, a note. Every letter key in the app goes through
+        // here, so the guard is in one place rather than thirty.
+        connect(shortcut, &QShortcut::activated, this, [action = std::move(action)] {
+            QWidget* focus = QApplication::focusWidget();
+            if (qobject_cast<QLineEdit*>(focus) || qobject_cast<QTextEdit*>(focus) ||
+                qobject_cast<QPlainTextEdit*>(focus)) {
+                return;
+            }
+            action();
+        });
     };
 
     add(QKeySequence(settings.shortcutFor("playPause").c_str()).toString(), [this] {
@@ -810,7 +823,20 @@ void MainWindow::runShaderSwapProof(const QString& dir, const QString& videoPath
                         std::to_string(player_ ? player_->positionSeconds() : -1.0) + " mode " +
                         app_.settings().shaderMode + " glsl-shaders '" + shaders + "'");
     });
-    QTimer::singleShot(16000, this, [this] { QCoreApplication::exit(0); });
+    // The gate: shrink the window below the source width and the chain must stop by
+    // itself, because at that size it would invent pixels and throw them away. A
+    // chain that keeps running here is costing frames for nothing.
+    QTimer::singleShot(16500, this, [this, dir] {
+        resize(600, 420);
+        mss::diag::note("swap-proof: window shrunk below the source width");
+        QTimer::singleShot(1500, this, [this, dir] {
+            const bool saved = grab().save(dir + "/swap-gated.png");
+            const std::string shaders = app_.engine().readProperty("glsl-shaders");
+            mss::diag::note(std::string("swap-proof: gated ") + std::to_string(saved ? 1 : 0) + " glsl-shaders '" +
+                            shaders + "'");
+            QCoreApplication::exit(0);
+        });
+    });
 }
 
 void MainWindow::runEnhanceProof(const QString& dir, const QString& videoPath) {

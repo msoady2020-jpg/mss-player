@@ -134,6 +134,7 @@ public:
     std::string shaderActiveMode_;
     bool shaderActive_ = false;
     bool shaderCleared_ = false;
+    bool shaderGated_ = false;
     QTimer* shaderFpsTimer_ = nullptr;
     QTimer* shaderWatch_ = nullptr;
     // The mode the setting had when we last looked, so a change made on the

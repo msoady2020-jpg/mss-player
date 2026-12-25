@@ -1483,6 +1483,10 @@ void PlayerPage::applyPicture() {
     picture.gamma = {effects.gamma.enabled, effects.gamma.value};
     picture.fit = app_.settings().fit;
     picture.zoom = app_.settings().zoom;
+    // Deband ahead of the upscale: gradients and banding are what make a compressed
+    // episode look cheap, and this pass runs before the shaders, so it costs almost
+    // nothing and stops the chain sharpening the bands into patterns.
+    if (shaderActive_ && !picture.deband.enabled) picture.deband = {true, 30.0};
     picture.toneMapping = app_.settings().toneMapping;
     app_.engine().setPicture(picture);
     applyShaders();
@@ -1550,6 +1554,25 @@ void PlayerPage::applyShaders(const std::string& modeOverride) {
         shaderCleared_ = true;
         return;
     }
+    // Only upscale when the picture is actually drawn bigger than the file. At the
+    // same size the chain invents pixels that are then thrown away: it costs
+    // frames and adds artefacts, which is the opposite of what it is for.
+    const int outputWidth = videoHost_ ? videoHost_->width() : 0;
+    const int sourceWidth = snapshot_.width;
+    if (outputWidth > 0 && sourceWidth > 0 && outputWidth <= static_cast<int>(sourceWidth * 1.05)) {
+        if (!shaderGated_) {
+            std::string applied;
+            app_.engine().setShaders(std::string(), applied);
+            shaderActive_ = false;
+            shaderActiveMode_.clear();
+            shaderCleared_ = true;
+            shaderGated_ = true;
+            mss::diag::note("shaders: held off, output " + std::to_string(outputWidth) +
+                            " is not bigger than source " + std::to_string(sourceWidth));
+        }
+        return;
+    }
+    shaderGated_ = false;
     const QStringList paths = materializeShaders(mode);
     if (paths.isEmpty()) {
         shaderActive_ = false;
@@ -1835,6 +1858,9 @@ void PlayerPage::resizeEvent(QResizeEvent* event) {
     if (centerPlay_) centerPlay_->setGeometry(0, 0, width(), height());
     positionCountdown();
     updateContentRect();
+    // The gate depends on the size of the picture area, so a resize has to be able
+    // to switch the chain off or back on. It is one comparison when nothing changed.
+    if (!currentPath_.isEmpty() && shaderWatch_) applyShaders();
 }
 
 void PlayerPage::mouseMoveEvent(QMouseEvent*) { pokeHud(); }
