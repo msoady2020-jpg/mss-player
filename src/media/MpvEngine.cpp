@@ -722,12 +722,18 @@ void MpvEngine::setPicture(const PictureSettings& picture) {
     // default bilinear-ish path is the cheapest one. When the enhancement is on,
     // ask for a proper scaler; mpv applies these when the next file opens.
     if (!filters.empty()) {
-        impl_->setString("scale", "lanczos");
+        // ewa_lanczossharp is mpv's own sharpest scaler: a real step up from plain
+        // lanczos, no files beside the exe, and it cannot invent detail that is
+        // not in the frame. Read back what mpv kept - a scaler name this build
+        // does not know would be refused and the picture would look untouched,
+        // which is the exact failure this feature started as.
+        impl_->setString("scale", "ewa_lanczossharp");
         impl_->setString("cscale", "lanczos");
         impl_->setString("dscale", "mitchell");
         impl_->setString("correct-downscaling", "yes");
         impl_->setString("linear-downscaling", "yes");
         impl_->setString("scale-antiring", "0.7");
+        logInfo("picture", "scaler requested 'ewa_lanczossharp' applied '" + impl_->getString("scale") + "'");
     }
     logInfo("picture", "eq brightness " + format(picture.brightness.enabled ? picture.brightness.value : 0.0) +
                            " contrast " + format(picture.contrast.enabled ? picture.contrast.value : 0.0) +
