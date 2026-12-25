@@ -1023,6 +1023,14 @@ jobs:
             Copy-Item "dist/screens/render-check.txt" "artifacts/screens/" -Force -ErrorAction SilentlyContinue
             Copy-Item "dist/screens/enhance-*" "artifacts/screens/" -Force -ErrorAction SilentlyContinue
             Copy-Item "dist/screens/step-enhance.txt" "artifacts/screens/" -Force -ErrorAction SilentlyContinue
+            # The proof steps write text files as well as pictures, and an explicit
+            # list is why the swap log and the relaunch count never reached the
+            # artifacts: the app wrote them, the packaging dropped them.
+            Copy-Item "dist/screens/swap*" "artifacts/screens/" -Force -ErrorAction SilentlyContinue
+            Copy-Item "dist/screens/step-swap.txt" "artifacts/screens/" -Force -ErrorAction SilentlyContinue
+            Copy-Item "dist/screens/whats-new-count.txt" "artifacts/screens/" -Force -ErrorAction SilentlyContinue
+            Copy-Item "dist/screens/enhance-fps*" "artifacts/screens/" -Force -ErrorAction SilentlyContinue
+            Copy-Item "dist/screens/step-*" "artifacts/screens/" -Force -ErrorAction SilentlyContinue
             Copy-Item "dist/screens/avsync*" "artifacts/screens/" -Force -ErrorAction SilentlyContinue
             Copy-Item "dist/screens/step-avsync.txt" "artifacts/screens/" -Force -ErrorAction SilentlyContinue
             Copy-Item "dist/screens/stage-cost.txt" "artifacts/screens/" -Force -ErrorAction SilentlyContinue
