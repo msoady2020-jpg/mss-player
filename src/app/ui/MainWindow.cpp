@@ -100,7 +100,7 @@ MainWindow::MainWindow(app::Application& app, QWidget* parent) : QMainWindow(par
     // has no way to tell what moved; a build that says nothing feels like a
     // download, and a build that says two things feels like a gift.
     QTimer::singleShot(1400, this, [this] {
-        if (app_.settings().lastSeenBuild == QStringLiteral(kBuildTag).toStdString()) return;
+        if (app_.settings().lastSeenBuild == std::string(kBuildTag)) return;
         app_.settings().lastSeenBuild = kBuildTag;
         app_.saveSettings();
         mss::diag::note("whats-new: shown for build " + std::string(kBuildTag));

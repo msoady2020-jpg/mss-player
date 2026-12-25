@@ -1819,7 +1819,7 @@ bool PlayerPage::introWindow(double& start, double& end) const {
                                       lower.find("ncop") != std::string::npos ||
                                       title.find("مقدمة") != std::string::npos || title.find("افتتاح") != std::string::npos;
         if (!looksLikeOpening) continue;
-        const double chapterStart = chapters[i].time;
+        const double chapterStart = chapters[i].startSec;
         const double chapterEnd = i + 1 < chapters.size() ? chapters[i + 1].time : chapterStart + 90.0;
         if (chapterStart >= 0.0 && chapterEnd > chapterStart + 5.0 && chapterStart < duration * 0.5) {
             start = chapterStart;
@@ -1891,11 +1891,11 @@ void PlayerPage::skipChapter(int direction) {
     double target = -1.0;
     if (direction > 0) {
         for (const auto& chapter : chapters) {
-            if (chapter.time > now + 0.5) { target = chapter.time; break; }
+            if (chapter.startSec > now + 0.5) { target = chapter.startSec; break; }
         }
     } else {
         for (const auto& chapter : chapters) {
-            if (chapter.time < now - 1.5) target = chapter.time;
+            if (chapter.startSec < now - 1.5) target = chapter.startSec;
         }
         if (target < 0.0) target = 0.0;
     }
