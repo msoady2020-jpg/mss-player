@@ -66,18 +66,18 @@ TEST(picture_budget_sizes_the_enhancement_to_the_machine) {
     CHECK(strong.extraStages);
 
     const auto weak = budgetFor(1, 8, 16000);
-    CHECK_EQ(weak.sharpenCeiling, 55);
+    CHECK_EQ(weak.sharpenCeiling, 65);
     CHECK(!weak.extraStages);
 
     const auto unknown = budgetFor(0, 8, 16000);
-    CHECK_EQ(unknown.sharpenCeiling, 45);
+    CHECK_EQ(unknown.sharpenCeiling, 60);
     CHECK(!unknown.extraStages);
 }
 
 TEST(picture_budget_takes_the_extra_stages_away_from_a_small_machine) {
     const auto tiny = budgetFor(3, 2, 32000);
     CHECK(!tiny.extraStages);
-    CHECK(tiny.sharpenCeiling <= 55);
+    CHECK(tiny.sharpenCeiling <= 60);
 
     const auto lowRam = budgetFor(2, 8, 2048);
     CHECK(!lowRam.extraStages);
@@ -86,7 +86,7 @@ TEST(picture_budget_takes_the_extra_stages_away_from_a_small_machine) {
 TEST(picture_auto_uses_the_budget_it_is_given) {
     const auto light = decidePicture(640, 360, 1920, 1080, AutoUpscaleMode::Auto, budgetFor(1, 8, 16000));
     CHECK(light.sharpen);
-    CHECK(light.sharpenAmount <= 55);
+    CHECK(light.sharpenAmount <= 65);
     CHECK(!light.deband);
     CHECK(!light.denoise);
 
