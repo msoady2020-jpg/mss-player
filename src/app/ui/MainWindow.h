@@ -41,6 +41,8 @@ public:
     // Drives the real UI through its screens and saves one PNG per screen.
     // Used by `--capture` so the screenshots come from the shipped build.
     void captureScreens(const QString& dir, const QString& videoPath);
+    // Two frames of the same moment, enhancement off then on, for the proof run.
+    void runEnhanceProof(const QString& dir, const QString& videoPath);
     void toggleFullscreen();
     void toggleMiniPlayer();
 

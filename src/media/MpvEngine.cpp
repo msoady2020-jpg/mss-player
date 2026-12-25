@@ -698,12 +698,42 @@ void MpvEngine::setPicture(const PictureSettings& picture) {
     if (picture.deband.enabled && picture.deband.value > 0.0) {
         filters.push_back("gradfun=strength=" + format(1.0 + picture.deband.value / 25.0));
     }
+    // unsharp, hqdn3d and gradfun are libavfilter filters. mpv's own vf list
+    // knows none of them, so "unsharp=..." is rejected - quietly, at warn level -
+    // and the picture never changed. libavfilter filters have to go in through
+    // the lavfi wrapper, as one graph.
     std::string chain;
-    for (const auto& filter : filters) {
-        if (!chain.empty()) chain.push_back(',');
-        chain += filter;
+    if (!filters.empty()) {
+        std::string graph;
+        for (const auto& filter : filters) {
+            if (!graph.empty()) graph.push_back(',');
+            graph += filter;
+        }
+        chain = "lavfi=[" + graph + "]";
     }
     impl_->setString("vf", chain);
+    // Read it back: a filter that was refused and a filter that is running look
+    // the same on screen, and this is the only way to tell them apart in a log.
+    const std::string applied = impl_->getString("vf");
+    logInfo("picture", "vf requested '" + chain + "' applied '" + applied + "'" +
+                           (chain == applied ? "" : " (mpv kept its own list: the filter was refused)"));
+
+    // A 360p source shown on a 1080p screen is mostly the scaler's work, and the
+    // default bilinear-ish path is the cheapest one. When the enhancement is on,
+    // ask for a proper scaler; mpv applies these when the next file opens.
+    if (!filters.empty() || picture.upscale) {
+        impl_->setString("scale", "lanczos");
+        impl_->setString("cscale", "lanczos");
+        impl_->setString("dscale", "mitchell");
+        impl_->setString("correct-downscaling", "yes");
+        impl_->setString("linear-downscaling", "yes");
+        impl_->setString("scale-antiring", "0.7");
+    }
+    logInfo("picture", "eq brightness " + format(picture.brightness.enabled ? picture.brightness.value : 0.0) +
+                           " contrast " + format(picture.contrast.enabled ? picture.contrast.value : 0.0) +
+                           " saturation " + format(picture.saturation.enabled ? picture.saturation.value : 0.0) +
+                           " gamma " + format(picture.gamma.enabled ? picture.gamma.value : 0.0) +
+                           " shaders " + (picture.upscale ? "on" : "off"));
     logDebug("mpv", "setPicture end");
 }
 

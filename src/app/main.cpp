@@ -161,6 +161,9 @@ int main(int argc, char** argv) {
                                    QStringLiteral("Build the file picker headlessly, print its filter and exit"));
     QCommandLineOption shortcutCheck(QStringLiteral("shortcut-check"),
                                      QStringLiteral("Create the desktop shortcut, report it and exit"));
+    QCommandLineOption enhanceProof(QStringLiteral("enhance-proof"),
+                                    QStringLiteral("Save a frame with the enhancement off and on, then exit"),
+                                    QStringLiteral("dir"));
     QCommandLineOption openDialog(QStringLiteral("open-dialog"),
                                   QStringLiteral("Show the real file picker and stay open (screenshot pass)"));
     QCommandLineOption renderCheck(QStringLiteral("render-check"),
@@ -187,6 +190,7 @@ int main(int argc, char** argv) {
     parser.addOption(probeOut);
     parser.addOption(dialogCheck);
     parser.addOption(shortcutCheck);
+    parser.addOption(enhanceProof);
     parser.addOption(openDialog);
     parser.addOption(renderCheck);
     parser.addOption(workingDir);
@@ -330,6 +334,11 @@ int main(int argc, char** argv) {
 
     mss::ui::MainWindow window(core);
     window.show();
+
+    if (parser.isSet(enhanceProof)) {
+        window.runEnhanceProof(parser.value(enhanceProof), parser.value(captureVideo));
+        QTimer::singleShot(30000, &app, [&app] { app.exit(2); });
+    }
 
     if (parser.isSet(selfTest)) {
         QTimer::singleShot(1500, &app, [&app, &window] {

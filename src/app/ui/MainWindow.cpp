@@ -30,6 +30,7 @@
 #include "mss/settings/Settings.h"
 #include "mss/core/I18n.h"
 #include <QFile>
+#include <QScreen>
 #include "ui/player/PlayerPage.h"
 
 #include <functional>
@@ -376,6 +377,11 @@ void MainWindow::createPages() {
     connect(library_, &LibraryPage::playRequested, this, [this](qint64 id) { app_.playMedia(id); });
     connect(library_, &LibraryPage::networkPlayRequested, this, [this](const QString& url) { enterPlayer(url); });
     connect(playlists_, &PlaylistsPage::playRequested, this, [this](qint64 id) { app_.playMedia(id); });
+    connect(player_, &PlayerPage::settingsRequested, this, [this] {
+        if (isFullScreen()) toggleFullscreen();
+        setPage(3);
+        if (settings_) settings_->selectCategory(1);   // Playback: volume, picture, default player
+    });
     connect(settings_, &SettingsPage::languageChanged, this, &MainWindow::applyLanguage);
     connect(settings_, &SettingsPage::libraryChanged, this, [this] { home_->refresh(); library_->refresh(); });
 
@@ -646,6 +652,46 @@ void MainWindow::runSelfTestVerify(const QString& dir) {
         file.close();
     }
     QCoreApplication::exit(0);
+}
+
+void MainWindow::runEnhanceProof(const QString& dir, const QString& videoPath) {
+    QDir().mkpath(dir);
+    if (videoPath.isEmpty()) {
+        mss::diag::note("enhance-proof: no video given");
+        QCoreApplication::exit(2);
+        return;
+    }
+    openPath(videoPath);
+    // One fixed moment, paused, so the two frames differ only by the filters.
+    QTimer::singleShot(3000, this, [this] {
+        if (!player_) return;
+        player_->seekTo(2.0);
+        if (player_->isPlaying()) player_->togglePlayPause();
+    });
+    QTimer::singleShot(4200, this, [this, dir] {
+        const QString path = dir + "/before.png";
+        mss::diag::note("enhance-proof: before " + grab().save(path) + " " + path.toStdString());
+        if (player_) player_->setEnhancementForProof(true);
+    });
+    QTimer::singleShot(5600, this, [this, dir] {
+        const QString path = dir + "/after.png";
+        mss::diag::note("enhance-proof: after " + grab().save(path) + " " + path.toStdString());
+        // Fullscreen next, so the same run proves the picture covers the screen.
+        if (!isFullScreen()) toggleFullscreen();
+    });
+    QTimer::singleShot(7600, this, [this, dir] {
+        const QString path = dir + "/fullscreen.png";
+        const bool saved = screen() && screen()->grabWindow(0).save(path);
+        mss::diag::note("enhance-proof: fullscreen " + std::to_string(saved ? 1 : 0) + " " + path.toStdString());
+        // One synthetic mouse move over the picture: the bar has to appear.
+        if (player_) player_->simulateMouseMove();
+    });
+    QTimer::singleShot(8400, this, [this, dir] {
+        const QString path = dir + "/bar-after-one-move.png";
+        const bool saved = screen() && screen()->grabWindow(0).save(path);
+        mss::diag::note("enhance-proof: bar " + std::to_string(saved ? 1 : 0) + " " + path.toStdString());
+        QCoreApplication::exit(0);
+    });
 }
 
 void MainWindow::captureScreens(const QString& dir, const QString& videoPath) {

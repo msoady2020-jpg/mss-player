@@ -54,7 +54,7 @@
 
 namespace mss::ui {
 namespace {
-constexpr int kHudTimeoutMs = 2600;
+constexpr int kHudTimeoutMs = 2000;
 
 // Before/after wipe: the same frame with and without the picture effects.
 class CompareOverlay : public QWidget {
@@ -320,6 +320,7 @@ void PlayerPage::buildUi() {
 
     // ---- top bar -------------------------------------------------------
     hudTop_ = new QWidget(stage);
+    hudTop_->installEventFilter(this);
     hudTop_->setObjectName(QStringLiteral("HudTop"));
     hudTop_->setStyleSheet(QStringLiteral("QWidget#HudTop { background: transparent; }"));
     auto* topLayout = new QHBoxLayout(hudTop_);
@@ -384,6 +385,7 @@ void PlayerPage::buildUi() {
 
     // ---- bottom HUD ----------------------------------------------------
     hudBottom_ = new QWidget(stage);
+    hudBottom_->installEventFilter(this);
     auto* bottomLayout = new QVBoxLayout(hudBottom_);
     bottomLayout->setContentsMargins(14, 10, 14, 8);
     bottomLayout->setSpacing(4);
@@ -498,6 +500,10 @@ void PlayerPage::buildUi() {
     auto* sleepBtn = new IconBtn(QStringLiteral("clock"), app_.text("sleepTimer"), 16, hudBottom_);
     connect(sleepBtn, &QToolButton::clicked, this, [this] { showPanel(4); });
     controls->addWidget(sleepBtn);
+    auto* settingsBtn = new IconBtn(QStringLiteral("gear"), app_.text("settings"), 16, hudBottom_);
+    connect(settingsBtn, &QToolButton::clicked, this, [this] { emit settingsRequested(); });
+    controls->addWidget(settingsBtn);
+
     auto* keysBtn = new IconBtn(QStringLiteral("keyboard"), app_.text("shortcutsTitle"), 16, hudBottom_);
     connect(keysBtn, &QToolButton::clicked, this, [this] { showPanel(5); });
     controls->addWidget(keysBtn);
@@ -1314,6 +1320,30 @@ void PlayerPage::applyPicture() {
     app_.engine().setPicture(picture);
 }
 
+void PlayerPage::setEnhancementForProof(bool on) {
+    auto& effects = app_.settings().effects;
+    if (on) {
+        // What a low-resolution source should get: sharpen, tame the blocking,
+        // and a little denoise. Numbers chosen to be visible on a 360p frame.
+        effects.sharpen = {true, 60.0};
+        effects.deband = {true, 50.0};
+        effects.denoise = {true, 30.0};
+    } else {
+        effects.sharpen = {false, 0.0};
+        effects.deband = {false, 0.0};
+        effects.denoise = {false, 0.0};
+    }
+    applyPicture();
+}
+
+void PlayerPage::simulateMouseMove() {
+    if (!video_) return;
+    const QPointF local(width() / 2.0, height() / 2.0);
+    QMouseEvent event(QEvent::MouseMove, local, mapToGlobal(local.toPoint()), Qt::NoButton, Qt::NoButton,
+                      Qt::NoModifier);
+    QCoreApplication::sendEvent(video_, &event);
+}
+
 void PlayerPage::applySubtitleStyle() {
     overlay_->setStyle(app_.settings().subtitle);
     app_.saveSettings();
@@ -1334,6 +1364,8 @@ MpvVideoWidget* PlayerPage::ensureVideoWidget() {
     video_->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Expanding);
     video_->setMinimumSize(1, 1);
     if (layout) layout->addWidget(video_, 1);
+    video_->installEventFilter(this);
+    videoHost_->installEventFilter(this);
     video_->lower();
     video_->show();
     if (hudTop_) hudTop_->raise();
@@ -1702,8 +1734,34 @@ void PlayerPage::toggleCinema() { setCinema(!cinema_); }
 void PlayerPage::setCinema(bool enabled) {
     cinema_ = enabled;
     if (hudTop_) hudTop_->setVisible(!enabled || hudVisible_);
+    // Cinema mode is the fullscreen case: cover the screen. Fitting inside it is
+    // what left black bars on a screen the user was promised would be filled.
+    setFillScreen(enabled);
     emit cinemaChanged(enabled);
     pokeHud();
+}
+
+void PlayerPage::setFillScreen(bool fill) {
+    const FitMode mode = fill ? FitMode::Cover : app_.settings().fit;
+    app_.engine().setFitMode(mode, app_.settings().zoom);
+    mss::diag::note(std::string("video: fit ") + (fill ? "cover (fullscreen)" : "restored"));
+}
+
+bool PlayerPage::eventFilter(QObject* watched, QEvent* event) {
+    // The picture is a QOpenGLWidget child: it eats every mouse event, so the
+    // page never saw a move and the bar never appeared over the video. Watch the
+    // surface and the bar itself instead.
+    if (watched == video_ || watched == videoHost_) {
+        if (event->type() == QEvent::MouseMove || event->type() == QEvent::Enter) pokeHud();
+        else if (event->type() == QEvent::Leave) hudTimer_->start();
+    } else if (watched == hudBottom_ || watched == hudTop_) {
+        if (event->type() == QEvent::Enter) {
+            hudTimer_->stop();          // stay while the mouse is on the controls
+        } else if (event->type() == QEvent::Leave) {
+            hudTimer_->start();         // and leave two seconds after it goes
+        }
+    }
+    return QWidget::eventFilter(watched, event);
 }
 
 void PlayerPage::setCompact(bool compact) {

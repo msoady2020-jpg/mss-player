@@ -433,6 +433,70 @@ jobs:
           Stop-Transcript | Out-Null
           exit 0
 
+      - name: Prove the enhancement changes the picture, fullscreen fills, and the bar appears
+        continue-on-error: true
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = "Continue"
+          $dist = (Resolve-Path "dist/portable").Path
+          $exe = Join-Path $dist "mss-player.exe"
+          $shots = Join-Path $PWD "shots"
+          New-Item -ItemType Directory -Force -Path $shots, "dist/screens" | Out-Null
+          Start-Transcript -Path "dist/screens/step-enhance.txt" -Force | Out-Null
+
+          # A real 360p file: downscale a 720p source, which is exactly the soft
+          # picture the enhancement exists for.
+          $hi = Join-Path $shots "enhance-source.mp4"
+          $low = Join-Path $shots "enhance-360p.mp4"
+          & ffmpeg -hide_banner -loglevel error -y -f lavfi -i "testsrc2=size=1280x720:rate=25:duration=6" `
+            -f lavfi -i "sine=frequency=440:duration=6" -c:v libx264 -pix_fmt yuv420p -c:a aac -shortest $hi
+          & ffmpeg -hide_banner -loglevel error -y -i $hi -vf "scale=640:360:flags=bilinear" -c:v libx264 -crf 40 `
+            -pix_fmt yuv420p -c:a copy $low
+          Write-Host "360p sample: $((Get-Item $low).Length) bytes"
+
+          $proof = Join-Path $shots "enhance"
+          New-Item -ItemType Directory -Force -Path $proof | Out-Null
+          $env:QT_OPENGL = "software"
+          $proc = Start-Process -FilePath $exe -ArgumentList "--enhance-proof", $proof, "--capture-video", $low, "--software-gl" `
+            -WorkingDirectory $dist -PassThru
+          if (-not $proc.WaitForExit(90000)) {
+            Stop-Process -Id $proc.Id -Force -ErrorAction SilentlyContinue
+            Write-Host "::warning::the enhancement proof run did not finish"
+          }
+          Remove-Item env:QT_OPENGL -ErrorAction SilentlyContinue
+
+          foreach ($name in @("before.png", "after.png", "fullscreen.png", "bar-after-one-move.png")) {
+            $path = Join-Path $proof $name
+            if (Test-Path $path) {
+              Copy-Item $path "dist/screens/enhance-$name" -Force
+              Write-Host "saved $name ($((Get-Item $path).Length) bytes)"
+            } else {
+              Write-Host "::warning::$name was not written"
+            }
+          }
+
+          # The number: PSNR between the same frame with the enhancement off and on.
+          $before = Join-Path $proof "before.png"
+          $after = Join-Path $proof "after.png"
+          if ((Test-Path $before) -and (Test-Path $after)) {
+            $psnr = & ffmpeg -hide_banner -i $before -i $after -lavfi psnr -f null - 2>&1 | Select-String "PSNR"
+            Write-Host "PSNR $psnr"
+            Set-Content -Path "dist/screens/enhance-psnr.txt" -Value "$psnr" -Encoding ASCII
+            if ("$psnr" -match "average:inf") {
+              Write-Host "::warning::the two frames are identical - the enhancement is not reaching the screen"
+            }
+          }
+
+          # Did mpv accept the filter, or refuse it quietly?
+          $log = Join-Path $dist "logs/mss-player.log"
+          if (Test-Path $log) {
+            Select-String -Path $log -Pattern "vf requested|picture: eq" |
+              ForEach-Object { $_.Line } | Set-Content -Path "dist/screens/enhance-vf.txt" -Encoding UTF8
+            Get-Content "dist/screens/enhance-vf.txt" | Write-Host
+          }
+          Stop-Transcript | Out-Null
+          exit 0
+
       - name: Capture the file picker on a real desktop
         continue-on-error: true
         shell: pwsh
@@ -640,6 +704,8 @@ jobs:
             Copy-Item "dist/screens/icon-from-exe.png" "artifacts/screens/" -Force -ErrorAction SilentlyContinue
             Copy-Item "dist/screens/shortcut-icon.png" "artifacts/screens/" -Force -ErrorAction SilentlyContinue
             Copy-Item "dist/screens/render-check.txt" "artifacts/screens/" -Force -ErrorAction SilentlyContinue
+            Copy-Item "dist/screens/enhance-*" "artifacts/screens/" -Force -ErrorAction SilentlyContinue
+            Copy-Item "dist/screens/step-enhance.txt" "artifacts/screens/" -Force -ErrorAction SilentlyContinue
             Copy-Item "dist/screens/step-render.txt" "artifacts/screens/" -Force -ErrorAction SilentlyContinue
             Copy-Item "dist/screens/step-icon-shortcut.txt" "artifacts/screens/" -Force -ErrorAction SilentlyContinue
           }

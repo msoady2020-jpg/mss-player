@@ -82,6 +82,15 @@ public:
     void setCinema(bool enabled);
     void setCompact(bool compact);
     void stopPlayback();
+    // True while the window is fullscreen: the picture covers the screen instead
+    // of fitting inside it.
+    void setFillScreen(bool fill);
+    // Used by the proof run: turn the enhancement stages on or off and apply
+    // them through the same path the controls use.
+    void setEnhancementForProof(bool on);
+    // The proof run's "one mouse move over the picture": the same event the
+    // event filter listens for, sent to the surface, so the bar has to appear.
+    void simulateMouseMove();
 
     [[nodiscard]] bool isPlaying() const;
     [[nodiscard]] bool cinema() const { return cinema_; }
@@ -95,6 +104,8 @@ public:
     [[nodiscard]] double currentVolume() const;
 
 signals:
+    // The bar's gear button asks the window for the settings page.
+    void settingsRequested();
     void exitRequested();
     void miniRequested();
     void fullscreenRequested();
@@ -103,6 +114,7 @@ signals:
     void toastRequested(const QString& title, const QString& body, bool warning);
 
 protected:
+    bool eventFilter(QObject* watched, QEvent* event) override;
     void resizeEvent(QResizeEvent* event) override;
     void mouseMoveEvent(QMouseEvent* event) override;
     void mouseDoubleClickEvent(QMouseEvent* event) override;
