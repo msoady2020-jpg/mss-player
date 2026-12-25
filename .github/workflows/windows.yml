@@ -543,6 +543,7 @@ jobs:
           $after = 0
           if (Test-Path $log) { $after = (Select-String -Path $log -Pattern "whats-new: shown" -AllMatches).Count }
           $line = "whats-new shown before relaunch: $before, after two more launches of the same build: $after"
+          Set-Content -Path "dist/screens/whats-new-count.txt" -Value $line -Encoding ASCII
           Write-Host $line
           Set-Content -Path "dist/screens/whats-new-count.txt" -Value $line -Encoding ASCII
           if ($after -ne $before) {
@@ -599,11 +600,14 @@ jobs:
           # shader list mpv reports after the swap. A position that keeps climbing
           # is the difference between a live swap and a reopen in a costume.
           $log = Join-Path $dist "logs/mss-player.log"
+          $found = @()
           if (Test-Path $log) {
-            Select-String -Path $log -Pattern "swap-proof:|glsl-shaders|shaders: swap cost|shaders: active|shaders: refused" |
-              ForEach-Object { $_.Line } | Set-Content -Path "dist/screens/swap-log.txt" -Encoding UTF8
-            Get-Content "dist/screens/swap-log.txt" | Write-Host
+            $found = Select-String -Path $log -Pattern "swap-proof:|glsl-shaders|shaders: swap cost|shaders: active|shaders: refused" |
+              ForEach-Object { $_.Line }
           }
+          if (-not $found) { $found = @("no swap-proof lines in $log - the app did not reach the proof or wrote no log") }
+          $found | Set-Content -Path "dist/screens/swap-log.txt" -Encoding UTF8
+          $found | Write-Host
 
           # The countdown has to be on screen, and the picture has to differ after
           # the swap. Identical files at either end mean the feature did nothing.

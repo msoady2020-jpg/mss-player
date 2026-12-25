@@ -588,6 +588,8 @@ void PlayerPage::buildUi() {
         QStringLiteral("QLabel { background: rgba(0,0,0,0.78); color: %1; border: 1px solid %2;"
                        " border-radius: 10px; padding: 12px 22px; }")
             .arg(Theme::hex(Theme::instance().colors().ink), Theme::hex(Theme::instance().colors().amber)));
+    enhanceCountdown_->setMinimumWidth(260);
+    enhanceCountdown_->setMinimumHeight(96);
     enhanceCountdown_->hide();
 
     // ---- error overlay -------------------------------------------------

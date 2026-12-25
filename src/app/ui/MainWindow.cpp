@@ -1171,16 +1171,23 @@ void MainWindow::captureScreens(const QString& dir, const QString& videoPath) {
         setPage(3);
         if (!settings_) return;
         settings_->selectCategory(1);  // Playback
-        auto* scroll = settings_->findChild<QScrollArea*>();
-        if (!scroll) return;
-        for (auto* combo : settings_->findChildren<QComboBox*>()) {
-            for (int i = 0; i < combo->count(); ++i) {
-                if (combo->itemData(i).toString() == QStringLiteral("anime")) {
-                    scroll->ensureWidgetVisible(combo, 40, 240);
-                    return;
+        // The page is rebuilt by the category change, and a widget's geometry is
+        // only real after the layout has run: scrolling in the same step scrolled
+        // to where the control used to be, which is why the capture kept stopping
+        // a few rows above it.
+        QTimer::singleShot(350, this, [this] {
+            if (!settings_) return;
+            auto* scroll = settings_->findChild<QScrollArea*>();
+            if (!scroll) return;
+            for (auto* combo : settings_->findChildren<QComboBox*>()) {
+                for (int i = 0; i < combo->count(); ++i) {
+                    if (combo->itemData(i).toString() == QStringLiteral("anime")) {
+                        scroll->ensureWidgetVisible(combo, 40, 260);
+                        return;
+                    }
                 }
             }
-        }
+        });
     };
     steps->push_back({QStringLiteral("06c-lang-en.png"), 1500, [this] {
                           if (languageButton_) languageButton_->click();  // back to English
