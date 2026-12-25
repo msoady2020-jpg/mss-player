@@ -789,6 +789,17 @@ void MpvEngine::setFitMode(FitMode fit, double zoom) {
     impl_->setString("video-zoom", buffer);
 }
 
+void MpvEngine::setVideoPan(double x, double y) {
+    // mpv's pan is -1 to 1 across the picture; zoom without it is useless on a
+    // letterboxed file because the part he wants is off the edge.
+    char bufferX[32];
+    char bufferY[32];
+    std::snprintf(bufferX, sizeof bufferX, "%.3f", std::max(-1.0, std::min(1.0, x)));
+    std::snprintf(bufferY, sizeof bufferY, "%.3f", std::max(-1.0, std::min(1.0, y)));
+    impl_->setString("video-pan-x", bufferX);
+    impl_->setString("video-pan-y", bufferY);
+}
+
 void MpvEngine::setLoopRange(double a, double b) {
     char bufferA[32];
     char bufferB[32];

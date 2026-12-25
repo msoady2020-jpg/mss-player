@@ -53,6 +53,9 @@ public:
     virtual void setAudioSettings(const AudioSettings& audio) = 0;
     virtual void setHwDec(HwDecMode mode) = 0;
     virtual void setFitMode(FitMode fit, double zoom) = 0;
+    // Panning only means anything when zoomed in. A default no-op keeps every
+    // existing implementation and test double compiling.
+    virtual void setVideoPan(double x, double y) { (void)x; (void)y; }
     virtual void setLoopRange(double a, double b) = 0;
     virtual void clearLoopRange() = 0;
     virtual void setOption(const std::string& name, const std::string& value) = 0;

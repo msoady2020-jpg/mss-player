@@ -291,6 +291,16 @@ void MainWindow::buildShortcuts() {
     add(settings.shortcutFor("seekBack").c_str(), [this] { if (player_) player_->seekBy(-10.0); });
     add(settings.shortcutFor("seekFwd").c_str(), [this] { if (player_) player_->seekBy(10.0); });
     add(QStringLiteral("PgDown"), [this] { if (player_) player_->skipChapter(1); });
+    // Zoom, pan and the fit cycle live on the picture with the rest: he should
+    // never have to leave the video to change how it fills the screen.
+    add(QStringLiteral("Ctrl+="), [this] { if (player_) player_->nudgeZoom(0.1); });
+    add(QStringLiteral("Ctrl+-"), [this] { if (player_) player_->nudgeZoom(-0.1); });
+    add(QStringLiteral("Ctrl+0"), [this] { if (player_) player_->resetView(); });
+    add(QStringLiteral("X"), [this] { if (player_) player_->cycleFit(); });
+    add(QStringLiteral("Alt+Left"), [this] { if (player_) player_->panBy(-0.1, 0.0); });
+    add(QStringLiteral("Alt+Right"), [this] { if (player_) player_->panBy(0.1, 0.0); });
+    add(QStringLiteral("Alt+Up"), [this] { if (player_) player_->panBy(0.0, 0.1); });
+    add(QStringLiteral("Alt+Down"), [this] { if (player_) player_->panBy(0.0, -0.1); });
     add(QStringLiteral("PgUp"), [this] { if (player_) player_->skipChapter(-1); });
     // The jump ladder the reference players have: 10 s on the arrows, a minute
     // with Shift, five minutes with Ctrl. No configuring, no menu.

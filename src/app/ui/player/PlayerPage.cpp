@@ -1750,7 +1750,9 @@ void PlayerPage::mouseDoubleClickEvent(QMouseEvent*) { emit fullscreenRequested(
 void PlayerPage::wheelEvent(QWheelEvent* event) {
     const int steps = event->angleDelta().y();
     if (steps == 0) return;
-    if (event->modifiers() & Qt::ShiftModifier) {
+    if (event->modifiers() & Qt::ControlModifier) {
+        nudgeZoom(steps > 0 ? 0.1 : -0.1);
+    } else if (event->modifiers() & Qt::ShiftModifier) {
         seekBy(steps > 0 ? 10.0 : -10.0);
     } else {
         setVolume(app_.settings().volume + (steps > 0 ? 0.05 : -0.05));
@@ -1942,6 +1944,60 @@ void PlayerPage::setIntroEntryState(const std::string& series, int state) {
     rebuilt += base + "|" + std::to_string(state);
     app_.settings().introWindows = rebuilt;
     app_.saveSettings();
+}
+
+void PlayerPage::setZoom(double factor) {
+    const double clamped = std::max(0.5, std::min(4.0, factor));
+    app_.settings().zoom = clamped;
+    if (std::abs(clamped - 1.0) < 0.01) {
+        panX_ = 0.0;
+        panY_ = 0.0;
+    }
+    app_.engine().setFitMode(app_.settings().fit, clamped);
+    app_.engine().setVideoPan(panX_, panY_);
+    queuePerFileSave();
+    pokeHud();
+    emit toastRequested(app_.text("zoom"), QStringLiteral("%1×").arg(QString::number(clamped, 'f', 2)), false);
+}
+
+void PlayerPage::nudgeZoom(double delta) { setZoom(app_.settings().zoom + delta); }
+
+void PlayerPage::cycleFit() {
+    // Half of what he calls zoom is a file that is not filling his screen, so the
+    // fit cycle sits next to the zoom rather than in Settings.
+    const auto current = app_.settings().fit;
+    FitMode next = FitMode::Contain;
+    QString label = app_.text("fitScreen");
+    switch (current) {
+        case FitMode::Contain: next = FitMode::Cover; label = app_.text("fillScreen"); break;
+        case FitMode::Cover: next = FitMode::Stretch; label = app_.text("stretch"); break;
+        case FitMode::Stretch: next = FitMode::Original; label = app_.text("original"); break;
+        default: next = FitMode::Contain; label = app_.text("fitScreen"); break;
+    }
+    app_.settings().fit = next;
+    app_.engine().setFitMode(next, app_.settings().zoom);
+    queuePerFileSave();
+    pokeHud();
+    emit toastRequested(app_.text("scaling"), label, false);
+}
+
+void PlayerPage::panBy(double dx, double dy) {
+    if (app_.settings().zoom <= 1.01) {
+        emit toastRequested(app_.text("zoom"), app_.text("zoomFirst"), true);
+        return;
+    }
+    panX_ = std::max(-1.0, std::min(1.0, panX_ + dx));
+    panY_ = std::max(-1.0, std::min(1.0, panY_ + dy));
+    app_.engine().setVideoPan(panX_, panY_);
+    pokeHud();
+}
+
+void PlayerPage::resetView() {
+    panX_ = 0.0;
+    panY_ = 0.0;
+    app_.settings().fit = FitMode::Contain;
+    setZoom(1.0);
+    emit toastRequested(app_.text("zoom"), app_.text("reset"), false);
 }
 
 void PlayerPage::skipChapter(int direction) {

@@ -72,6 +72,13 @@ public:
     // Chapters: the engine has always read them and the bar has always been
     // able to draw them; nothing connected the two.
     void skipChapter(int direction);
+    // Zoom and pan, on the picture, because that is where he adjusts things
+    // while watching. Every one of these has a way back to normal.
+    void setZoom(double factor);
+    void nudgeZoom(double delta);
+    void cycleFit();
+    void panBy(double dx, double dy);
+    void resetView();
     // Intro skip that learns: a chapter when the file has one that reads like
     // an opening, his own remembered skip otherwise, and nothing at all when
     // neither exists - a fixed ninety seconds would fire on films too.
@@ -142,6 +149,8 @@ public:
     double introEnd_ = 0.0;
     bool introDismissed_ = false;
     bool introFromChapter_ = false;
+    double panX_ = 0.0;
+    double panY_ = 0.0;
     int enhanceCountdownLeft_ = 0;
     std::string enhancePendingMode_;
     void startEnhancementCountdown(const std::string& mode);

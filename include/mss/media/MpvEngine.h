@@ -50,6 +50,7 @@ public:
     void setAudioSettings(const AudioSettings& audio) override;
     void setHwDec(HwDecMode mode) override;
     void setFitMode(FitMode fit, double zoom) override;
+    void setVideoPan(double x, double y) override;
     void setLoopRange(double a, double b) override;
     void clearLoopRange() override;
     void setOption(const std::string& name, const std::string& value) override;
