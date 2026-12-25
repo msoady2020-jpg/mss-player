@@ -297,6 +297,9 @@ void MainWindow::buildShortcuts() {
     add(QStringLiteral("Ctrl+-"), [this] { if (player_) player_->nudgeZoom(-0.1); });
     add(QStringLiteral("Ctrl+0"), [this] { if (player_) player_->resetView(); });
     add(QStringLiteral("X"), [this] { if (player_) player_->cycleFit(); });
+    add(QStringLiteral("E"), [this] { if (player_) player_->cycleEnhancement(); });
+    add(QStringLiteral("O"), [this] { if (player_) player_->takeIntroSkip(); });
+    add(QStringLiteral("Q"), [this] { if (player_) player_->toggleQuickPanel(); });
     add(QStringLiteral("Alt+Left"), [this] { if (player_) player_->panBy(-0.1, 0.0); });
     add(QStringLiteral("Alt+Right"), [this] { if (player_) player_->panBy(0.1, 0.0); });
     add(QStringLiteral("Alt+Up"), [this] { if (player_) player_->panBy(0.0, 0.1); });

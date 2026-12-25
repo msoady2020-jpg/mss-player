@@ -1274,19 +1274,61 @@ QWidget* PlayerPage::buildShortcutsPanel() {
     grid->setHorizontalSpacing(10);
     grid->setVerticalSpacing(3);
     int row = 0;
-    for (const auto& action : Settings::shortcutActions()) {
-        const std::string keys = app_.settings().shortcutFor(action);
-        if (keys.empty()) continue;
-        auto* label = new QLabel(app_.text(("key_" + action).c_str()), page);
-        label->setFont(Theme::instance().uiFont(11));
-        label->setStyleSheet(QStringLiteral("color:%1;").arg(Theme::hex(Theme::instance().colors().txt)));
-        auto* value = new QLabel(QString::fromStdString(keys), page);
+    const auto addRow = [&](const QString& label, const QString& keys) {
+        auto* name = new QLabel(label, page);
+        name->setFont(Theme::instance().uiFont(11));
+        name->setStyleSheet(QStringLiteral("color:%1;").arg(Theme::hex(Theme::instance().colors().txt)));
+        auto* value = new QLabel(keys, page);
         value->setFont(Theme::instance().monoFont(10));
         value->setStyleSheet(QStringLiteral("color:%1;").arg(Theme::hex(Theme::instance().colors().amber)));
-        grid->addWidget(label, row, 0);
+        grid->addWidget(name, row, 0);
         grid->addWidget(value, row, 1);
         ++row;
+    };
+    const auto addHeading = [&](const QString& title) {
+        auto* head = new QLabel(title, page);
+        head->setFont(Theme::instance().monoFont(9));
+        head->setStyleSheet(QStringLiteral("color:%1; letter-spacing:1.2px;").arg(Theme::hex(Theme::instance().colors().mut2)));
+        grid->addWidget(head, row, 0, 1, 2);
+        ++row;
+    };
+    // Grouped, because he will read this once: thirty lines in the order they
+    // were written is a wall, and a wall is closed before it is read.
+    const std::vector<std::pair<QString, std::vector<std::string>>> groups = {
+        {app_.text("playback"),
+         {"playPause", "stop", "speedUp", "speedDown", "mini", "fullscreen", "theatre", "cinema"}},
+        {app_.text("search"),
+         {"seekBack", "seekFwd", "prev", "next", "frameBack", "frameFwd", "ab"}},
+        {app_.text("subtitles"), {"subs", "cycleSubs", "loadSub"}},
+        {app_.text("audio"), {"volUp", "volDown", "mute", "cycleAudio", "nightMode"}},
+        {app_.text("picture"),
+         {"compare", "info", "screenshot", "alwaysOnTop", "sleep", "open", "shortcuts"}},
+    };
+    for (const auto& group : groups) {
+        bool heading = false;
+        for (const auto& action : group.second) {
+            const std::string keys = app_.settings().shortcutFor(action);
+            if (keys.empty()) continue;
+            if (!heading) {
+                addHeading(group.first);
+                heading = true;
+            }
+            addRow(app_.text(("key_" + action).c_str()), QString::fromStdString(keys));
+        }
     }
+    // The keys that are not remappable, which is most of the new ones: they are
+    // listed here so they can be found, even though they are fixed.
+    addHeading(app_.text("enhancements"));
+    addRow(app_.text("enhanceShort"), QStringLiteral("E"));
+    addRow(app_.text("zoom"), QStringLiteral("Ctrl + = / -  ·  Ctrl + wheel"));
+    addRow(app_.text("zoom"), QStringLiteral("Ctrl + 0  ") + app_.text("reset"));
+    addRow(app_.text("scaling"), QStringLiteral("X"));
+    addRow(app_.text("chapters"), QStringLiteral("PgUp / PgDn"));
+    addRow(app_.text("subDelay"), QStringLiteral("H / G"));
+    addRow(app_.text("skipIntro"), QStringLiteral("O"));
+    addRow(app_.text("picture"), QStringLiteral("Q"));
+    addRow(app_.text("seekFwd"), QStringLiteral("Shift + arrows (1 min)  ·  Ctrl + arrows (5 min)"));
+    addRow(app_.text("volume"), QStringLiteral("wheel  ·  Shift + wheel = seek"));
     layout->addLayout(grid);
     auto* note = new QLabel(app_.text("shortcutsHint"), page);
     note->setWordWrap(true);
@@ -2014,6 +2056,27 @@ void PlayerPage::setZoom(double factor) {
 }
 
 void PlayerPage::nudgeZoom(double delta) { setZoom(app_.settings().zoom + delta); }
+
+void PlayerPage::takeIntroSkip() {
+    // The key for the offer on screen: he asked for keys, so the offer has one.
+    if (!introPrompt_ || !introPrompt_->isVisible()) {
+        emit toastRequested(app_.text("skipIntro"), app_.text("noIntroOffer"), false);
+        return;
+    }
+    seekTo(introEnd_);
+    if (!introFromChapter_) setIntroEntryState(seriesKey(), 1);
+    introDismissed_ = true;
+    introPrompt_->hide();
+    mss::diag::note("intro: taken from the key");
+}
+
+void PlayerPage::toggleQuickPanel() {
+    if (panel_ && panel_->isVisible()) {
+        hidePanel();
+        return;
+    }
+    showPanel(0);
+}
 
 void PlayerPage::setFitFromPanel(FitMode mode) {
     app_.settings().fit = mode;

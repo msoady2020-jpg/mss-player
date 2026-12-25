@@ -79,6 +79,8 @@ public:
     void cycleFit();
     void panBy(double dx, double dy);
     void resetView();
+    void takeIntroSkip();
+    void toggleQuickPanel();
     void setFitFromPanel(FitMode mode);
     void updateZoomControls();
     // Intro skip that learns: a chapter when the file has one that reads like
