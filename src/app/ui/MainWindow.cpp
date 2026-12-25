@@ -1024,6 +1024,10 @@ void MainWindow::captureScreens(const QString& dir, const QString& videoPath) {
     // The Playback page is longer than the window, and the enhancement choice sits
     // below the fold: a screenshot that stops above it proves nothing about the one
     // control this build adds. Scroll to it by finding the choice itself.
+    //
+    // The language switch rebuilds the settings page and lands on General, so it
+    // gets a step of its own - doing both in one step photographed General, which
+    // is exactly the kind of screenshot that looks like proof and is not.
     const auto showShaderChoice = [this] {
         setPage(3);
         if (!settings_) return;
@@ -1033,20 +1037,20 @@ void MainWindow::captureScreens(const QString& dir, const QString& videoPath) {
         for (auto* combo : settings_->findChildren<QComboBox*>()) {
             for (int i = 0; i < combo->count(); ++i) {
                 if (combo->itemData(i).toString() == QStringLiteral("anime")) {
-                    scroll->ensureWidgetVisible(combo, 40, 220);
+                    scroll->ensureWidgetVisible(combo, 40, 240);
                     return;
                 }
             }
         }
     };
-    steps->push_back({QStringLiteral("06c-settings-shader-en.png"), 1300, [this, showShaderChoice] {
+    steps->push_back({QStringLiteral("06c-lang-en.png"), 1500, [this] {
                           if (languageButton_) languageButton_->click();  // back to English
-                          showShaderChoice();
                       }});
-    steps->push_back({QStringLiteral("06d-settings-shader-ar.png"), 1300, [this, showShaderChoice] {
+    steps->push_back({QStringLiteral("06d-settings-shader-en.png"), 1500, showShaderChoice});
+    steps->push_back({QStringLiteral("06e-lang-ar.png"), 1500, [this] {
                           if (languageButton_) languageButton_->click();  // Arabic, RTL
-                          showShaderChoice();
                       }});
+    steps->push_back({QStringLiteral("06f-settings-shader-ar.png"), 1500, showShaderChoice});
     steps->push_back({QStringLiteral("06-player.png"), 2600, [this, videoPath] {
                           if (languageButton_) languageButton_->click();
                           if (!videoPath.isEmpty()) openPath(videoPath);
