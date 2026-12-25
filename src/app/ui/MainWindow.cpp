@@ -19,6 +19,7 @@
 #include <QStackedWidget>
 #include <QStringList>
 #include <QVBoxLayout>
+#include <QVector>
 
 #include "Application.h"
 #include "mss/core/Fs.h"
@@ -848,6 +849,74 @@ void MainWindow::runAvsyncProof(const QString& dir, const QString& videoPath, in
     });
     // Let the file open and the clock settle before the first sample.
     QTimer::singleShot(2500, this, [timer] { timer->start(); });
+}
+
+// What each stage of the enhancement costs, on the machine running this. The
+// product decision is to ship the strongest chain that still plays normally, so
+// the choice has to come from a measurement rather than from an opinion about
+// which filter is expensive: four passes of the same footage, one stage added at
+// a time, with mpv's own drop counters and filter frame rate as the numbers.
+void MainWindow::runStageCost(const QString& dir, const QString& videoPath, int seconds) {
+    QDir().mkpath(dir);
+    if (videoPath.isEmpty()) {
+        mss::diag::note("stage-cost: no video given");
+        QCoreApplication::exit(2);
+        return;
+    }
+    if (seconds < 5) seconds = 5;
+
+    const QVector<int> configs{0, 1, 3, 7};
+    const QVector<QString> names{QStringLiteral("none"), QStringLiteral("sharpen"),
+                                 QStringLiteral("sharpen+deband"),
+                                 QStringLiteral("sharpen+deband+denoise")};
+    auto results = std::make_shared<QStringList>();
+    auto baseline = std::make_shared<QVector<double>>();
+    baseline->resize(configs.size() * 2);
+    for (double& value : *baseline) value = std::numeric_limits<double>::quiet_NaN();
+
+    openPath(videoPath);
+
+    for (int i = 0; i < configs.size(); ++i) {
+        const int startMs = 2500 + i * (seconds + 3) * 1000;
+        const int endMs = startMs + seconds * 1000;
+        QTimer::singleShot(startMs, this, [this, configs, baseline, i] {
+            if (!player_) return;
+            player_->setProofStages(configs.at(i));
+            player_->seekTo(0.0);
+            if (!player_->isPlaying()) player_->togglePlayPause();
+            auto& engine = app_.engine();
+            (*baseline)[i * 2] = engine.readNumber("decoder-frame-drop-count");
+            (*baseline)[i * 2 + 1] = engine.readNumber("mistimed-frame-count");
+        });
+        QTimer::singleShot(endMs, this, [this, results, baseline, names, i] {
+            auto& engine = app_.engine();
+            const double dropped = engine.readNumber("decoder-frame-drop-count");
+            const double mistimed = engine.readNumber("mistimed-frame-count");
+            const double vfFps = engine.readNumber("estimated-vf-fps");
+            const double droppedStart = (*baseline)[i * 2];
+            const double mistimedStart = (*baseline)[i * 2 + 1];
+            const double droppedDelta = std::isnan(droppedStart) ? dropped : std::max(0.0, dropped - droppedStart);
+            const double mistimedDelta =
+                std::isnan(mistimedStart) ? mistimed : std::max(0.0, mistimed - mistimedStart);
+            results->append(QStringLiteral("%1 dropped=%2 mistimed=%3 vf_fps=%4")
+                                .arg(names.at(i))
+                                .arg(droppedDelta, 0, 'f', 0)
+                                .arg(mistimedDelta, 0, 'f', 0)
+                                .arg(vfFps, 0, 'f', 2));
+        });
+    }
+
+    const int finishMs = 2500 + static_cast<int>(configs.size()) * (seconds + 3) * 1000 + 500;
+    QTimer::singleShot(finishMs, this, [dir, results] {
+        QFile report(dir + "/stage-cost.txt");
+        if (report.open(QIODevice::WriteOnly | QIODevice::Text)) {
+            report.write(results->join('\n').toUtf8());
+            report.write("\n");
+            report.close();
+        }
+        for (const QString& line : *results) mss::diag::note("stage-cost: " + line.toStdString());
+        QCoreApplication::exit(0);
+    });
 }
 
 void MainWindow::captureScreens(const QString& dir, const QString& videoPath) {

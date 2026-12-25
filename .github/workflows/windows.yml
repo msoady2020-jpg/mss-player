@@ -558,6 +558,44 @@ jobs:
           Stop-Transcript | Out-Null
           exit 0
 
+      - name: Measure what each enhancement stage costs
+        continue-on-error: true
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = "Continue"
+          $dist = (Resolve-Path "dist/portable").Path
+          $exe = Join-Path $dist "mss-player.exe"
+          $shots = Join-Path $PWD "shots"
+          New-Item -ItemType Directory -Force -Path $shots, "dist/screens" | Out-Null
+          Start-Transcript -Path "dist/screens/step-stage-cost.txt" -Force | Out-Null
+
+          $video = Join-Path $shots "stage-360p.mp4"
+          & ffmpeg -hide_banner -loglevel error -y -f lavfi -i "testsrc2=size=640x360:rate=25:duration=40" `
+            -f lavfi -i "sine=frequency=440:duration=40" -c:v libx264 -preset ultrafast -crf 32 `
+            -pix_fmt yuv420p -c:a aac -shortest $video
+
+          $proof = Join-Path $shots "stage"
+          New-Item -ItemType Directory -Force -Path $proof | Out-Null
+          $env:QT_OPENGL = "software"
+          $proc = Start-Process -FilePath $exe `
+            -ArgumentList "--stage-cost", $proof, "--capture-video", $video, "--stage-seconds", "20", "--software-gl" `
+            -WorkingDirectory $dist -PassThru
+          if (-not $proc.WaitForExit(240000)) {
+            Stop-Process -Id $proc.Id -Force -ErrorAction SilentlyContinue
+            Write-Host "::warning::the stage cost run did not finish"
+          }
+          Remove-Item env:QT_OPENGL -ErrorAction SilentlyContinue
+
+          $report = Join-Path $proof "stage-cost.txt"
+          if (Test-Path $report) {
+            Copy-Item $report "dist/screens/stage-cost.txt" -Force
+            Get-Content $report | Write-Host
+          } else {
+            Write-Host "::warning::stage-cost.txt was not written"
+          }
+          Stop-Transcript | Out-Null
+          exit 0
+
       - name: Capture the file picker on a real desktop
         continue-on-error: true
         shell: pwsh
@@ -769,6 +807,8 @@ jobs:
             Copy-Item "dist/screens/step-enhance.txt" "artifacts/screens/" -Force -ErrorAction SilentlyContinue
             Copy-Item "dist/screens/avsync*" "artifacts/screens/" -Force -ErrorAction SilentlyContinue
             Copy-Item "dist/screens/step-avsync.txt" "artifacts/screens/" -Force -ErrorAction SilentlyContinue
+            Copy-Item "dist/screens/stage-cost.txt" "artifacts/screens/" -Force -ErrorAction SilentlyContinue
+            Copy-Item "dist/screens/step-stage-cost.txt" "artifacts/screens/" -Force -ErrorAction SilentlyContinue
             Copy-Item "dist/screens/step-render.txt" "artifacts/screens/" -Force -ErrorAction SilentlyContinue
             Copy-Item "dist/screens/step-icon-shortcut.txt" "artifacts/screens/" -Force -ErrorAction SilentlyContinue
           }

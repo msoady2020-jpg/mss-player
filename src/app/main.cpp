@@ -170,6 +170,12 @@ int main(int argc, char** argv) {
     QCommandLineOption avsyncSeconds(QStringLiteral("avsync-seconds"),
                                      QStringLiteral("Length of each avsync proof pass in seconds (default 120)"),
                                      QStringLiteral("seconds"), QStringLiteral("120"));
+    QCommandLineOption stageCost(QStringLiteral("stage-cost"),
+                                 QStringLiteral("Measure the drop counters for each enhancement stage, then exit"),
+                                 QStringLiteral("dir"));
+    QCommandLineOption stageSeconds(QStringLiteral("stage-seconds"),
+                                    QStringLiteral("Length of each stage pass in seconds (default 20)"),
+                                    QStringLiteral("seconds"), QStringLiteral("20"));
     QCommandLineOption openDialog(QStringLiteral("open-dialog"),
                                   QStringLiteral("Show the real file picker and stay open (screenshot pass)"));
     QCommandLineOption renderCheck(QStringLiteral("render-check"),
@@ -199,6 +205,8 @@ int main(int argc, char** argv) {
     parser.addOption(enhanceProof);
     parser.addOption(avsyncProof);
     parser.addOption(avsyncSeconds);
+    parser.addOption(stageCost);
+    parser.addOption(stageSeconds);
     parser.addOption(openDialog);
     parser.addOption(renderCheck);
     parser.addOption(workingDir);
@@ -355,6 +363,13 @@ int main(int argc, char** argv) {
         // Two passes plus the opening settle, with a minute of slack: a proof
         // run that hangs must end itself rather than hang the job.
         QTimer::singleShot((seconds * 2 + 60) * 1000, &app, [&app] { app.exit(2); });
+    }
+
+    if (parser.isSet(stageCost)) {
+        int seconds = parser.value(stageSeconds).toInt();
+        if (seconds <= 0) seconds = 20;
+        window.runStageCost(parser.value(stageCost), parser.value(captureVideo), seconds);
+        QTimer::singleShot((seconds * 4 + 60) * 1000, &app, [&app] { app.exit(2); });
     }
 
     if (parser.isSet(selfTest)) {

@@ -182,6 +182,13 @@ void EngineBridge::onEnded(EndReason reason) {
 
 // --------------------------------------------------------------- PlayerPage
 PlayerPage::PlayerPage(app::Application& app, QWidget* parent) : QWidget(parent), app_(app) {
+    // Sized to the machine once, here, from what the hardware probe already
+    // knows: strong enough to be obvious on a soft source, cheap enough that it
+    // never has to give way while the video plays.
+    const auto& hardware = app_.hardware();
+    budget_ = media::budgetFor(hardware.gpu.tier, hardware.logicalCores, hardware.ramMb);
+    mss::diag::note("picture: machine budget sharpen<=" + std::to_string(budget_.sharpenCeiling) +
+                    " extra=" + (budget_.extraStages ? "1" : "0"));
     setObjectName(QStringLiteral("PlayerPage"));
     setAutoFillBackground(true);
     setMouseTracking(true);
@@ -1262,7 +1269,7 @@ void PlayerPage::refreshAutoPicture(const QString& path) {
             screenWidth = area.width();
             screenHeight = area.height();
         }
-        autoPicture_ = media::decidePicture(width, height, screenWidth, screenHeight, mode);
+        autoPicture_ = media::decidePicture(width, height, screenWidth, screenHeight, mode, budget_);
     }
     mss::diag::note("picture: auto decision " + autoPicture_.reason);
     updatePictureLabel();
@@ -1307,6 +1314,15 @@ void PlayerPage::applyPicture() {
     picture.edge = {effects.edge.enabled, effects.edge.value};
     picture.denoise = {effects.denoise.enabled, effects.denoise.value};
     picture.deband = {effects.deband.enabled, effects.deband.value};
+    // The machine's own budget fills in the stages the user has not set himself.
+    if (!proofOverride_) {
+        if (autoPicture_.denoise && !picture.denoise.enabled) {
+            picture.denoise = {true, static_cast<double>(autoPicture_.denoiseAmount)};
+        }
+        if (autoPicture_.deband && !picture.deband.enabled) {
+            picture.deband = {true, static_cast<double>(autoPicture_.debandAmount)};
+        }
+    }
     picture.brightness = {effects.brightness.enabled, effects.brightness.value};
     picture.contrast = {effects.contrast.enabled, effects.contrast.value};
     picture.saturation = {effects.saturation.enabled, effects.saturation.value};
@@ -1316,6 +1332,17 @@ void PlayerPage::applyPicture() {
     picture.toneMapping = app_.settings().toneMapping;
     picture.upscale = app_.settings().upscaleShaders || (!proofOverride_ && autoPicture_.upscale);
     app_.engine().setPicture(picture);
+}
+
+void PlayerPage::setProofStages(int stages) {
+    // Measurement only: an exact set of stages, whatever the automatic decision
+    // would have chosen, so the cost of each stage can be attributed to it.
+    auto& effects = app_.settings().effects;
+    effects.sharpen = {(stages & 1) != 0, (stages & 1) ? 60.0 : 0.0};
+    effects.deband = {(stages & 2) != 0, (stages & 2) ? 30.0 : 0.0};
+    effects.denoise = {(stages & 4) != 0, (stages & 4) ? 15.0 : 0.0};
+    proofOverride_ = true;
+    applyPicture();
 }
 
 void PlayerPage::setEnhancementForProof(bool on) {

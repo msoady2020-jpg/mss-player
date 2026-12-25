@@ -4,8 +4,44 @@
 
 namespace mss::media {
 
+MachineBudget budgetFor(int gpuTier, int logicalCores, long long ramMb) {
+    MachineBudget budget;
+    const bool tiny = logicalCores > 0 && logicalCores <= 2;
+    const bool lowRam = ramMb > 0 && ramMb < 4096;
+    if (gpuTier >= 3) {
+        budget.sharpenCeiling = 75;
+        budget.extraStages = true;
+    } else if (gpuTier == 2) {
+        budget.sharpenCeiling = 65;
+        budget.extraStages = !tiny && !lowRam;
+    } else if (gpuTier == 1) {
+        budget.sharpenCeiling = 55;
+        budget.extraStages = false;
+    } else {
+        // Unknown hardware is treated as the weakest machine: an obvious sharpen
+        // and nothing else, because guessing high is how a feature starts hitching.
+        budget.sharpenCeiling = 45;
+        budget.extraStages = false;
+    }
+    if (tiny || lowRam) {
+        budget.extraStages = false;
+        budget.sharpenCeiling = std::min(budget.sharpenCeiling, 55);
+    }
+    return budget;
+}
+
+namespace {
+void applyExtraStages(PictureDecision& decision, const MachineBudget& budget) {
+    if (!budget.extraStages) return;
+    decision.deband = true;
+    decision.debandAmount = 30;
+    decision.denoise = true;
+    decision.denoiseAmount = 15;
+}
+}  // namespace
+
 PictureDecision decidePicture(int videoWidth, int videoHeight, int screenWidth, int screenHeight,
-                              AutoUpscaleMode mode) {
+                              AutoUpscaleMode mode, MachineBudget budget) {
     PictureDecision decision;
     if (mode == AutoUpscaleMode::Off) {
         decision.reason = "off";
@@ -32,13 +68,16 @@ PictureDecision decidePicture(int videoWidth, int videoHeight, int screenWidth, 
         decision.sharpen = true;
         // The bigger the stretch, the more the edges need help.
         const double ratio = static_cast<double>(reference) / static_cast<double>(std::max(1, videoHeight));
-        decision.sharpenAmount = static_cast<int>(std::clamp(35.0 + (ratio - 1.5) * 12.0, 35.0, 70.0));
+        decision.sharpenAmount = static_cast<int>(std::clamp(35.0 + (ratio - 1.5) * 12.0, 35.0,
+                                                             static_cast<double>(budget.sharpenCeiling)));
+        applyExtraStages(decision, budget);
         decision.reason = "low";
         return decision;
     }
     if (videoHeight < reference / 2) {
         decision.sharpen = true;
-        decision.sharpenAmount = 30;
+        decision.sharpenAmount = std::min(30, budget.sharpenCeiling);
+        applyExtraStages(decision, budget);
         decision.reason = "scaled";
         return decision;
     }

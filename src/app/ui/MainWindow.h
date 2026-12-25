@@ -44,6 +44,7 @@ public:
     // Two frames of the same moment, enhancement off then on, for the proof run.
     void runEnhanceProof(const QString& dir, const QString& videoPath);
     void runAvsyncProof(const QString& dir, const QString& videoPath, int seconds);
+    void runStageCost(const QString& dir, const QString& videoPath, int seconds);
     void toggleFullscreen();
     void toggleMiniPlayer();
 

@@ -62,3 +62,48 @@ TEST(picture_auto_handles_unknown_sizes) {
     CHECK(!decision.upscale);
     CHECK_EQ(decision.reason, std::string("unknown"));
 }
+
+TEST(picture_budget_sizes_the_enhancement_to_the_machine) {
+    // Strong machine: the sharpest setting the auto path allows, plus the extra
+    // stages. Weak or unknown: a gentler sharpen and nothing else, because a
+    // guess that is too high is how the feature starts hitching.
+    const auto strong = budgetFor(3, 16, 32000);
+    CHECK_EQ(strong.sharpenCeiling, 75);
+    CHECK(strong.extraStages);
+
+    const auto weak = budgetFor(1, 8, 16000);
+    CHECK_EQ(weak.sharpenCeiling, 55);
+    CHECK(!weak.extraStages);
+
+    const auto unknown = budgetFor(0, 8, 16000);
+    CHECK_EQ(unknown.sharpenCeiling, 45);
+    CHECK(!unknown.extraStages);
+}
+
+TEST(picture_budget_takes_the_extra_stages_away_from_a_small_machine) {
+    const auto tiny = budgetFor(3, 2, 32000);
+    CHECK(!tiny.extraStages);
+    CHECK(tiny.sharpenCeiling <= 55);
+
+    const auto lowRam = budgetFor(2, 8, 2048);
+    CHECK(!lowRam.extraStages);
+}
+
+TEST(picture_auto_uses_the_budget_it_is_given) {
+    const auto light = decidePicture(640, 360, 1920, 1080, AutoUpscaleMode::Auto, budgetFor(1, 8, 16000));
+    CHECK(light.sharpen);
+    CHECK(light.sharpenAmount <= 55);
+    CHECK(!light.deband);
+    CHECK(!light.denoise);
+
+    const auto full = decidePicture(640, 360, 1920, 1080, AutoUpscaleMode::Auto, budgetFor(3, 16, 32000));
+    CHECK(full.sharpen);
+    CHECK(full.sharpenAmount <= 75);
+    CHECK(full.deband);
+    CHECK(full.denoise);
+
+    // A good file stays untouched whatever the machine can afford.
+    const auto hd = decidePicture(1920, 1080, 1920, 1080, AutoUpscaleMode::Auto, budgetFor(3, 16, 32000));
+    CHECK(!hd.sharpen);
+    CHECK(!hd.deband);
+}
