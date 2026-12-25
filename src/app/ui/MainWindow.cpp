@@ -675,8 +675,15 @@ void MainWindow::runEnhanceProof(const QString& dir, const QString& videoPath) {
     });
     QTimer::singleShot(4200, this, [this, dir] {
         const QString path = dir + "/before.png";
-        const bool saved = grab().save(path);
-        mss::diag::note(std::string("enhance-proof: before ") + std::to_string(saved ? 1 : 0) + " " + path.toStdString());
+        // The frame comes from the player itself, not from a grab of the window:
+        // mpv's own screenshot is the picture after the filter chain, which is
+        // exactly the thing the enhancement is supposed to change. A window grab
+        // shows whatever the widget last composited, and that has already made a
+        // pair of identical frames look like a proof twice.
+        std::string error;
+        const bool saved = app_.engine().captureScreenshot(path.toStdString(), false, error);
+        mss::diag::note(std::string("enhance-proof: before ") + std::to_string(saved ? 1 : 0) + " " +
+                        path.toStdString() + (saved ? std::string() : " " + error));
         if (player_) {
             player_->setEnhancementForProof(true);
             // A paused picture keeps the frame it already has, so a filter that
@@ -691,8 +698,10 @@ void MainWindow::runEnhanceProof(const QString& dir, const QString& videoPath) {
     });
     QTimer::singleShot(6000, this, [this, dir] {
         const QString path = dir + "/after.png";
-        const bool saved = grab().save(path);
-        mss::diag::note(std::string("enhance-proof: after ") + std::to_string(saved ? 1 : 0) + " " + path.toStdString());
+        std::string error;
+        const bool saved = app_.engine().captureScreenshot(path.toStdString(), false, error);
+        mss::diag::note(std::string("enhance-proof: after ") + std::to_string(saved ? 1 : 0) + " " +
+                        path.toStdString() + (saved ? std::string() : " " + error));
         // Fullscreen next, so the same run proves the picture covers the screen.
         if (!isFullScreen()) toggleFullscreen();
     });
