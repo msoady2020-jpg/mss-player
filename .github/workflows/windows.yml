@@ -519,6 +519,37 @@ jobs:
           Stop-Transcript | Out-Null
           exit 0
 
+      - name: Prove the what-is-new line shows once per build, not once per launch
+        continue-on-error: true
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = "Continue"
+          $dist = (Resolve-Path "dist/portable").Path
+          $exe = Join-Path $dist "mss-player.exe"
+          $log = Join-Path $dist "logs/mss-player.log"
+          # The screenshot step already launched this build once. Two more launches
+          # of the SAME build must add nothing: a line that says "new in this
+          # build" on every start is worse than no line at all.
+          $before = 0
+          if (Test-Path $log) { $before = (Select-String -Path $log -Pattern "whats-new: shown" -AllMatches).Count }
+          foreach ($run in 1, 2) {
+            $dir = Join-Path $PWD "shots/relaunch$run"
+            New-Item -ItemType Directory -Force -Path $dir | Out-Null
+            $env:QT_OPENGL = "software"
+            $proc = Start-Process -FilePath $exe -ArgumentList "--capture", $dir -WorkingDirectory $env:TEMP -PassThru
+            if (-not $proc.WaitForExit(60000)) { Stop-Process -Id $proc.Id -Force -ErrorAction SilentlyContinue }
+            Remove-Item env:QT_OPENGL -ErrorAction SilentlyContinue
+          }
+          $after = 0
+          if (Test-Path $log) { $after = (Select-String -Path $log -Pattern "whats-new: shown" -AllMatches).Count }
+          $line = "whats-new shown before relaunch: $before, after two more launches of the same build: $after"
+          Write-Host $line
+          Set-Content -Path "dist/screens/whats-new-count.txt" -Value $line -Encoding ASCII
+          if ($after -ne $before) {
+            Write-Host "::warning::the what-is-new line repeated on a relaunch of the same build"
+          }
+          exit 0
+
       - name: Prove the enhancement switches under the playing picture
         continue-on-error: true
         shell: pwsh

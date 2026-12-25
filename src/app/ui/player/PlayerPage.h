@@ -122,6 +122,7 @@ public:
     QLabel* enhanceCountdown_ = nullptr;
     QTimer* enhanceCountdownTimer_ = nullptr;
     void maybeOfferNextEpisode(const PlayerSnapshot& snapshot);
+    void cancelNextEpisodePrompt();
     QLabel* nextPrompt_ = nullptr;
     QTimer* nextPromptTimer_ = nullptr;
     int nextPromptLeft_ = 0;

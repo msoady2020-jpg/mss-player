@@ -1781,6 +1781,13 @@ void PlayerPage::skipChapter(int direction) {
     pokeHud();
 }
 
+void PlayerPage::cancelNextEpisodePrompt() {
+    if (nextPromptTimer_) nextPromptTimer_->stop();
+    if (nextPrompt_) nextPrompt_->hide();
+    nextOffered_ = true;  // one offer per file, whether he took it or not
+    mss::diag::note("next-episode: prompt cancelled");
+}
+
 void PlayerPage::maybeOfferNextEpisode(const PlayerSnapshot& snapshot) {
     // A series watcher should not have to hunt for the next file in the last ten
     // seconds. Offered once per file, and only when there is something to play.
@@ -1812,6 +1819,12 @@ void PlayerPage::maybeOfferNextEpisode(const PlayerSnapshot& snapshot) {
         nextPromptTimer_ = new QTimer(this);
         nextPromptTimer_->setInterval(1000);
         connect(nextPromptTimer_, &QTimer::timeout, this, [this] {
+            // Only while he is actually watching. A paused file, or a window he
+            // has left, means he is not there to be moved on.
+            if (!isPlaying() || !isActiveWindow()) {
+                cancelNextEpisodePrompt();
+                return;
+            }
             if (--nextPromptLeft_ > 0) {
                 nextPrompt_->setText(app_.text("nextEpisodeSoon").arg(nextPromptLeft_));
                 nextPrompt_->adjustSize();
@@ -2214,6 +2227,13 @@ bool PlayerPage::eventFilter(QObject* watched, QEvent* event) {
             pokeHud();
         }
         else if (event->type() == QEvent::Leave) hudTimer_->start();
+    } else if (watched == nextPrompt_) {
+        // Tapping it cancels. A prompt that swallows the tap and then advances
+        // anyway starts an episode he is not there for.
+        if (event->type() == QEvent::MouseButtonPress) {
+            cancelNextEpisodePrompt();
+            return true;
+        }
     } else if (watched == hudBottom_ || watched == hudTop_) {
         if (event->type() == QEvent::Enter) {
             hudTimer_->stop();          // stay while the mouse is on the controls

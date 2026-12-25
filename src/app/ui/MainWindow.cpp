@@ -103,6 +103,7 @@ MainWindow::MainWindow(app::Application& app, QWidget* parent) : QMainWindow(par
         if (app_.settings().lastSeenBuild == QStringLiteral(kBuildTag).toStdString()) return;
         app_.settings().lastSeenBuild = kBuildTag;
         app_.saveSettings();
+        mss::diag::note("whats-new: shown for build " + std::string(kBuildTag));
         app_.toast(app_.text("whatsNewTitle"), app_.text("whatsNewBody"), false);
     });
 }
