@@ -835,7 +835,7 @@ void MainWindow::runAvsyncProof(const QString& dir, const QString& videoPath, in
 
     auto* timer = new QTimer(this);
     timer->setInterval(5000);
-    connect(timer, &QTimer::timeout, this, [this, dir, state, timer, samples, finishPhase] {
+    connect(timer, &QTimer::timeout, this, [this, dir, state, timer, samples, finishPhase, offOnly] {
         auto& engine = app_.engine();
         const double avsync = engine.readNumber("avsync");
         const double pos = engine.readNumber("time-pos");
