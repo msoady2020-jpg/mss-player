@@ -2654,6 +2654,11 @@ void PlayerPage::startCompare() {
         overlay->setImages(QPixmap(beforePath), QPixmap(afterPath));
         overlay->setGeometry(videoHost_ ? videoHost_->geometry() : rect());
         overlay->raise();
+        // The comparison is the thing being looked at: a countdown box left over
+        // from a mode change would sit in the middle of it.
+        if (enhanceCountdown_) enhanceCountdown_->hide();
+        if (nextPrompt_) nextPrompt_->hide();
+        if (introPrompt_) introPrompt_->hide();
     });
 }
 
