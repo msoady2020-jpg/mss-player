@@ -1535,6 +1535,7 @@ void PlayerPage::startEnhancementSelfCheck(const std::string& previousMode) {
         applyShaders(previousMode);
         emit toastRequested(app_.text("animeShaders"),
                             app_.text("enhanceTooSlow")
+                                .arg(enhancementModeLabel(app_.settings().shaderMode))
                                 .arg(QString::number(average, 'f', 1))
                                 .arg(QString::number(source, 'f', 1))
                                 .arg(enhancementModeLabel(previousMode)),
