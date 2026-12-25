@@ -2575,6 +2575,166 @@ void PlayerPage::startCompare() {
     if (!compareOverlay_) {
         compareOverlay_ = new CompareOverlay(videoHost_ ? static_cast<QWidget*>(videoHost_) : this);
     }
+    // What he is judging is the upscaler, so the wipe compares the chain on against
+    // the chain off and leaves every other picture stage exactly as he set it.
+    // Clearing glsl-shaders is the only honest way to show what the chain does.
+    const std::string liveMode = shaderActiveMode_;
+    if (liveMode.empty()) {
+        emit toastRequested(app_.text("compare"), app_.text("compareNeedsEnhancement"), true);
+        return;
+    }
+    // The frame has to be the same frame. Two captures a few hundred milliseconds
+    // apart during playback are two different moments, and a comparison of two
+    // moments proves nothing however convincing it looks. Pause, capture, clear the
+    // chain, capture, restore both the chain and the play state.
+    const bool wasPlaying = isPlaying();
+    if (wasPlaying) togglePlayPause();
+    const QString afterPath = app_.screenshotPath(QStringLiteral("compare-after"));
+    const QString beforePath = app_.screenshotPath(QStringLiteral("compare-before"));
+    std::string error;
+    if (!app_.engine().captureScreenshot(afterPath.toStdString(), true, error)) {
+        if (wasPlaying) togglePlayPause();
+        emit toastRequested(app_.text("failed"), QString::fromStdString(error), true);
+        return;
+    }
+    const std::string frameWithChain = app_.engine().readProperty("estimated-frame-number");
+    std::string applied;
+    app_.engine().setShaders(std::string(), applied);
+    QTimer::singleShot(400, this, [this, beforePath, afterPath, frameWithChain, liveMode, wasPlaying] {
+        std::string captureError;
+        const std::string frameWithoutChain = app_.engine().readProperty("estimated-frame-number");
+        const bool ok = app_.engine().captureScreenshot(beforePath.toStdString(), true, captureError);
+        // Back to the live mode, not to whatever the settings page says: the bar
+        // button can have moved it since the setting was written.
+        applyShaders(liveMode);
+        // The frame index goes into a file as well as the log: a side-by-side of
+        // two different frames is not evidence, and the file is what a proof reads.
+        QFile proof(QString::fromStdString(app_.paths().logDir + "/compare-frames.txt"));
+        if (proof.open(QIODevice::WriteOnly | QIODevice::Text)) {
+            proof.write(QStringLiteral("position=%1 mode=%2 with_chain=%3 without_chain=%4\n")
+                            .arg(QString::number(positionSeconds(), 'f', 3), QString::fromStdString(liveMode),
+                                 QString::fromStdString(frameWithChain), QString::fromStdString(frameWithoutChain))
+                            .toUtf8());
+            proof.close();
+        }
+        if (wasPlaying) togglePlayPause();
+        if (!ok) {
+            emit toastRequested(app_.text("failed"), QString::fromStdString(captureError), true);
+            return;
+        }
+        auto* overlay = static_cast<CompareOverlay*>(compareOverlay_);
+        overlay->setImages(QPixmap(beforePath), QPixmap(afterPath));
+        overlay->setGeometry(videoHost_ ? videoHost_->geometry() : rect());
+        overlay->raise();
+    });
+}
+
+void PlayerPage::showInfoPanel() { showPanel(3); }
+
+void PlayerPage::showSleepPanel() { showPanel(4); }
+
+void PlayerPage::showShortcutsPanel() { showPanel(5); }
+
+void PlayerPage::nudgeSpeed(double delta) {
+    const double rate = std::clamp(app_.settings().speed + delta, 0.25, 4.0);
+    app_.settings().speed = rate;
+    app_.engine().setSpeed(rate);
+    queuePerFileSave();
+    emit toastRequested(app_.text("speed"), QStringLiteral("%1×").arg(rate), false);
+}
+
+void PlayerPage::setVolume(double volume) {
+    app_.settings().volume = media::clampVolume(volume);
+    app_.engine().setVolume(app_.settings().volume);
+    app_.engine().setMuted(false);
+    const int percent = media::volumePercent(app_.settings().volume);
+    if (volumeSlider_ && std::abs(volumeSlider_->value() - percent) > 1) volumeSlider_->setValue(percent);
+    if (volumeWarn_) volumeWarn_->setVisible(media::clippingRisk(app_.settings().volume));
+    // The limiter has to follow the gain: it is part of the filter chain.
+    app_.applyAudioSettings();
+    queuePerFileSave();
+}
+
+void PlayerPage::toggleMute() {
+    app_.settings().muted = !app_.settings().muted;
+    app_.engine().setMuted(app_.settings().muted);
+}
+
+void PlayerPage::toggleSubtitles() {
+    if (primaryCues_.empty()) {
+        const auto record = app_.repository().findById(currentMediaId_);
+        if (record && !record->subtitles.empty()) {
+            const auto parsed = sub::parseFile(record->subtitles.front());
+            if (parsed) {
+                primaryCues_ = parsed.value().cues;
+                overlay_->setPrimaryTrack(primaryCues_, subtitleDelay_);
+                overlay_->setEnabled(true);
+                return;
+            }
+        }
+        return;
+    }
+    subtitlesVisible_ = !subtitlesVisible_;
+    overlay_->setEnabled(subtitlesVisible_);
+}
+
+void PlayerPage::cycleAudioTrack() {
+    int currentIndex = -1;
+    std::vector<TrackInfo> audio;
+    for (const auto& track : tracks_) {
+        if (track.type == TrackType::Audio) {
+            audio.push_back(track);
+            if (track.selected) currentIndex = static_cast<int>(audio.size()) - 1;
+        }
+    }
+    if (audio.size() < 2) return;
+    const int nextIndex = (currentIndex + 1) % static_cast<int>(audio.size());
+    const auto& chosen = audio[static_cast<size_t>(nextIndex)];
+    app_.engine().setAudioTrack(chosen.id);
+    if (!currentPath_.isEmpty() && !chosen.lang.empty()) {
+        const auto record = app_.repository().findByPath(currentPath_.toStdString());
+        const std::string showTitle = record ? record->title : std::string();
+        const std::string seriesKey = SeriesAudioPrefs::seriesKeyFor(currentPath_.toStdString(), showTitle);
+        app_.settings().seriesAudio.set(seriesKey, chosen.lang);
+        app_.saveSettings();
+        emit toastRequested(app_.text("audioTrack"), QString::fromStdString(chosen.lang), false);
+    }
+}
+
+void PlayerPage::cycleSubtitleTrack() {
+    std::vector<TrackInfo> subtitles;
+    int currentIndex = -1;
+    for (const auto& track : tracks_) {
+        if (track.type == TrackType::Subtitle) {
+            subtitles.push_back(track);
+            if (track.selected) currentIndex = static_cast<int>(subtitles.size()) - 1;
+        }
+    }
+    if (subtitles.empty()) return;
+    const int nextIndex = (currentIndex + 1) % (static_cast<int>(subtitles.size()) + 1);
+    if (nextIndex == static_cast<int>(subtitles.size())) {
+        app_.engine().setSubtitleTrack(-1);
+    } else {
+        app_.engine().setSubtitleTrack(subtitles[static_cast<size_t>(nextIndex)].id);
+    }
+}
+
+void PlayerPage::takeScreenshot() {
+    if (currentPath_.isEmpty()) return;
+    const QString path = app_.screenshotPath(QFileInfo(currentPath_).baseName());
+    std::string error;
+    if (app_.engine().captureScreenshot(path.toStdString(), true, error)) {
+        emit toastRequested(app_.text("saved"), QFileInfo(path).fileName(), false);
+    } else {
+        emit toastRequested(app_.text("failed"), QString::fromStdString(error), true);
+    }
+}
+
+void PlayerPage::startCompare() {
+    if (currentPath_.isEmpty() || !app_.engine().isAvailable()) return;
+    if (!compareOverlay_) {
+        compareOverlay_ = new CompareOverlay(videoHost_ ? static_cast<QWidget*>(videoHost_) : this);
+    }
     // The frame has to be the same frame. Two captures a few hundred milliseconds
     // apart during playback are two different moments, and a comparison of two
     // moments proves nothing however convincing it looks - which is exactly why
