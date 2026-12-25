@@ -677,7 +677,13 @@ void MainWindow::runEnhanceProof(const QString& dir, const QString& videoPath) {
         const QString path = dir + "/before.png";
         const bool saved = grab().save(path);
         mss::diag::note(std::string("enhance-proof: before ") + std::to_string(saved ? 1 : 0) + " " + path.toStdString());
-        if (player_) player_->setEnhancementForProof(true);
+        if (player_) {
+            player_->setEnhancementForProof(true);
+            // A paused picture keeps the frame it already has, so a filter that
+            // was just switched on would never appear in the capture. Seek to the
+            // same moment to force the frame back through the new chain.
+            player_->seekTo(2.0);
+        }
     });
     QTimer::singleShot(5600, this, [this, dir] {
         const QString path = dir + "/after.png";

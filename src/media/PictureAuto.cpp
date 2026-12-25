@@ -67,7 +67,10 @@ PictureDecision decidePicture(int videoWidth, int videoHeight, int screenWidth, 
         decision.sharpen = true;
         // The bigger the stretch, the more the edges need help.
         const double ratio = static_cast<double>(reference) / static_cast<double>(std::max(1, videoHeight));
-        decision.sharpenAmount = static_cast<int>(std::clamp(35.0 + (ratio - 1.5) * 12.0, 35.0,
+        // A soft source needs a sharpen he can see, not one he can measure: at
+        // 360p on a 1080p screen this lands in the sixties, which is where the
+        // difference stops being a caption and starts being obvious.
+        decision.sharpenAmount = static_cast<int>(std::clamp(45.0 + (ratio - 1.5) * 15.0, 45.0,
                                                              static_cast<double>(budget.sharpenCeiling)));
         applyExtraStages(decision, budget);
         decision.reason = "low";

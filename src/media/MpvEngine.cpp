@@ -697,8 +697,16 @@ void MpvEngine::setPicture(const PictureSettings& picture) {
     // Read it back: a filter that was refused and a filter that is running look
     // the same on screen, and this is the only way to tell them apart in a log.
     const std::string applied = impl_->getString("vf");
+    // mpv rewrites the value into its own node form, so comparing the strings
+    // reports a refusal for a filter that was accepted. What matters is whether
+    // the filter names survived into what mpv kept.
+    bool refused = false;
+    for (const auto& filter : filters) {
+        const std::string name = filter.substr(0, filter.find('='));
+        if (applied.find(name) == std::string::npos) refused = true;
+    }
     logInfo("picture", "vf requested '" + chain + "' applied '" + applied + "'" +
-                           (chain == applied ? "" : " (mpv kept its own list: the filter was refused)"));
+                           (refused ? " (mpv kept its own list: a filter was refused)" : ""));
 
     // A 360p source shown on a 1080p screen is mostly the scaler's work, and the
     // default bilinear-ish path is the cheapest one. When the enhancement is on,
@@ -837,6 +845,15 @@ std::string MpvEngine::readProperty(const std::string& name) const {
 }
 
 double MpvEngine::readNumber(const std::string& name) const {
+    // Typed first. Several of the properties the drift proof needs - avsync,
+    // mistimed-frame-count, vo-drop-frame-count, display-fps - do not come back
+    // through the string accessor at all: they read as empty, which looks exactly
+    // like a stable clock with no dropped frames. Asking for a double is what
+    // makes the measurement real.
+    double value = 0.0;
+    if (impl_->getDouble(name.c_str(), value)) return value;
+    int64_t integer = 0;
+    if (impl_->getInt64(name.c_str(), integer)) return static_cast<double>(integer);
     const std::string text = readProperty(name);
     if (text.empty() || text == "no") return std::numeric_limits<double>::quiet_NaN();
     try {

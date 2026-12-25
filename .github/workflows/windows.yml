@@ -444,14 +444,17 @@ jobs:
           New-Item -ItemType Directory -Force -Path $shots, "dist/screens" | Out-Null
           Start-Transcript -Path "dist/screens/step-enhance.txt" -Force | Out-Null
 
-          # A real 360p file: downscale a 720p source, which is exactly the soft
-          # picture the enhancement exists for.
+          # A 360p file that is actually soft, and with detail in it. Colour bars
+          # are the wrong subject for this: a sharpen on flat colour changes
+          # almost nothing, so a proof made from bars says "no visible change"
+          # about a filter that works. Fine structure, blurred, then downscaled,
+          # is the picture this feature exists for.
           $hi = Join-Path $shots "enhance-source.mp4"
           $low = Join-Path $shots "enhance-360p.mp4"
-          & ffmpeg -hide_banner -loglevel error -y -f lavfi -i "testsrc2=size=1280x720:rate=25:duration=6" `
+          & ffmpeg -hide_banner -loglevel error -y -f lavfi -i "mandelbrot=size=1280x720:rate=25" -t 6 `
             -f lavfi -i "sine=frequency=440:duration=6" -c:v libx264 -pix_fmt yuv420p -c:a aac -shortest $hi
-          & ffmpeg -hide_banner -loglevel error -y -i $hi -vf "scale=640:360:flags=bilinear" -c:v libx264 -crf 40 `
-            -pix_fmt yuv420p -c:a copy $low
+          & ffmpeg -hide_banner -loglevel error -y -i $hi -vf "gblur=sigma=2.0,scale=640:360:flags=bilinear" `
+            -c:v libx264 -crf 36 -pix_fmt yuv420p -c:a copy $low
           Write-Host "360p sample: $((Get-Item $low).Length) bytes"
 
           $proof = Join-Path $shots "enhance"
