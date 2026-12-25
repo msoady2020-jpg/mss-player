@@ -704,13 +704,17 @@ void MainWindow::runEnhanceProof(const QString& dir, const QString& videoPath) {
                         path.toStdString() + (saved ? std::string() : " " + error));
         // Fullscreen next, so the same run proves the picture covers the screen.
         if (!isFullScreen()) toggleFullscreen();
+        // Playing, not paused: the bar's own timer only behaves the way the user
+        // sees it while the video is running.
+        if (player_ && !player_->isPlaying()) player_->togglePlayPause();
     });
     // Long enough after entering fullscreen that the bar has put itself away:
     // the capture has to show a full screen of picture and nothing else.
     QTimer::singleShot(10600, this, [this, dir] {
         const QString path = dir + "/fullscreen.png";
         const bool saved = screen() && screen()->grabWindow(0).save(path);
-        mss::diag::note(std::string("enhance-proof: fullscreen ") + std::to_string(saved ? 1 : 0) + " " + path.toStdString());
+        mss::diag::note(std::string("enhance-proof: fullscreen ") + std::to_string(saved ? 1 : 0) + " " +
+                        path.toStdString() + " hud " + (player_ && player_->hudVisible() ? "visible" : "hidden"));
         // One mouse move over the picture: the bar has to appear. The same frame
         // was just captured without it, so the pair proves the bar came back.
         if (player_) player_->simulateMouseMove();
@@ -718,7 +722,8 @@ void MainWindow::runEnhanceProof(const QString& dir, const QString& videoPath) {
     QTimer::singleShot(11200, this, [this, dir] {
         const QString path = dir + "/bar-after-one-move.png";
         const bool saved = screen() && screen()->grabWindow(0).save(path);
-        mss::diag::note(std::string("enhance-proof: bar ") + std::to_string(saved ? 1 : 0) + " " + path.toStdString());
+        mss::diag::note(std::string("enhance-proof: bar ") + std::to_string(saved ? 1 : 0) + " " +
+                        path.toStdString() + " hud " + (player_ && player_->hudVisible() ? "visible" : "hidden"));
         QCoreApplication::exit(0);
     });
 }

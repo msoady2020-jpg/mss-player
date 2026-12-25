@@ -98,6 +98,9 @@ public:
     // event filter listens for, sent to the surface, so the bar has to appear.
     void simulateMouseMove();
 
+    // Whether the top and bottom bars are on screen, so a proof run can say what
+    // the capture actually contains instead of guessing from a picture.
+    [[nodiscard]] bool hudVisible() const { return hudVisible_; }
     [[nodiscard]] bool isPlaying() const;
     [[nodiscard]] bool cinema() const { return cinema_; }
     [[nodiscard]] QString currentTitle() const { return title_; }
