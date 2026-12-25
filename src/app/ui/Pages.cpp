@@ -607,20 +607,11 @@ QWidget* SettingsPage::buildGeneral() {
     });
     layout->addWidget(row(app_.text("language"), language, page));
 
-    auto* mode = new QComboBox(page);
-    mode->addItem(app_.text("simple") + QStringLiteral(" / ") + app_.text("general"), QStringLiteral("simple"));
-    mode->addItem(app_.text("advanced"), QStringLiteral("advanced"));
-    mode->addItem(QStringLiteral("Studio"), QStringLiteral("studio"));
-    mode->setCurrentIndex(app_.settings().uiMode == UiMode::Simple ? 0 : app_.settings().uiMode == UiMode::Studio ? 2 : 1);
-    connect(mode, &QComboBox::currentIndexChanged, this, [this, mode] {
-        const QString value = mode->currentData().toString();
-        app_.settings().uiMode = value == QLatin1String("simple") ? UiMode::Simple
-                               : value == QLatin1String("studio") ? UiMode::Studio
-                                                                  : UiMode::Advanced;
-        app_.saveSettings();
-    });
-    layout->addWidget(row(app_.text("experienceProfile"), mode, page));
-
+    // The Experience profile row is gone: it stored a value nothing reads, and a
+    // three-way switch that changes nothing is worse than an absent feature - he
+    // would set it and wait for something to happen. What it promised is a redesign
+    // of which controls appear, not a setting. Settings::uiMode stays for the files
+    // already written.
     auto* contrast = new Toggle(app_.settings().highContrast, page);
     connect(contrast, &QPushButton::toggled, this, [this](bool on) {
         app_.settings().highContrast = on;

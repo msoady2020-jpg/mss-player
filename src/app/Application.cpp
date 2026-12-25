@@ -54,6 +54,10 @@ bool Application::initialize(const QStringList& arguments, QString& error) {
     if (!settingsStore_->load(&settingsError) && !settingsError.empty()) {
         logWarn("app", "settings: " + settingsError);
     }
+    // The diagnostic log switch now decides something. The file has to be opened
+    // before the settings are read - the load itself may need to log - so the choice
+    // is applied the moment they arrive.
+    if (!settingsStore_->settings().logging) Log::instance().closeFile();
     I18n::instance().setLanguage(settings().language);
 
     repository_ = std::make_unique<library::Repository>();
