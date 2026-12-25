@@ -68,23 +68,29 @@ jobs:
           Copy-Item $fp.FullName deps\ffmpeg\ffprobe.exe -Force
           & deps\ffmpeg\ffprobe.exe -version | Select-Object -First 1
 
-      - name: Fetch upscaling shaders (Anime4K, MIT)
+      - name: Stage the upscaling shaders (Anime4K, MIT) from the repository
         shell: pwsh
         run: |
+          # These used to be downloaded from raw.githubusercontent.com on every run.
+          # That download failed twice in one evening and each failure cost a full
+          # build, while the same files have been vendored under resources/shaders
+          # all along - the ones the exe embeds and runs. Copying the repository's
+          # own copies removes the network from the build and guarantees the loose
+          # files shipped next to the exe are the same bytes the app uses.
           $ErrorActionPreference = "Stop"
           New-Item -ItemType Directory -Force -Path deps\shaders | Out-Null
-          $files = @(
-            "Restore/Anime4K_Clamp_Highlights.glsl",
-            "Restore/Anime4K_Restore_CNN_M.glsl",
-            "Upscale/Anime4K_Upscale_CNN_x2_M.glsl"
+          $names = @(
+            "Anime4K_Clamp_Highlights.glsl",
+            "Anime4K_Restore_CNN_M.glsl",
+            "Anime4K_Upscale_CNN_x2_M.glsl",
+            "LICENSE-Anime4K.txt"
           )
-          foreach ($file in $files) {
-            $url = "https://raw.githubusercontent.com/bloc97/Anime4K/master/glsl/$file"
-            $name = Split-Path -Leaf $file
-            curl.exe -L --fail --retry 3 -o (Join-Path deps\shaders $name) $url
-            if (-not (Test-Path (Join-Path deps\shaders $name))) { throw "shader $name was not downloaded" }
+          foreach ($name in $names) {
+            $from = Join-Path "resources/shaders" $name
+            if (-not (Test-Path $from)) { throw "vendored shader $name is missing from resources/shaders" }
+            if ((Get-Item $from).Length -lt 500) { throw "vendored shader $name is only $((Get-Item $from).Length) bytes" }
+            Copy-Item $from (Join-Path deps\shaders $name) -Force
           }
-          curl.exe -L --fail --retry 3 -o deps\shaders\LICENSE-Anime4K.txt https://raw.githubusercontent.com/bloc97/Anime4K/master/LICENSE
           Get-ChildItem deps\shaders | Select-Object Name, Length | Format-Table | Out-String | Write-Host
 
       - name: Set up MSVC
