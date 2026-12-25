@@ -30,6 +30,10 @@
 #include "ui/Theme.h"
 #include "Diagnostics.h"
 #include "mss/net/RemoteControl.h"
+
+// Bumped with every build that carries something he can see: it is what makes the
+// "what is new" line appear exactly once per install.
+static constexpr const char* kBuildTag = "2026-12-25b";
 #include "ui/Widgets.h"
 #include "mss/settings/Settings.h"
 #include "mss/core/I18n.h"
@@ -90,6 +94,16 @@ MainWindow::MainWindow(app::Application& app, QWidget* parent) : QMainWindow(par
     });
     connect(&app_, &app::Application::playbackRequested, this, [this](const QString& path, double start) {
         enterPlayer(path, start);
+    });
+
+    // What changed, once per build. He installs each build by hand and otherwise
+    // has no way to tell what moved; a build that says nothing feels like a
+    // download, and a build that says two things feels like a gift.
+    QTimer::singleShot(1400, this, [this] {
+        if (app_.settings().lastSeenBuild == QStringLiteral(kBuildTag).toStdString()) return;
+        app_.settings().lastSeenBuild = kBuildTag;
+        app_.saveSettings();
+        app_.toast(app_.text("whatsNewTitle"), app_.text("whatsNewBody"), false);
     });
 }
 
@@ -275,6 +289,8 @@ void MainWindow::buildShortcuts() {
     });
     add(settings.shortcutFor("seekBack").c_str(), [this] { if (player_) player_->seekBy(-10.0); });
     add(settings.shortcutFor("seekFwd").c_str(), [this] { if (player_) player_->seekBy(10.0); });
+    add(QStringLiteral("PgDown"), [this] { if (player_) player_->skipChapter(1); });
+    add(QStringLiteral("PgUp"), [this] { if (player_) player_->skipChapter(-1); });
     // The jump ladder the reference players have: 10 s on the arrows, a minute
     // with Shift, five minutes with Ctrl. No configuring, no menu.
     add(QStringLiteral("Shift+Right"), [this] { if (player_) player_->seekBy(60.0); });

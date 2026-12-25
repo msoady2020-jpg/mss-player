@@ -69,6 +69,9 @@ public:
     // burned-in or badly timed Arabic subtitles this is the control that gets
     // used most, and a slider in a panel is not reachable mid-episode.
     void nudgeSubtitleDelay(double delta);
+    // Chapters: the engine has always read them and the bar has always been
+    // able to draw them; nothing connected the two.
+    void skipChapter(int direction);
     void setVolume(double volume);
     void toggleMute();
     void toggleSubtitles();
@@ -118,6 +121,11 @@ public:
     QPushButton* enhanceButton_ = nullptr;
     QLabel* enhanceCountdown_ = nullptr;
     QTimer* enhanceCountdownTimer_ = nullptr;
+    void maybeOfferNextEpisode(const PlayerSnapshot& snapshot);
+    QLabel* nextPrompt_ = nullptr;
+    QTimer* nextPromptTimer_ = nullptr;
+    int nextPromptLeft_ = 0;
+    bool nextOffered_ = false;
     int enhanceCountdownLeft_ = 0;
     std::string enhancePendingMode_;
     void startEnhancementCountdown(const std::string& mode);

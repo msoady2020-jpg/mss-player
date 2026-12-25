@@ -62,6 +62,10 @@ struct Settings {
     // "off" has to be unambiguous. off | light | anime | live; "light" is the
     // one CNN pass, for the machines that cannot hold the heavier chains.
     std::string shaderMode = "off";
+    // What this build is, so the app can say what changed once per build, and
+    // whether the one-time hint about the shortcut list has been shown.
+    std::string lastSeenBuild;
+    bool keyHintShown = false;
     SubtitleStyle subtitle;
     std::array<double, 10> eq{0, 0, 0, 0, 0, 0, 0, 0, 0, 0};
     double bassDb = 0.0;

@@ -115,6 +115,8 @@ JsonValue Settings::toJson() const {
     playback["demuxerCacheMb"] = JsonValue(static_cast<int64_t>(demuxerCacheMb));
     playback["autoUpscale"] = JsonValue(autoUpscaleName(autoUpscale));
     playback["shaderMode"] = JsonValue(shaderMode);
+    playback["lastSeenBuild"] = JsonValue(lastSeenBuild);
+    playback["keyHintShown"] = JsonValue(keyHintShown);
     root["playback"] = playback;
 
     JsonValue audio = JsonValue::object();
@@ -246,6 +248,8 @@ Settings Settings::fromJson(const JsonValue& json) {
         settings.autoUpscale = autoUpscaleFromName(playback->stringAt("autoUpscale", "auto"));
         // The old build had a single on/off switch for the anime shaders; carry
         // it over rather than silently turning it off under someone who chose it.
+        settings.lastSeenBuild = playback->stringAt("lastSeenBuild", "");
+        settings.keyHintShown = playback->boolAt("keyHintShown", false);
         settings.shaderMode = playback->stringAt("shaderMode", "");
         if (settings.shaderMode.empty()) {
             settings.shaderMode = playback->boolAt("animeShaders", false) ? "anime" : "off";

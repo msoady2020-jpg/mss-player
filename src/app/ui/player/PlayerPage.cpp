@@ -1755,6 +1755,79 @@ void PlayerPage::wheelEvent(QWheelEvent* event) {
     event->accept();
 }
 
+void PlayerPage::skipChapter(int direction) {
+    const auto chapters = app_.engine().chapters();
+    if (chapters.empty()) {
+        emit toastRequested(app_.text("chapters"), app_.text("noChapters"), true);
+        return;
+    }
+    const double now = snapshot_.positionSec;
+    double target = -1.0;
+    if (direction > 0) {
+        for (const auto& chapter : chapters) {
+            if (chapter.time > now + 0.5) { target = chapter.time; break; }
+        }
+    } else {
+        for (const auto& chapter : chapters) {
+            if (chapter.time < now - 1.5) target = chapter.time;
+        }
+        if (target < 0.0) target = 0.0;
+    }
+    if (target < 0.0) {
+        emit toastRequested(app_.text("chapters"), app_.text("lastChapter"), false);
+        return;
+    }
+    seekTo(target);
+    pokeHud();
+}
+
+void PlayerPage::maybeOfferNextEpisode(const PlayerSnapshot& snapshot) {
+    // A series watcher should not have to hunt for the next file in the last ten
+    // seconds. Offered once per file, and only when there is something to play.
+    if (nextOffered_ || snapshot.durationSec < 30.0) return;
+    if (snapshot.positionSec < snapshot.durationSec - 10.0) return;
+    if (snapshot.state != PlaybackState::Playing) return;
+    if (!app_.settings().autoplayNext) return;
+    if (app_.playback().queueSize() < 2) return;
+    if (app_.playback().index() + 1 >= app_.playback().queueSize()) return;
+    nextOffered_ = true;
+    nextPromptLeft_ = 10;
+    if (!nextPrompt_) {
+        nextPrompt_ = new QLabel(this);
+        nextPrompt_->setAlignment(Qt::AlignCenter);
+        nextPrompt_->setFont(Theme::instance().uiFont(11));
+        nextPrompt_->setStyleSheet(
+            QStringLiteral("QLabel { background: rgba(0,0,0,0.78); color: %1; border: 1px solid %2;"
+                           " border-radius: 10px; padding: 10px 16px; }")
+                .arg(Theme::hex(Theme::instance().colors().ink), Theme::hex(Theme::instance().colors().amber)));
+        nextPrompt_->setCursor(Qt::PointingHandCursor);
+        nextPrompt_->installEventFilter(this);
+    }
+    nextPrompt_->setText(app_.text("nextEpisodeSoon").arg(nextPromptLeft_));
+    nextPrompt_->adjustSize();
+    nextPrompt_->move((width() - nextPrompt_->width()) / 2, height() - 150);
+    nextPrompt_->show();
+    nextPrompt_->raise();
+    if (!nextPromptTimer_) {
+        nextPromptTimer_ = new QTimer(this);
+        nextPromptTimer_->setInterval(1000);
+        connect(nextPromptTimer_, &QTimer::timeout, this, [this] {
+            if (--nextPromptLeft_ > 0) {
+                nextPrompt_->setText(app_.text("nextEpisodeSoon").arg(nextPromptLeft_));
+                nextPrompt_->adjustSize();
+                return;
+            }
+            nextPromptTimer_->stop();
+            nextPrompt_->hide();
+            if (app_.playback().advance(true)) {
+                const PlaybackEntry* entry = app_.playback().current();
+                if (entry) playPath(QString::fromStdString(entry->path), 0.0);
+            }
+        });
+    }
+    nextPromptTimer_->start();
+}
+
 void PlayerPage::nudgeSubtitleDelay(double delta) {
     double value = subtitleDelay_ + delta;
     if (value < -20.0) value = -20.0;
@@ -1830,6 +1903,17 @@ void PlayerPage::playPath(const QString& path, double startPosition) {
     engine->setVolume(settings.volume);
     engine->setMuted(settings.muted);
     applyPerFileState(path);
+    // The bar has drawn chapter marks since it was written; nothing ever gave it
+    // any. The engine reads them, so hand them over.
+    if (seekBar_) seekBar_->setChapters(engine->chapters());
+    if (!app_.settings().keyHintShown) {
+        app_.settings().keyHintShown = true;
+        app_.saveSettings();
+        emit toastRequested(app_.text("shortcutsTitle"), app_.text("pressForKeys"), false);
+    }
+    nextOffered_ = false;
+    if (nextPrompt_) nextPrompt_->hide();
+    if (nextPromptTimer_) nextPromptTimer_->stop();
     engine->setSubtitleDelay(settings.subtitle.delaySec);
     app_.applyAudioSettings();
     subtitleDelay_ = settings.subtitle.delaySec;
@@ -2226,6 +2310,7 @@ void PlayerPage::applySnapshot(const PlayerSnapshot& snapshot) {
         seekBar_->setBuffered(snapshot.positionSec + snapshot.cachedSec);
         seekBar_->setSeekEnabled(snapshot.durationSec > 0.0);
     }
+    maybeOfferNextEpisode(snapshot);
     if (timeLabel_) timeLabel_->setText(formatTime(snapshot.positionSec));
     if (durationLabel_) durationLabel_->setText(QStringLiteral("/ %1").arg(formatTime(snapshot.durationSec)));
     if (overlay_) overlay_->setPosition(snapshot.positionSec);
