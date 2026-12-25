@@ -2,7 +2,7 @@
 
 This file is the honest ledger. One row per feature, its state in the program, where the code is, and whether a CI run proves it. It replaces the older "code only" label, because "code only" hid the difference between a feature a person can reach, one that needs a key, one that exists only in the engine, and one that is not there.
 
-Last updated: 2026-12-25, against `8ba1211`.
+Last updated: 2026-12-25, against `ede2971`.
 
 ## The five states
 
@@ -41,10 +41,12 @@ Two environments matter:
 | Upscale gate: no chain when the picture is not wider than the file | automatic | `PlayerPage::applyShaders` gate branch | swap proof, which from `f492b84` sets Off first and shrinks the window; runs before that fix proved nothing |
 | Automatic picture decision (sharpen, deband, denoise by machine budget) | automatic | `media::decidePicture`, `budgetFor`; `PlayerPage::refreshAutoPicture` | none |
 | Manual picture knobs: sharpen, denoise, deband, brightness, contrast, saturation, gamma | tap (quick panel, `Q`) | `PlayerPage::buildQuickPanel` | none |
-| Zoom, pan, fit / fill / stretch / original | tap (panel) + keys | `PlayerPage::setZoom`, `panBy`, `cycleFit`, `resetView` | none |
+| Zoom by tapping + and - in the picture panel | tap | `PlayerPage::setZoom`, `nudgeZoom` | zoom proof: three taps take `zoom.txt` from 1.000000 to 1.300000, the readout on the bar reads 1.30x, and the capture shows the picture zoomed while the window and the bar stay put |
+| Pan the zoomed picture | tap (panel) + keys | `PlayerPage::panBy` | none |
+| Fit / fill / stretch / original | tap (panel) | `PlayerPage::cycleFit` | none |
 | Tone mapping choice for HDR | tap (Settings) | `Pages.cpp` tone combo; `MpvEngine::setPicture` (`tone-mapping`, `hdr-compute-peak`) | none: no HDR file is played in CI |
 | HDR kind detection (HDR10, HLG, Dolby Vision) | tap (inside the passport) | `media::MediaProbe`; `QualityPassport` | none |
-| Before/after wipe on one frame | tap (bar button) + key | `PlayerPage::startCompare`; `CompareOverlay` | compare step: reads the frame index of both halves from `compare-frames.txt` |
+| Before/after wipe on one frame | tap (bar button) + key | `PlayerPage::startCompare`; `CompareOverlay` | compare step: `compare-frames.txt` carries a verdict and the frame index of both halves, and the step fails unless it reads `status=ok` with the two frames within one of each other (last run: `status=ok with_chain=109 without_chain=109`) |
 
 ## Sound
 
@@ -90,13 +92,16 @@ Two environments matter:
 | Playlists | tap (rail) | `PlaylistsPage`; `Repository` | none |
 | Bookmarks and the vault panel | tap (bar button) | `library::Bookmarks`; `PlayerPage::showVaultPanel` | none |
 | Per-file volume and speed | automatic | `PerFileStore`; `PlayerPage::queuePerFileSave` | none |
+| Media Info: file, resolution, frame rate, duration, decoder, dropped frames, engine | tap (info panel) | `PlayerPage::buildInfoPanel`, updated from the snapshot in `applySnapshot` | zoom proof, second capture: reads 640x360, 25.000, 0:40 for the file that is playing |
 | Quality passport per file | tap (info panel) | `PlayerPage::showPassport`; `media::buildPassport` | none |
 | DLNA browsing | tap (Library) | `app::DlnaClient`; `library::Dlna` | none |
 | Rescue mode: retry a file that will not open | automatic | `media::RescueMode`; `PlayerPage` open path | none |
 
 ## Tools
 
-All of these are one page, reached from the rail.
+All of these are one page, reached from the rail. **None of them has ever been run in a
+CI step.** That is not the same as "unprovable": they are untested, which means they
+probably do not work, and they are listed here as broken until a run says otherwise.
 
 | Feature | State | Code | CI proof |
 | --- | --- | --- | --- |
@@ -112,14 +117,15 @@ All of these are one page, reached from the rail.
 
 | Feature | State | Code | CI proof |
 | --- | --- | --- | --- |
-| Phone remote: local page with a PIN | tap (Settings, off by default) | `app::RemoteServer`; `RemoteControl` | none |
+| Phone remote: local page with a PIN | tap (Settings, off by default; listens on every interface while it is on) | `app::RemoteServer`; `RemoteControl` | none |
+| Toasts: the app's only feedback channel | automatic | `ui::ToastHost`; `showToast` | zoom proof: three taps on + produce one card reading 1.30x, just above the bar, clear of the picture |
 | Arabic and English with RTL layout | tap (Settings) | `core::I18n`, `I18nData`; `Theme` | screenshots of every page in both languages |
-| Interface profiles: Simple, Advanced, Studio | tap, no effect | `Settings::uiMode`; the combo in `Pages.cpp` is the only writer and nothing reads the value | none: stored and never applied |
+| Interface profiles: Simple, Advanced, Studio | absent (the row was removed from Settings) | `Settings::uiMode` is still read and written so old settings files keep their value, and nothing acts on it | - |
 | High contrast | tap (Settings) | `Theme::setHighContrast` | none |
 | Shortcut list in the app | tap (bar button) | `PlayerPage::buildShortcutsPanel` | none |
 | Hardware decoding with software fallback | tap (Settings) + automatic | `media::HwDecPolicy`; `MpvEngine` | self-test records `hwdecActive`; the runner has no GPU, so it reads software |
 | Settings import, export and reset | tap (Settings) | `SettingsStore`; `Pages.cpp` | none |
-| Logging toggle | tap, no effect | `Settings::logging`; the toggle in `Pages.cpp` is the only writer and no code reads the value | none: stored and never applied |
+| Logging toggle | tap | `Settings::logging`; `Application.cpp:60` closes the log file when it is off | none |
 | File associations and default player | tap (Settings) | `platform::FileAssociations`; `FileAssociationWriter` | icon and shortcut step |
 | Desktop shortcut | tap (Settings) | `platform::DesktopShortcut` | icon and shortcut step |
 
@@ -129,9 +135,13 @@ Skins, 3D, DVD and Blu-ray menus, screen recording, accounts, telemetry, ads. Ea
 
 ## What CI proves, and what it does not
 
-Proven by an artifact from a run: the app builds, starts, paints video, loads an Arabic sidecar subtitle, moves the position, reaches 150% volume and back, visits Settings, shows every page in both languages, changes the picture with the enhancement chain, draws the countdown, swaps the chain under a playing picture, reads back the scaler and filter values mpv was handed, measures frame rate per mode, measures A/V drift and per-stage cost, writes an installer, a portable archive, an icon and a desktop shortcut.
+Proven by an artifact from a run: the app builds, starts, paints video, loads an Arabic sidecar subtitle, moves the position, reaches 150% volume and back, visits Settings, shows every page in both languages, changes the picture with the enhancement chain, draws the countdown, swaps the chain under a playing picture, reads back the scaler and filter values mpv was handed, measures frame rate per mode, measures A/V drift and per-stage cost, proves zoom by tapping the buttons a thumb would tap (with the readout on the bar and Media Info in the same captures), writes a compare verdict with the frame index of both halves, writes an installer, a portable archive, an icon and a desktop shortcut.
 
-Not proven, though the code exists: everything marked "none" above. The largest gaps are the upscale gate (one CI step, and the runs before `f492b84` did not exercise it), the self-check revert (the software renderer never loses frames), the whole Toolbox page, the quick panel and its knobs, zoom and pan, intro skip and next episode, and anything that needs a GPU or an HDR file.
+Not proven, though the code exists: everything marked "none" above. The largest gaps are the upscale gate (one CI step, and the runs before `f492b84` did not exercise it), the self-check revert (the software renderer never loses frames), the whole Toolbox page (untested rather than unprovable), the quick panel and its knobs, pan, intro skip and next episode, and anything that needs a GPU or an HDR file.
+
+## Reachable only by keyboard
+
+Five controls exist only as key bindings: stop, frame stepping, A-B loop, the jump ladder (10 s / 60 s / 300 s) and chapter skipping on PgUp/PgDn. Chapter marks themselves are drawn on the seek bar and can be tapped, so chapter *skipping* is the part that is key-only. For this user, who does not type commands and does not use chorded keys, a key-only control is an absent control: these five are the largest real gap in the build, ahead of anything on the list above.
 
 ## Limits of the evidence
 
