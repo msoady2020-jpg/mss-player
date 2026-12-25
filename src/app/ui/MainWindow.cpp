@@ -4,7 +4,9 @@
 
 #include <QApplication>
 #include <QCloseEvent>
+#include <QComboBox>
 #include <QDir>
+#include <QScrollArea>
 #include <QTimer>
 #include <QDragEnterEvent>
 #include <QDropEvent>
@@ -1018,6 +1020,32 @@ void MainWindow::captureScreens(const QString& dir, const QString& videoPath) {
     steps->push_back({QStringLiteral("06b-settings-default-apps.png"), 1100, [this] {
                           setPage(3);
                           if (settings_) settings_->selectCategory(1);  // Playback
+                      }});
+    // The Playback page is longer than the window, and the enhancement choice sits
+    // below the fold: a screenshot that stops above it proves nothing about the one
+    // control this build adds. Scroll to it by finding the choice itself.
+    const auto showShaderChoice = [this] {
+        setPage(3);
+        if (!settings_) return;
+        settings_->selectCategory(1);  // Playback
+        auto* scroll = settings_->findChild<QScrollArea*>();
+        if (!scroll) return;
+        for (auto* combo : settings_->findChildren<QComboBox*>()) {
+            for (int i = 0; i < combo->count(); ++i) {
+                if (combo->itemData(i).toString() == QStringLiteral("anime")) {
+                    scroll->ensureWidgetVisible(combo, 40, 220);
+                    return;
+                }
+            }
+        }
+    };
+    steps->push_back({QStringLiteral("06c-settings-shader-en.png"), 1300, [this, showShaderChoice] {
+                          if (languageButton_) languageButton_->click();  // back to English
+                          showShaderChoice();
+                      }});
+    steps->push_back({QStringLiteral("06d-settings-shader-ar.png"), 1300, [this, showShaderChoice] {
+                          if (languageButton_) languageButton_->click();  // Arabic, RTL
+                          showShaderChoice();
                       }});
     steps->push_back({QStringLiteral("06-player.png"), 2600, [this, videoPath] {
                           if (languageButton_) languageButton_->click();
