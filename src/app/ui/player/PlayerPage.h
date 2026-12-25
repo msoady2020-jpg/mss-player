@@ -91,8 +91,15 @@ public:
     // The Anime4K chain, embedded in the exe: written to a temp folder on demand
     // and handed to mpv. Off unless the user turns the switch on.
     QStringList materializeShaders(const std::string& mode);
-    void applyShaders();
+    void applyShaders(const std::string& modeOverride = std::string());
     void startShaderFpsWatch();
+    // The live switch: pressed in the player, it changes the chain under the
+    // playing picture after a countdown, so the same scene can be compared
+    // before and after without leaving the video.
+    void cycleEnhancement();
+    void pressEnhancementForProof() { cycleEnhancement(); }
+    [[nodiscard]] bool enhancementCountdownVisible() const;
+
     QStringList shaderPaths_;
     std::string shaderPathsMode_;
     std::string shaderActiveMode_;
@@ -100,6 +107,18 @@ public:
     bool shaderCleared_ = false;
     QTimer* shaderFpsTimer_ = nullptr;
     QTimer* shaderWatch_ = nullptr;
+    // The mode the setting had when we last looked, so a change made on the
+    // settings page is noticed exactly once.
+    std::string shaderSeenMode_;
+    QPushButton* enhanceButton_ = nullptr;
+    QLabel* enhanceCountdown_ = nullptr;
+    QTimer* enhanceCountdownTimer_ = nullptr;
+    int enhanceCountdownLeft_ = 0;
+    std::string enhancePendingMode_;
+    void startEnhancementCountdown(const std::string& mode);
+    void updateEnhancementButton();
+    void positionCountdown();
+    [[nodiscard]] QString enhancementModeLabel(const std::string& mode) const;
     int shaderFpsTicks_ = 0;
     double shaderFpsSum_ = 0.0;
     int shaderFpsSamples_ = 0;

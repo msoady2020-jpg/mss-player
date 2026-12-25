@@ -43,6 +43,9 @@ public:
     void captureScreens(const QString& dir, const QString& videoPath);
     // Two frames of the same moment, enhancement off then on, for the proof run.
     void runEnhanceProof(const QString& dir, const QString& videoPath);
+    // Presses the player's own enhancement button during playback: the chain has
+    // to change under the running picture, with the position still advancing.
+    void runShaderSwapProof(const QString& dir, const QString& videoPath);
     void runAvsyncProof(const QString& dir, const QString& videoPath, int seconds, const QString& phase);
     void runStageCost(const QString& dir, const QString& videoPath, int seconds);
     void toggleFullscreen();

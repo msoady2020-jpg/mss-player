@@ -519,6 +519,82 @@ jobs:
           Stop-Transcript | Out-Null
           exit 0
 
+      - name: Prove the enhancement switches under the playing picture
+        continue-on-error: true
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = "Continue"
+          $dist = (Resolve-Path "dist/portable").Path
+          $exe = Join-Path $dist "mss-player.exe"
+          $shots = Join-Path $PWD "shots"
+          New-Item -ItemType Directory -Force -Path $shots, "dist/screens" | Out-Null
+          Start-Transcript -Path "dist/screens/step-swap.txt" -Force | Out-Null
+
+          # Long enough to outlast the ten-second countdown: a six-second clip
+          # reaches its end before the swap lands, and a swap at end-of-file
+          # proves nothing. One still frame held for forty seconds, so every
+          # frame is the same picture and the only thing that can differ between
+          # the two captures is the filter chain.
+          $still = Join-Path $shots "swap-still.png"
+          $clip = Join-Path $shots "swap-360p.mp4"
+          & ffmpeg -hide_banner -loglevel error -y -f lavfi -i "mandelbrot=size=1280x720:rate=25" -frames:v 1 $still
+          & ffmpeg -hide_banner -loglevel error -y -loop 1 -i $still -f lavfi -i "sine=frequency=440:duration=40" `
+            -t 40 -vf "gblur=sigma=2.0,scale=640:360:flags=bilinear" -c:v libx264 -crf 36 -pix_fmt yuv420p `
+            -c:a aac -shortest $clip
+          Write-Host "swap sample: $((Get-Item $clip).Length) bytes"
+
+          $proof = Join-Path $shots "swap"
+          New-Item -ItemType Directory -Force -Path $proof | Out-Null
+          $env:QT_OPENGL = "software"
+          $proc = Start-Process -FilePath $exe -ArgumentList "--shader-swap-proof", $proof, "--capture-video", $clip, "--software-gl" `
+            -WorkingDirectory $dist -PassThru
+          if (-not $proc.WaitForExit(60000)) {
+            Stop-Process -Id $proc.Id -Force -ErrorAction SilentlyContinue
+            Write-Host "::warning::the swap proof run did not finish"
+          }
+          Remove-Item env:QT_OPENGL -ErrorAction SilentlyContinue
+
+          foreach ($name in @("swap-before.png", "swap-countdown.png", "swap-after.png")) {
+            $path = Join-Path $proof $name
+            if (Test-Path $path) {
+              Copy-Item $path "dist/screens/$name" -Force
+              Write-Host "saved $name ($((Get-Item $path).Length) bytes)"
+            } else {
+              Write-Host "::warning::$name was not written"
+            }
+          }
+
+          # What the run itself said: the position at each step, the mode, and the
+          # shader list mpv reports after the swap. A position that keeps climbing
+          # is the difference between a live swap and a reopen in a costume.
+          $log = Join-Path $dist "logs/mss-player.log"
+          if (Test-Path $log) {
+            Select-String -Path $log -Pattern "swap-proof:|glsl-shaders|shaders: swap cost|shaders: active|shaders: refused" |
+              ForEach-Object { $_.Line } | Set-Content -Path "dist/screens/swap-log.txt" -Encoding UTF8
+            Get-Content "dist/screens/swap-log.txt" | Write-Host
+          }
+
+          # The countdown has to be on screen, and the picture has to differ after
+          # the swap. Identical files at either end mean the feature did nothing.
+          $before = Join-Path $proof "swap-before.png"
+          $during = Join-Path $proof "swap-countdown.png"
+          $after = Join-Path $proof "swap-after.png"
+          if ((Test-Path $before) -and (Test-Path $during)) {
+            if ((Get-FileHash $before -Algorithm SHA256).Hash -eq (Get-FileHash $during -Algorithm SHA256).Hash) {
+              Write-Host "::warning::the countdown capture matches the frame before it - the countdown was not drawn"
+            }
+          }
+          if ((Test-Path $before) -and (Test-Path $after)) {
+            $psnr = & ffmpeg -hide_banner -i $before -i $after -lavfi psnr -f null - 2>&1 | Select-String "PSNR"
+            Write-Host "swap PSNR $psnr"
+            Set-Content -Path "dist/screens/swap-psnr.txt" -Value "$psnr" -Encoding ASCII
+            if ("$psnr" -match "average:inf") {
+              Write-Host "::warning::the picture did not change after the swap - the chain is not reaching the screen"
+            }
+          }
+          Stop-Transcript | Out-Null
+          exit 0
+
       - name: Measure A/V drift over a two-minute playback, enhancement off and on
         continue-on-error: true
         shell: pwsh

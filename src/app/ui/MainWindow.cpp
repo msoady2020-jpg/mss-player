@@ -661,6 +661,54 @@ void MainWindow::runSelfTestVerify(const QString& dir) {
     QCoreApplication::exit(0);
 }
 
+// The live switch, proved rather than asserted. The claim is that pressing the
+// enhancement button changes the picture under a playing video without reloading
+// the file and without seeking - so the run logs the position at every step, and
+// a position that keeps climbing is the difference between a live swap and a
+// reopen in a costume.
+void MainWindow::runShaderSwapProof(const QString& dir, const QString& videoPath) {
+    QDir().mkpath(dir);
+    if (videoPath.isEmpty()) {
+        mss::diag::note("swap-proof: no video given");
+        QCoreApplication::exit(2);
+        return;
+    }
+    openPath(videoPath);
+    QTimer::singleShot(2500, this, [this] {
+        if (!player_) return;
+        player_->seekTo(0.0);
+        if (!player_->isPlaying()) player_->togglePlayPause();
+        mss::diag::note("swap-proof: playing at " + std::to_string(player_->positionSeconds()) + " mode " +
+                        app_.settings().shaderMode);
+    });
+    QTimer::singleShot(3200, this, [this, dir] {
+        if (!player_) return;
+        const bool saved = grab().save(dir + "/swap-before.png");
+        mss::diag::note(std::string("swap-proof: before ") + std::to_string(saved ? 1 : 0) + " position " +
+                        std::to_string(player_->positionSeconds()));
+    });
+    QTimer::singleShot(3600, this, [this] {
+        if (!player_) return;
+        mss::diag::note("swap-proof: pressing the enhancement button at " +
+                        std::to_string(player_->positionSeconds()));
+        player_->pressEnhancementForProof();
+    });
+    QTimer::singleShot(5000, this, [this, dir] {
+        const bool saved = grab().save(dir + "/swap-countdown.png");
+        mss::diag::note(std::string("swap-proof: countdown ") + std::to_string(saved ? 1 : 0) + " visible " +
+                        std::to_string(player_ && player_->enhancementCountdownVisible() ? 1 : 0) + " position " +
+                        std::to_string(player_ ? player_->positionSeconds() : -1.0));
+    });
+    QTimer::singleShot(15500, this, [this, dir] {
+        const bool saved = grab().save(dir + "/swap-after.png");
+        const std::string shaders = app_.engine().readProperty("glsl-shaders");
+        mss::diag::note(std::string("swap-proof: after ") + std::to_string(saved ? 1 : 0) + " position " +
+                        std::to_string(player_ ? player_->positionSeconds() : -1.0) + " mode " +
+                        app_.settings().shaderMode + " glsl-shaders '" + shaders + "'");
+    });
+    QTimer::singleShot(16000, this, [this] { QCoreApplication::exit(0); });
+}
+
 void MainWindow::runEnhanceProof(const QString& dir, const QString& videoPath) {
     QDir().mkpath(dir);
     if (videoPath.isEmpty()) {

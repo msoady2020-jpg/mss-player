@@ -203,10 +203,23 @@ PlayerPage::PlayerPage(app::Application& app, QWidget* parent) : QWidget(parent)
     // changed. Poll the one setting that has to take effect immediately: a switch
     // that only works after the next file opens is the silent-nothing failure in
     // a different costume.
+    shaderSeenMode_ = app_.settings().shaderMode;
     shaderWatch_ = new QTimer(this);
     shaderWatch_->setInterval(1500);
     connect(shaderWatch_, &QTimer::timeout, this, [this] {
-        if (!currentPath_.isEmpty()) applyShaders();
+        if (currentPath_.isEmpty()) return;
+        const std::string want = app_.settings().shaderMode;
+        if (want == shaderSeenMode_) return;
+        shaderSeenMode_ = want;
+        // From the settings page the picture is hidden, so there is nothing to
+        // watch and nothing to count down to: apply at once. In the player the
+        // countdown exists so the change lands on a scene he is looking at.
+        if (!isVisible() || !isPlaying()) {
+            updateEnhancementButton();
+            applyShaders(want);
+            return;
+        }
+        startEnhancementCountdown(want);
     });
     shaderWatch_->start();
 
@@ -514,6 +527,19 @@ void PlayerPage::buildUi() {
     auto* pictureBtn = new IconBtn(QStringLiteral("gauge"), app_.text("picture"), 16, hudBottom_);
     connect(pictureBtn, &QToolButton::clicked, this, [this] { showPanel(0); });
     controls->addWidget(pictureBtn);
+    // The enhancement choice lives here, not only in Settings: the change has to
+    // land on a picture he is watching, and Settings hides the picture. The label
+    // says which mode is on, so a second press is never needed to find out.
+    enhanceButton_ = new QPushButton(hudBottom_);
+    enhanceButton_->setCursor(Qt::PointingHandCursor);
+    enhanceButton_->setFont(Theme::instance().uiFont(10));
+    enhanceButton_->setStyleSheet(
+        QStringLiteral("QPushButton { background: rgba(0,0,0,0.35); color: %1; border: 1px solid %2;"
+                       " border-radius: 4px; padding: 3px 8px; } QPushButton:hover { border-color: %1; }")
+            .arg(Theme::hex(Theme::instance().colors().ink), Theme::hex(Theme::instance().colors().mut)));
+    connect(enhanceButton_, &QPushButton::clicked, this, &PlayerPage::cycleEnhancement);
+    controls->addWidget(enhanceButton_);
+    updateEnhancementButton();
     auto* infoBtn = new IconBtn(QStringLiteral("info"), app_.text("info"), 16, hudBottom_);
     connect(infoBtn, &QToolButton::clicked, this, [this] { showPanel(3); });
     controls->addWidget(infoBtn);
@@ -547,6 +573,18 @@ void PlayerPage::buildUi() {
     panel_ = buildQuickPanel();
     panel_->setParent(stage);
     panel_->hide();
+
+    // ---- enhancement countdown ----------------------------------------
+    // Ten seconds over the picture he is watching, then the chain changes under
+    // it. Without the wait the change lands on a moment he has already lost.
+    enhanceCountdown_ = new QLabel(stage);
+    enhanceCountdown_->setAlignment(Qt::AlignCenter);
+    enhanceCountdown_->setFont(Theme::instance().displayFont(13, QFont::DemiBold));
+    enhanceCountdown_->setStyleSheet(
+        QStringLiteral("QLabel { background: rgba(0,0,0,0.78); color: %1; border: 1px solid %2;"
+                       " border-radius: 10px; padding: 12px 22px; }")
+            .arg(Theme::hex(Theme::instance().colors().ink), Theme::hex(Theme::instance().colors().amber)));
+    enhanceCountdown_->hide();
 
     // ---- error overlay -------------------------------------------------
     errorOverlay_ = new QWidget(stage);
@@ -1391,8 +1429,8 @@ QStringList PlayerPage::materializeShaders(const std::string& mode) {
     return paths;
 }
 
-void PlayerPage::applyShaders() {
-    const std::string mode = app_.settings().shaderMode;
+void PlayerPage::applyShaders(const std::string& modeOverride) {
+    const std::string mode = modeOverride.empty() ? app_.settings().shaderMode : modeOverride;
     const bool wanted = mode == "anime" || mode == "live";
     // applyPicture() runs on every picture change; do not re-send the shader list
     // (and re-log it) when nothing about it has changed.
@@ -1414,7 +1452,15 @@ void PlayerPage::applyShaders() {
     }
     const QString joined = paths.join(';');
     std::string applied;
-    const bool kept = app_.engine().setShaders(joined.toStdString(), applied);
+    bool kept = app_.engine().setShaders(joined.toStdString(), applied);
+    if (!kept) {
+        // Some builds accept the property and only rebuild the video chain on the
+        // next frame configure. A seek to where the playhead already is forces
+        // that, is invisible, and is far better than asking him to reopen the
+        // file - which is the whole point of the live switch.
+        app_.engine().seekTo(positionSeconds());
+        kept = app_.engine().setShaders(joined.toStdString(), applied);
+    }
     shaderActive_ = kept;
     shaderActiveMode_ = kept ? mode : std::string();
     if (!kept) {
@@ -1427,6 +1473,96 @@ void PlayerPage::applyShaders() {
     mss::diag::note("shaders: active, applied '" + applied + "'");
     shaderCleared_ = false;
     startShaderFpsWatch();
+    // What the swap cost, in frames the player itself counted. His machine is the
+    // only one that can say whether the driver compile stutters, so the number
+    // goes in the log instead of being guessed at here.
+    const double mistimedBefore = app_.engine().readNumber("mistimed-frame-count");
+    const double droppedBefore = app_.engine().readNumber("vo-drop-frame-count");
+    QTimer::singleShot(2000, this, [this, mode, mistimedBefore, droppedBefore] {
+        const auto delta = [](double after, double before) {
+            if (std::isnan(after) || std::isnan(before)) return std::string("unreadable");
+            return std::to_string(static_cast<long long>(after - before));
+        };
+        mss::diag::note("shaders: swap cost '" + mode + "' mistimed=" +
+                        delta(app_.engine().readNumber("mistimed-frame-count"), mistimedBefore) + " dropped=" +
+                        delta(app_.engine().readNumber("vo-drop-frame-count"), droppedBefore));
+    });
+}
+
+QString PlayerPage::enhancementModeLabel(const std::string& mode) const {
+    if (mode == "anime") return app_.text("shaderShortAnime");
+    if (mode == "live") return app_.text("shaderShortLive");
+    return app_.text("shaderShortOff");
+}
+
+bool PlayerPage::enhancementCountdownVisible() const {
+    return enhanceCountdown_ && enhanceCountdown_->isVisible();
+}
+
+void PlayerPage::updateEnhancementButton() {
+    if (!enhanceButton_) return;
+    const std::string mode = app_.settings().shaderMode;
+    enhanceButton_->setText(QStringLiteral("%1: %2").arg(app_.text("enhanceShort"), enhancementModeLabel(mode)));
+    enhanceButton_->setToolTip(QStringLiteral("%1 — %2").arg(app_.text("shaderMode"), enhancementModeLabel(mode)));
+}
+
+void PlayerPage::positionCountdown() {
+    if (!enhanceCountdown_ || !enhanceCountdown_->isVisible()) return;
+    enhanceCountdown_->adjustSize();
+    const int w = enhanceCountdown_->width();
+    const int h = enhanceCountdown_->height();
+    enhanceCountdown_->move((width() - w) / 2, (height() - h) / 2 - 40);
+}
+
+void PlayerPage::cycleEnhancement() {
+    const std::string current = app_.settings().shaderMode;
+    const std::string next = current == "off" ? "anime" : (current == "anime" ? "live" : "off");
+    if (currentPath_.isEmpty()) {
+        // Nothing playing: there is no picture to compare, so no countdown.
+        app_.settings().shaderMode = next;
+        app_.saveSettings();
+        shaderSeenMode_ = next;
+        updateEnhancementButton();
+        applyShaders(next);
+        return;
+    }
+    startEnhancementCountdown(next);
+}
+
+void PlayerPage::startEnhancementCountdown(const std::string& mode) {
+    enhancePendingMode_ = mode;
+    // The setting is written when the picture changes, not now: the button and the
+    // settings page must not claim a change the screen has not made yet.
+    shaderSeenMode_ = mode;
+    enhanceCountdownLeft_ = 10;
+    if (!enhanceCountdownTimer_) {
+        enhanceCountdownTimer_ = new QTimer(this);
+        enhanceCountdownTimer_->setInterval(1000);
+        connect(enhanceCountdownTimer_, &QTimer::timeout, this, [this] {
+            if (--enhanceCountdownLeft_ <= 0) {
+                enhanceCountdownTimer_->stop();
+                if (enhanceCountdown_) enhanceCountdown_->hide();
+                app_.settings().shaderMode = enhancePendingMode_;
+                app_.saveSettings();
+                updateEnhancementButton();
+                applyShaders(enhancePendingMode_);
+                return;
+            }
+            if (enhanceCountdown_) {
+                enhanceCountdown_->setText(QStringLiteral("%1\n%2").arg(enhancementModeLabel(enhancePendingMode_))
+                                               .arg(app_.text("enhanceCountdown").arg(enhanceCountdownLeft_)));
+                positionCountdown();
+            }
+        });
+    }
+    if (enhanceCountdown_) {
+        enhanceCountdown_->setText(
+            QStringLiteral("%1\n%2").arg(enhancementModeLabel(mode)).arg(app_.text("enhanceCountdown").arg(10)));
+        enhanceCountdown_->show();
+        enhanceCountdown_->raise();
+        positionCountdown();
+    }
+    enhanceCountdownTimer_->start();
 }
 
 void PlayerPage::startShaderFpsWatch() {
@@ -1547,6 +1683,7 @@ void PlayerPage::resizeEvent(QResizeEvent* event) {
     if (hudTop_) hudTop_->setGeometry(0, 0, width(), 56);
     if (hudBottom_) hudBottom_->setGeometry(0, height() - 108, width(), 108);
     if (centerPlay_) centerPlay_->setGeometry(0, 0, width(), height());
+    positionCountdown();
     updateContentRect();
 }
 

@@ -164,6 +164,10 @@ int main(int argc, char** argv) {
     QCommandLineOption enhanceProof(QStringLiteral("enhance-proof"),
                                     QStringLiteral("Save a frame with the enhancement off and on, then exit"),
                                     QStringLiteral("dir"));
+    QCommandLineOption shaderSwapProof(QStringLiteral("shader-swap-proof"),
+                                       QStringLiteral("Press the enhancement button during playback and prove the "
+                                                      "chain changes without a reload, then exit"),
+                                       QStringLiteral("dir"));
     QCommandLineOption avsyncProof(QStringLiteral("avsync-proof"),
                                    QStringLiteral("Log mpv's avsync and frame counters over a playback, then exit"),
                                    QStringLiteral("dir"));
@@ -206,6 +210,7 @@ int main(int argc, char** argv) {
     parser.addOption(dialogCheck);
     parser.addOption(shortcutCheck);
     parser.addOption(enhanceProof);
+    parser.addOption(shaderSwapProof);
     parser.addOption(avsyncProof);
     parser.addOption(avsyncSeconds);
     parser.addOption(avsyncPhase);
@@ -358,6 +363,11 @@ int main(int argc, char** argv) {
     if (parser.isSet(enhanceProof)) {
         window.runEnhanceProof(parser.value(enhanceProof), parser.value(captureVideo));
         QTimer::singleShot(30000, &app, [&app] { app.exit(2); });
+    }
+
+    if (parser.isSet(shaderSwapProof)) {
+        window.runShaderSwapProof(parser.value(shaderSwapProof), parser.value(captureVideo));
+        QTimer::singleShot(40000, &app, [&app] { app.exit(2); });
     }
 
     if (parser.isSet(avsyncProof)) {
