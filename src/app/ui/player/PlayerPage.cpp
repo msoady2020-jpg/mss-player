@@ -1262,9 +1262,7 @@ void PlayerPage::refreshAutoPicture(const QString& path) {
             screenWidth = area.width();
             screenHeight = area.height();
         }
-        // The software rasterizer cannot carry the shader pass; sharpening still works there.
-        const bool softwareGl = QCoreApplication::testAttribute(Qt::AA_UseSoftwareOpenGL);
-        autoPicture_ = media::decidePicture(width, height, screenWidth, screenHeight, mode, !softwareGl);
+        autoPicture_ = media::decidePicture(width, height, screenWidth, screenHeight, mode);
     }
     mss::diag::note("picture: auto decision " + autoPicture_.reason);
     updatePictureLabel();
@@ -1302,7 +1300,7 @@ void PlayerPage::applyPicture() {
     // The automatic decision only fills in what the user has not set himself:
     // an explicit sharpen knob or shader toggle always wins.
     EffectKnob sharpen = effects.sharpen;
-    if (autoPicture_.sharpen && !sharpen.enabled) {
+    if (autoPicture_.sharpen && !sharpen.enabled && !proofOverride_) {
         sharpen = {true, static_cast<double>(autoPicture_.sharpenAmount)};
     }
     picture.sharpen = {sharpen.enabled, sharpen.value};
@@ -1316,23 +1314,19 @@ void PlayerPage::applyPicture() {
     picture.fit = app_.settings().fit;
     picture.zoom = app_.settings().zoom;
     picture.toneMapping = app_.settings().toneMapping;
-    picture.upscale = app_.settings().upscaleShaders || autoPicture_.upscale;
+    picture.upscale = app_.settings().upscaleShaders || (!proofOverride_ && autoPicture_.upscale);
     app_.engine().setPicture(picture);
 }
 
 void PlayerPage::setEnhancementForProof(bool on) {
+    // "On" is the chain that actually ships, not a maximal one: the automatic
+    // decision for this file, which for a 360p source is a sharpen plus the
+    // scaler. A proof run against a chain nobody gets would prove nothing.
     auto& effects = app_.settings().effects;
-    if (on) {
-        // What a low-resolution source should get: sharpen, tame the blocking,
-        // and a little denoise. Numbers chosen to be visible on a 360p frame.
-        effects.sharpen = {true, 60.0};
-        effects.deband = {true, 50.0};
-        effects.denoise = {true, 30.0};
-    } else {
-        effects.sharpen = {false, 0.0};
-        effects.deband = {false, 0.0};
-        effects.denoise = {false, 0.0};
-    }
+    effects.sharpen = {false, 0.0};
+    effects.deband = {false, 0.0};
+    effects.denoise = {false, 0.0};
+    proofOverride_ = !on;
     applyPicture();
 }
 

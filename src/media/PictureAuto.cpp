@@ -5,7 +5,7 @@
 namespace mss::media {
 
 PictureDecision decidePicture(int videoWidth, int videoHeight, int screenWidth, int screenHeight,
-                              AutoUpscaleMode mode, bool allowShaders) {
+                              AutoUpscaleMode mode) {
     PictureDecision decision;
     if (mode == AutoUpscaleMode::Off) {
         decision.reason = "off";
@@ -29,7 +29,6 @@ PictureDecision decidePicture(int videoWidth, int videoHeight, int screenWidth, 
     }
 
     if (videoHeight < 720) {
-        decision.upscale = allowShaders;
         decision.sharpen = true;
         // The bigger the stretch, the more the edges need help.
         const double ratio = static_cast<double>(reference) / static_cast<double>(std::max(1, videoHeight));
@@ -38,7 +37,6 @@ PictureDecision decidePicture(int videoWidth, int videoHeight, int screenWidth, 
         return decision;
     }
     if (videoHeight < reference / 2) {
-        decision.upscale = allowShaders;
         decision.sharpen = true;
         decision.sharpenAmount = 30;
         decision.reason = "scaled";

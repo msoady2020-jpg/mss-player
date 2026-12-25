@@ -88,6 +88,9 @@ public:
     // Used by the proof run: turn the enhancement stages on or off and apply
     // them through the same path the controls use.
     void setEnhancementForProof(bool on);
+    // The proof runs need a picture with nothing applied at all, which the
+    // automatic decision would otherwise put back on a low-resolution file.
+    bool proofOverride_ = false;
     // The proof run's "one mouse move over the picture": the same event the
     // event filter listens for, sent to the surface, so the bar has to appear.
     void simulateMouseMove();
