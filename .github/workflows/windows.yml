@@ -1083,7 +1083,10 @@ jobs:
             # The proof steps write text files as well as pictures, and an explicit
             # list is why the swap log and the relaunch count never reached the
             # artifacts: the app wrote them, the packaging dropped them.
-            Copy-Item "dist/screens/swap*" "artifacts/screens/" -Force -ErrorAction SilentlyContinue
+            # Everything the proof steps write, by directory rather than by name.
+            # Three separate proofs went missing because this list named files and
+            # the file that goes missing is always the one nobody remembered to add.
+            Copy-Item "dist/screens/*" "artifacts/screens/" -Force -ErrorAction SilentlyContinue
             Copy-Item "dist/screens/step-swap.txt" "artifacts/screens/" -Force -ErrorAction SilentlyContinue
             Copy-Item "dist/screens/whats-new-count.txt" "artifacts/screens/" -Force -ErrorAction SilentlyContinue
             Copy-Item "dist/screens/enhance-fps*" "artifacts/screens/" -Force -ErrorAction SilentlyContinue
