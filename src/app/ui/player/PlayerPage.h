@@ -161,6 +161,11 @@ public:
     double panX_ = 0.0;
     double panY_ = 0.0;
     QLabel* zoomLabel_ = nullptr;
+    QLabel* zoomReadout_ = nullptr;
+    QLabel* infoFile_ = nullptr;
+    QLabel* infoRes_ = nullptr;
+    QLabel* infoFps_ = nullptr;
+    QLabel* infoDur_ = nullptr;
     QWidget* panRow_ = nullptr;
     int enhanceCountdownLeft_ = 0;
     std::string enhancePendingMode_;

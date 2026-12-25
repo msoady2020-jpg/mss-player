@@ -539,6 +539,11 @@ void PlayerPage::buildUi() {
     enhanceButton_ = new QPushButton(hudBottom_);
     enhanceButton_->setCursor(Qt::PointingHandCursor);
     enhanceButton_->setFont(Theme::instance().uiFont(10));
+    zoomReadout_ = new QLabel(hudBottom_);
+    zoomReadout_->setFont(Theme::instance().monoFont(10));
+    zoomReadout_->setStyleSheet(QStringLiteral("color:%1;").arg(Theme::hex(Theme::instance().colors().amber)));
+    zoomReadout_->hide();
+    controls->addWidget(zoomReadout_);
     enhanceButton_->setStyleSheet(
         QStringLiteral("QPushButton { background: rgba(0,0,0,0.35); color: %1; border: 1px solid %2;"
                        " border-radius: 4px; padding: 3px 8px; } QPushButton:hover { border-color: %1; }")
@@ -952,10 +957,17 @@ QWidget* PlayerPage::buildInfoPanel() {
         grid->addWidget(v, row, 1);
         ++row;
     };
+    // These are kept and updated from the snapshot: built once in the constructor
+    // they said 0x0 and 0:00 forever, telling him there was no file while he was
+    // watching one.
     add(app_.text("file"), QFileInfo(currentPath_).fileName());
+    infoFile_ = qobject_cast<QLabel*>(grid->itemAtPosition(row - 1, 1)->widget());
     add(app_.text("resolution"), QStringLiteral("%1×%2").arg(snapshot_.width).arg(snapshot_.height));
+    infoRes_ = qobject_cast<QLabel*>(grid->itemAtPosition(row - 1, 1)->widget());
     add(app_.text("fps"), QString::number(snapshot_.fps, 'f', 3));
+    infoFps_ = qobject_cast<QLabel*>(grid->itemAtPosition(row - 1, 1)->widget());
     add(app_.text("duration"), formatTime(snapshot_.durationSec));
+    infoDur_ = qobject_cast<QLabel*>(grid->itemAtPosition(row - 1, 1)->widget());
     add(app_.text("decoder"), QString::fromStdString(media::HwDecPolicy::describe(snapshot_.hwdecActive)));
     add(app_.text("dropped"), QString::number(snapshot_.droppedFrames));
     add(app_.text("engine"), QString::fromStdString(app_.engine().backendName()));
@@ -2122,6 +2134,11 @@ void PlayerPage::setFitFromPanel(FitMode mode) {
 }
 
 void PlayerPage::updateZoomControls() {
+    if (zoomReadout_) {
+        const bool zoomed = app_.settings().zoom > 1.01;
+        zoomReadout_->setText(QStringLiteral("%1×").arg(QString::number(app_.settings().zoom, 'f', 2)));
+        zoomReadout_->setVisible(zoomed);
+    }
     if (zoomLabel_) zoomLabel_->setText(QStringLiteral("%1×").arg(QString::number(app_.settings().zoom, 'f', 2)));
     if (panRow_) panRow_->setVisible(app_.settings().zoom > 1.01);
 }
@@ -2826,6 +2843,10 @@ void PlayerPage::applySnapshot(const PlayerSnapshot& snapshot) {
     }
     maybeOfferNextEpisode(snapshot);
     maybeOfferIntroSkip();
+    if (infoRes_) infoRes_->setText(QStringLiteral("%1×%2").arg(snapshot.width).arg(snapshot.height));
+    if (infoFps_) infoFps_->setText(QString::number(snapshot.fps, 'f', 3));
+    if (infoDur_) infoDur_->setText(formatTime(snapshot.durationSec));
+    if (infoFile_ && !currentPath_.isEmpty()) infoFile_->setText(QFileInfo(currentPath_).fileName());
     if (timeLabel_) timeLabel_->setText(formatTime(snapshot.positionSec));
     if (durationLabel_) durationLabel_->setText(QStringLiteral("/ %1").arg(formatTime(snapshot.durationSec)));
     if (overlay_) overlay_->setPosition(snapshot.positionSec);
