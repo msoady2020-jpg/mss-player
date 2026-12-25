@@ -667,11 +667,15 @@ void MainWindow::runEnhanceProof(const QString& dir, const QString& videoPath) {
         return;
     }
     openPath(videoPath);
-    // One fixed moment, paused, so the two frames differ only by the filters.
+    // PLAYING, not paused, for the whole proof. A paused picture keeps the frame
+    // it already has, so a filter switched on while paused never reaches the
+    // screen - four attempts died on that. The sample is a still frame held for
+    // six seconds, so playing changes nothing in the picture and the chain is
+    // still the only thing that can differ between the two captures.
     QTimer::singleShot(3000, this, [this] {
         if (!player_) return;
-        player_->seekTo(2.0);
-        if (player_->isPlaying()) player_->togglePlayPause();
+        player_->seekTo(0.0);
+        if (!player_->isPlaying()) player_->togglePlayPause();
     });
     QTimer::singleShot(4200, this, [this, dir] {
         const QString path = dir + "/before.png";
@@ -683,21 +687,7 @@ void MainWindow::runEnhanceProof(const QString& dir, const QString& videoPath) {
         // and the proof plays through the new chain before the second capture.
         const bool saved = grab().save(path);
         mss::diag::note(std::string("enhance-proof: before ") + std::to_string(saved ? 1 : 0) + " " + path.toStdString());
-        if (player_) {
-            player_->setEnhancementForProof(true);
-            // A paused picture keeps the frame it already has, so a filter that
-            // was just switched on would never appear in the capture. Seek and
-            // play a second, which puts real frames through the new chain.
-            player_->seekTo(2.0);
-            if (!player_->isPlaying()) player_->togglePlayPause();
-        }
-    });
-    QTimer::singleShot(5400, this, [this] {
-        if (player_ && player_->isPlaying()) player_->togglePlayPause();
-        // Back to the exact moment of the first capture. Playing a second put
-        // real frames through the new chain, but it also moved the picture, and
-        // two different moments compare as a scene change, not as a filter.
-        if (player_) player_->seekTo(2.0);
+        if (player_) player_->setEnhancementForProof(true);
     });
     QTimer::singleShot(6400, this, [this, dir] {
         const QString path = dir + "/after.png";
