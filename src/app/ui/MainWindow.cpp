@@ -677,6 +677,16 @@ void MainWindow::runEnhanceProof(const QString& dir, const QString& videoPath) {
         player_->seekTo(0.0);
         if (!player_->isPlaying()) player_->togglePlayPause();
     });
+    // Both captures are taken with the bars up. The bars change the height of the
+    // video area, so a pair taken one with them and one without differs by the
+    // layout as well as by the filter - which is the sixth way this capture has
+    // managed to compare the wrong two things.
+    QTimer::singleShot(4000, this, [this] {
+        if (player_) player_->simulateMouseMove();
+    });
+    QTimer::singleShot(6200, this, [this] {
+        if (player_) player_->simulateMouseMove();
+    });
     QTimer::singleShot(4200, this, [this, dir] {
         const QString path = dir + "/before.png";
         // The window grab is the right instrument here after all: mpv's own
