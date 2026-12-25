@@ -675,15 +675,14 @@ void MainWindow::runEnhanceProof(const QString& dir, const QString& videoPath) {
     });
     QTimer::singleShot(4200, this, [this, dir] {
         const QString path = dir + "/before.png";
-        // The frame comes from the player itself, not from a grab of the window:
-        // mpv's own screenshot is the picture after the filter chain, which is
-        // exactly the thing the enhancement is supposed to change. A window grab
-        // shows whatever the widget last composited, and that has already made a
-        // pair of identical frames look like a proof twice.
-        std::string error;
-        const bool saved = app_.engine().captureScreenshot(path.toStdString(), false, error);
-        mss::diag::note(std::string("enhance-proof: before ") + std::to_string(saved ? 1 : 0) + " " +
-                        path.toStdString() + (saved ? std::string() : " " + error));
+        // The window grab is the right instrument here after all: mpv's own
+        // screenshot command blocks waiting for a render that this same thread
+        // has to do, so asking for one from here deadlocks the proof. The frame
+        // the widget has composited is the frame on screen, which is the thing
+        // being claimed; what made the pair identical was capturing it paused,
+        // and the proof plays through the new chain before the second capture.
+        const bool saved = grab().save(path);
+        mss::diag::note(std::string("enhance-proof: before ") + std::to_string(saved ? 1 : 0) + " " + path.toStdString());
         if (player_) {
             player_->setEnhancementForProof(true);
             // A paused picture keeps the frame it already has, so a filter that
@@ -698,10 +697,8 @@ void MainWindow::runEnhanceProof(const QString& dir, const QString& videoPath) {
     });
     QTimer::singleShot(6000, this, [this, dir] {
         const QString path = dir + "/after.png";
-        std::string error;
-        const bool saved = app_.engine().captureScreenshot(path.toStdString(), false, error);
-        mss::diag::note(std::string("enhance-proof: after ") + std::to_string(saved ? 1 : 0) + " " +
-                        path.toStdString() + (saved ? std::string() : " " + error));
+        const bool saved = grab().save(path);
+        mss::diag::note(std::string("enhance-proof: after ") + std::to_string(saved ? 1 : 0) + " " + path.toStdString());
         // Fullscreen next, so the same run proves the picture covers the screen.
         if (!isFullScreen()) toggleFullscreen();
         // Playing, not paused: the bar's own timer only behaves the way the user
