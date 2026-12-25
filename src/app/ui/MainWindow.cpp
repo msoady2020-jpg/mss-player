@@ -694,8 +694,12 @@ void MainWindow::runEnhanceProof(const QString& dir, const QString& videoPath) {
     });
     QTimer::singleShot(5400, this, [this] {
         if (player_ && player_->isPlaying()) player_->togglePlayPause();
+        // Back to the exact moment of the first capture. Playing a second put
+        // real frames through the new chain, but it also moved the picture, and
+        // two different moments compare as a scene change, not as a filter.
+        if (player_) player_->seekTo(2.0);
     });
-    QTimer::singleShot(6000, this, [this, dir] {
+    QTimer::singleShot(6400, this, [this, dir] {
         const QString path = dir + "/after.png";
         const bool saved = grab().save(path);
         mss::diag::note(std::string("enhance-proof: after ") + std::to_string(saved ? 1 : 0) + " " + path.toStdString());
