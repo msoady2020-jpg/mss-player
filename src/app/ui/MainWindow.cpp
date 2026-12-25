@@ -107,6 +107,13 @@ MainWindow::MainWindow(app::Application& app, QWidget* parent) : QMainWindow(par
         app_.settings().lastSeenBuild = kBuildTag;
         app_.saveSettings();
         mss::diag::note("whats-new: shown for build " + std::string(kBuildTag));
+        // A file, not a log line: the CI counts this, and a check that reads the
+        // wrong sink passes on zero and proves nothing.
+        QFile marker(app_.paths().logDir + "/whats-new.txt");
+        if (marker.open(QIODevice::Append | QIODevice::Text)) {
+            marker.write(QString::fromStdString(std::string(kBuildTag) + "\n").toUtf8());
+            marker.close();
+        }
         app_.toast(app_.text("whatsNewTitle"), app_.text("whatsNewBody"), false);
     });
 }
@@ -785,55 +792,69 @@ void MainWindow::runEnhanceFpsProof(const QString& dir, const QString& videoPath
 // reopen in a costume.
 void MainWindow::runShaderSwapProof(const QString& dir, const QString& videoPath) {
     QDir().mkpath(dir);
+    // The proof writes its own file. Notes that go only to the diagnostic log did
+    // not arrive - the log the CI reads is the engine's, not the app's notes - and
+    // a proof that exists only where nobody reads it is not a proof.
+    const auto note = [dir](const std::string& line) {
+        mss::diag::note("swap-proof: " + line);
+        QFile file(dir + "/swap.txt");
+        if (file.open(QIODevice::Append | QIODevice::Text)) {
+            file.write(QString::fromStdString(line + "\n").toUtf8());
+            file.close();
+        }
+    };
     if (videoPath.isEmpty()) {
         mss::diag::note("swap-proof: no video given");
         QCoreApplication::exit(2);
         return;
     }
     openPath(videoPath);
-    QTimer::singleShot(2500, this, [this] {
+    // A known starting point: the frame-rate proof leaves its last mode behind, so
+    // without this the swap direction and the gate test change from run to run.
+    app_.settings().shaderMode = "off";
+    app_.saveSettings();
+    QTimer::singleShot(2500, this, [this, note] {
         if (!player_) return;
         player_->seekTo(0.0);
         if (!player_->isPlaying()) player_->togglePlayPause();
-        mss::diag::note("swap-proof: playing at " + std::to_string(player_->positionSeconds()) + " mode " +
-                        app_.settings().shaderMode);
+        player_->applyShaders("off");
+        note("playing at " + std::to_string(player_->positionSeconds()) + " mode " + app_.settings().shaderMode);
     });
     QTimer::singleShot(3200, this, [this, dir] {
         if (!player_) return;
         const bool saved = grab().save(dir + "/swap-before.png");
-        mss::diag::note(std::string("swap-proof: before ") + std::to_string(saved ? 1 : 0) + " position " +
-                        std::to_string(player_->positionSeconds()));
+        note(std::string("before ") + std::to_string(saved ? 1 : 0) + " position " +
+             std::to_string(player_->positionSeconds()) + " glsl-shaders '" +
+             app_.engine().readProperty("glsl-shaders") + "'");
     });
     QTimer::singleShot(3600, this, [this] {
         if (!player_) return;
-        mss::diag::note("swap-proof: pressing the enhancement button at " +
-                        std::to_string(player_->positionSeconds()));
+        note("pressing the enhancement button at " + std::to_string(player_->positionSeconds()));
         player_->pressEnhancementForProof();
     });
     QTimer::singleShot(5000, this, [this, dir] {
         const bool saved = grab().save(dir + "/swap-countdown.png");
-        mss::diag::note(std::string("swap-proof: countdown ") + std::to_string(saved ? 1 : 0) + " visible " +
-                        std::to_string(player_ && player_->enhancementCountdownVisible() ? 1 : 0) + " position " +
-                        std::to_string(player_ ? player_->positionSeconds() : -1.0));
+        note(std::string("countdown ") + std::to_string(saved ? 1 : 0) + " visible " +
+             std::to_string(player_ && player_->enhancementCountdownVisible() ? 1 : 0) + " position " +
+             std::to_string(player_ ? player_->positionSeconds() : -1.0));
     });
     QTimer::singleShot(15500, this, [this, dir] {
         const bool saved = grab().save(dir + "/swap-after.png");
         const std::string shaders = app_.engine().readProperty("glsl-shaders");
-        mss::diag::note(std::string("swap-proof: after ") + std::to_string(saved ? 1 : 0) + " position " +
-                        std::to_string(player_ ? player_->positionSeconds() : -1.0) + " mode " +
-                        app_.settings().shaderMode + " glsl-shaders '" + shaders + "'");
+        note(std::string("after ") + std::to_string(saved ? 1 : 0) + " position " +
+             std::to_string(player_ ? player_->positionSeconds() : -1.0) + " mode " +
+             app_.settings().shaderMode + " glsl-shaders '" + shaders + "'");
     });
     // The gate: shrink the window below the source width and the chain must stop by
     // itself, because at that size it would invent pixels and throw them away. A
     // chain that keeps running here is costing frames for nothing.
     QTimer::singleShot(16500, this, [this, dir] {
         resize(600, 420);
-        mss::diag::note("swap-proof: window shrunk below the source width");
-        QTimer::singleShot(1500, this, [this, dir] {
+        note("window shrunk below the source width");
+        QTimer::singleShot(1500, this, [this, dir, note] {
             const bool saved = grab().save(dir + "/swap-gated.png");
             const std::string shaders = app_.engine().readProperty("glsl-shaders");
-            mss::diag::note(std::string("swap-proof: gated ") + std::to_string(saved ? 1 : 0) + " glsl-shaders '" +
-                            shaders + "'");
+            note(std::string("gated ") + std::to_string(saved ? 1 : 0) + " glsl-shaders '" + shaders + "'");
             QCoreApplication::exit(0);
         });
     });

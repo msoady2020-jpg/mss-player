@@ -169,6 +169,10 @@ jobs:
           Copy-Item (Join-Path $dist "logs\*") "dist/smoke/" -Force -ErrorAction SilentlyContinue
           Copy-Item $resultFile "dist/smoke/summary.txt" -Force
 
+      - name: Gates - proofs that write files, checks that can fail, tests that set their state
+        shell: pwsh
+        run: python tools/gates.py
+
       - name: Capture screenshots of the running app
         shell: pwsh
         run: |
@@ -530,8 +534,13 @@ jobs:
           # The screenshot step already launched this build once. Two more launches
           # of the SAME build must add nothing: a line that says "new in this
           # build" on every start is worse than no line at all.
+          # The app writes a marker file when it shows the line. Counting the log
+          # never worked: the note went to a sink the artifact did not carry, so a
+          # count of zero passed as success. A check that cannot fail is not a check,
+          # so a zero here is a failure and is reported as one.
+          $marker = Join-Path $dist "logs/whats-new.txt"
           $before = 0
-          if (Test-Path $log) { $before = (Select-String -Path $log -Pattern "whats-new: shown" -AllMatches).Count }
+          if (Test-Path $marker) { $before = (Get-Content $marker | Where-Object { $_ -ne "" }).Count }
           foreach ($run in 1, 2) {
             $dir = Join-Path $PWD "shots/relaunch$run"
             New-Item -ItemType Directory -Force -Path $dir | Out-Null
@@ -541,13 +550,16 @@ jobs:
             Remove-Item env:QT_OPENGL -ErrorAction SilentlyContinue
           }
           $after = 0
-          if (Test-Path $log) { $after = (Select-String -Path $log -Pattern "whats-new: shown" -AllMatches).Count }
+          if (Test-Path $marker) { $after = (Get-Content $marker | Where-Object { $_ -ne "" }).Count }
           $line = "whats-new shown before relaunch: $before, after two more launches of the same build: $after"
           Set-Content -Path "dist/screens/whats-new-count.txt" -Value $line -Encoding ASCII
           Write-Host $line
-          Set-Content -Path "dist/screens/whats-new-count.txt" -Value $line -Encoding ASCII
-          if ($after -ne $before) {
+          if ($before -lt 1) {
+            Write-Host "::warning::the what-is-new line never showed in any launch - a zero before and a zero after proves nothing"
+          } elseif ($after -ne $before) {
             Write-Host "::warning::the what-is-new line repeated on a relaunch of the same build"
+          } else {
+            Write-Host "what-is-new: shown once and stayed quiet on two relaunches"
           }
           exit 0
 
