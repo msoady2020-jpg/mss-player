@@ -699,6 +699,57 @@ QWidget* PlayerPage::buildPicturePanel() {
     addKnob(app_.text("gamma"), -100, 100, effects.gamma.value, effects.gamma.enabled,
             [this](double v, bool on) { app_.settings().effects.gamma = {on, v}; applyPicture(); });
 
+    // Zoom with a tap, not only with chords: the factor sits here with a minus
+    // and a plus, the fit cycle is four words rather than a letter, and the pan
+    // arrows only exist while the picture is zoomed in.
+    auto* zoomRow = new QHBoxLayout();
+    auto* zoomTitle = new QLabel(app_.text("zoom"), page);
+    zoomTitle->setFont(Theme::instance().uiFont(11));
+    zoomRow->addWidget(zoomTitle);
+    zoomRow->addStretch(1);
+    auto* zoomOut = new Btn(QStringLiteral("−"), Btn::Bare, page);
+    zoomOut->setFixedWidth(38);
+    connect(zoomOut, &QPushButton::clicked, this, [this] { nudgeZoom(-0.1); });
+    zoomRow->addWidget(zoomOut);
+    zoomLabel_ = new QLabel(page);
+    zoomLabel_->setFont(Theme::instance().monoFont(11));
+    zoomLabel_->setAlignment(Qt::AlignCenter);
+    zoomLabel_->setFixedWidth(64);
+    zoomRow->addWidget(zoomLabel_);
+    auto* zoomIn = new Btn(QStringLiteral("+"), Btn::Bare, page);
+    zoomIn->setFixedWidth(38);
+    connect(zoomIn, &QPushButton::clicked, this, [this] { nudgeZoom(0.1); });
+    zoomRow->addWidget(zoomIn);
+    layout->addLayout(zoomRow);
+
+    auto* fitRow = new QHBoxLayout();
+    fitRow->setSpacing(4);
+    for (const auto& entry : {std::make_pair(QStringLiteral("fitScreen"), FitMode::Contain),
+                              std::make_pair(QStringLiteral("fillScreen"), FitMode::Cover),
+                              std::make_pair(QStringLiteral("stretch"), FitMode::Stretch),
+                              std::make_pair(QStringLiteral("original"), FitMode::Original)}) {
+        auto* button = new Btn(app_.text(entry.first), Btn::Bare, page);
+        const FitMode mode = entry.second;
+        connect(button, &QPushButton::clicked, this, [this, mode] { setFitFromPanel(mode); });
+        fitRow->addWidget(button);
+    }
+    layout->addLayout(fitRow);
+
+    panRow_ = new QWidget(page);
+    auto* panLayout = new QHBoxLayout(panRow_);
+    panLayout->setContentsMargins(0, 0, 0, 0);
+    panLayout->setSpacing(4);
+    for (const auto& entry : {std::make_pair(QStringLiteral("←"), QPointF(-0.1, 0.0)),
+                              std::make_pair(QStringLiteral("→"), QPointF(0.1, 0.0)),
+                              std::make_pair(QStringLiteral("↑"), QPointF(0.0, 0.1)),
+                              std::make_pair(QStringLiteral("↓"), QPointF(0.0, -0.1))}) {
+        auto* button = new Btn(entry.first, Btn::Bare, panRow_);
+        const QPointF step = entry.second;
+        connect(button, &QPushButton::clicked, this, [this, step] { panBy(step.x(), step.y()); });
+        panLayout->addWidget(button);
+    }
+    layout->addWidget(panRow_);
+
     layout->addStretch(1);
     auto* adaptive = new QLabel(page);
     adaptive->setWordWrap(true);
@@ -706,6 +757,7 @@ QWidget* PlayerPage::buildPicturePanel() {
     adaptive->setStyleSheet(QStringLiteral("color:%1;").arg(Theme::hex(Theme::instance().colors().mut2)));
     adaptive->setText(app_.text("autoPictureNote"));
     layout->addWidget(adaptive);
+    updateZoomControls();
     return page;
 }
 
@@ -1955,12 +2007,25 @@ void PlayerPage::setZoom(double factor) {
     }
     app_.engine().setFitMode(app_.settings().fit, clamped);
     app_.engine().setVideoPan(panX_, panY_);
+    updateZoomControls();
     queuePerFileSave();
     pokeHud();
     emit toastRequested(app_.text("zoom"), QStringLiteral("%1×").arg(QString::number(clamped, 'f', 2)), false);
 }
 
 void PlayerPage::nudgeZoom(double delta) { setZoom(app_.settings().zoom + delta); }
+
+void PlayerPage::setFitFromPanel(FitMode mode) {
+    app_.settings().fit = mode;
+    app_.engine().setFitMode(mode, app_.settings().zoom);
+    queuePerFileSave();
+    pokeHud();
+}
+
+void PlayerPage::updateZoomControls() {
+    if (zoomLabel_) zoomLabel_->setText(QStringLiteral("%1×").arg(QString::number(app_.settings().zoom, 'f', 2)));
+    if (panRow_) panRow_->setVisible(app_.settings().zoom > 1.01);
+}
 
 void PlayerPage::cycleFit() {
     // Half of what he calls zoom is a file that is not filling his screen, so the

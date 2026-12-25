@@ -79,6 +79,8 @@ public:
     void cycleFit();
     void panBy(double dx, double dy);
     void resetView();
+    void setFitFromPanel(FitMode mode);
+    void updateZoomControls();
     // Intro skip that learns: a chapter when the file has one that reads like
     // an opening, his own remembered skip otherwise, and nothing at all when
     // neither exists - a fixed ninety seconds would fire on films too.
@@ -151,6 +153,8 @@ public:
     bool introFromChapter_ = false;
     double panX_ = 0.0;
     double panY_ = 0.0;
+    QLabel* zoomLabel_ = nullptr;
+    QWidget* panRow_ = nullptr;
     int enhanceCountdownLeft_ = 0;
     std::string enhancePendingMode_;
     void startEnhancementCountdown(const std::string& mode);
