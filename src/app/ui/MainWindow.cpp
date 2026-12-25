@@ -786,13 +786,17 @@ void MainWindow::runAvsyncProof(const QString& dir, const QString& videoPath, in
         const long long dropped = state->droppedStart < 0 ? 0 : state->droppedEnd - state->droppedStart;
         const long long voDrop = state->voDropStart < 0 ? 0 : state->voDropEnd - state->voDropStart;
         const double mean = state->counted > 0 ? state->sum / state->counted : 0.0;
-        const bool fallback = state->counted == 0 && state->audioGapSamples > 0;
-        if (fallback) {
+        if (state->counted == 0) {
+            // No avsync samples is not a clean result. Say what could not be read,
+            // and fall back to the gap between the two clocks it is made of.
+            const QString gap = state->audioGapSamples > 0
+                                    ? QStringLiteral("audio_gap_max_ms=%1").arg(state->audioGapMax, 0, 'f', 1)
+                                    : QStringLiteral("audio_gap=unreadable");
             state->summary << QStringLiteral(
-                                  "enhancement=%1 avsync=unreadable audio_gap_max_ms=%2 "
+                                  "enhancement=%1 avsync=unreadable %2 "
                                   "mistimed=%3 decoder_dropped=%4 vo_dropped=%5 video_sync=%6 samples=%7")
                                   .arg(name)
-                                  .arg(state->audioGapMax, 0, 'f', 1)
+                                  .arg(gap)
                                   .arg(static_cast<double>(mistimed), 0, 'f', 0)
                                   .arg(static_cast<double>(dropped), 0, 'f', 0)
                                   .arg(static_cast<double>(voDrop), 0, 'f', 0)
