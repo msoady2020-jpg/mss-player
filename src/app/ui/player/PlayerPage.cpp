@@ -199,6 +199,17 @@ PlayerPage::PlayerPage(app::Application& app, QWidget* parent) : QWidget(parent)
     setMouseTracking(true);
     setFocusPolicy(Qt::StrongFocus);
 
+    // The settings switch is in another page, so nothing tells the player that it
+    // changed. Poll the one setting that has to take effect immediately: a switch
+    // that only works after the next file opens is the silent-nothing failure in
+    // a different costume.
+    shaderWatch_ = new QTimer(this);
+    shaderWatch_->setInterval(1500);
+    connect(shaderWatch_, &QTimer::timeout, this, [this] {
+        if (!currentPath_.isEmpty()) applyShaders();
+    });
+    shaderWatch_->start();
+
     bridge_ = new EngineBridge(this);
     app_.engine().setObserver(bridge_);
 

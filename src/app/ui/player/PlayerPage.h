@@ -97,6 +97,7 @@ public:
     bool shaderActive_ = false;
     bool shaderCleared_ = false;
     QTimer* shaderFpsTimer_ = nullptr;
+    QTimer* shaderWatch_ = nullptr;
     int shaderFpsTicks_ = 0;
     double shaderFpsSum_ = 0.0;
     int shaderFpsSamples_ = 0;
