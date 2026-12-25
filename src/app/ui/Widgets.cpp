@@ -1,6 +1,7 @@
 #include "ui/Widgets.h"
 
 #include <QEnterEvent>
+#include <QEvent>
 #include <QFontMetrics>
 #include <QHBoxLayout>
 #include <QLabel>
@@ -336,61 +337,118 @@ void PosterCard::leaveEvent(QEvent*) {
 
 // ------------------------------------------------------------------ ToastHost
 ToastHost::ToastHost(QWidget* parent) : QWidget(parent) {
-    setAttribute(Qt::WA_TransparentForMouseEvents, false);
+    // A toast never eats a tap. It sits over the picture, and the man watching
+    // presses the picture: a strip that swallowed the press would be a control
+    // that stopped working while a message was up.
+    setAttribute(Qt::WA_TransparentForMouseEvents, true);
     setAttribute(Qt::WA_NoSystemBackground, true);
     layout_ = new QVBoxLayout(this);
     layout_->setContentsMargins(0, 0, 0, 0);
     layout_->setSpacing(8);
     layout_->addStretch(1);
+    if (parent) parent->installEventFilter(this);
 }
 
+namespace {
+// The control bar is 108 px tall at the bottom of the player page, so the stack
+// sits just above it. A toast in the middle of the picture covers the film, and
+// covering the film is the one thing a toast must never do.
+constexpr int kToastBarGap = 120;
+constexpr int kToastMaxWidth = 420;
+constexpr int kToastMinWidth = 240;
+}  // namespace
+
 void ToastHost::showToast(const QString& title, const QString& body, bool warning, int timeoutMs) {
+    // An empty message draws no card at all. A card with no text in it collapses
+    // to a black rectangle, and three of those over a playing film look like a
+    // fault in the video rather than a message.
+    if (title.isEmpty() && body.isEmpty()) return;
+    const QColor accent = warning ? theme().colors().danger : theme().colors().amber;
+
+    // The same title is the same message. Zoom, night mode and the sleep timer
+    // are tapped repeatedly, and each tap used to leave its own card behind.
+    for (auto& item : items_) {
+        if (item.title != title) continue;
+        if (item.titleLabel) {
+            item.titleLabel->setText(title);
+            item.titleLabel->setStyleSheet(QStringLiteral("color:%1;").arg(Theme::hex(accent)));
+        }
+        if (item.bodyLabel) {
+            item.bodyLabel->setText(body);
+            item.bodyLabel->setVisible(!body.isEmpty());
+        }
+        if (item.widget) {
+            item.widget->setStyleSheet(QStringLiteral("QFrame#Card { border: 1px solid %1; border-radius: 6px;"
+                                                      " background: %2; }")
+                                           .arg(Theme::hex(accent), Theme::hex(theme().colors().panel)));
+        }
+        if (item.timer) item.timer->start(timeoutMs);
+        raise();
+        QWidget::show();
+        relayout();
+        return;
+    }
+
     auto* card = new QFrame(this);
     card->setObjectName(QStringLiteral("Card"));
-    card->setStyleSheet(QStringLiteral("QFrame#Card { border-color: %1; background: %2; }")
-                            .arg(Theme::hex(warning ? theme().colors().danger : theme().colors().amber),
-                                 Theme::rgba(theme().colors().panel, 0.97)));
+    // Solid, not translucent: over a bright frame a see-through card reads as a
+    // black slab with nothing written on it.
+    card->setStyleSheet(QStringLiteral("QFrame#Card { border: 1px solid %1; border-radius: 6px; background: %2; }")
+                            .arg(Theme::hex(accent), Theme::hex(theme().colors().panel)));
+    card->setMinimumWidth(kToastMinWidth);
     auto* cardLayout = new QVBoxLayout(card);
     cardLayout->setContentsMargins(14, 10, 14, 10);
+    cardLayout->setSpacing(4);
     auto* titleLabel = new QLabel(title, card);
     titleLabel->setFont(theme().uiFont(12, QFont::DemiBold));
-    titleLabel->setStyleSheet(QStringLiteral("color:%1;")
-                                  .arg(Theme::hex(warning ? theme().colors().danger : theme().colors().amber)));
+    titleLabel->setStyleSheet(QStringLiteral("color:%1;").arg(Theme::hex(accent)));
+    titleLabel->setWordWrap(true);
     cardLayout->addWidget(titleLabel);
-    if (!body.isEmpty()) {
-        auto* bodyLabel = new QLabel(body, card);
-        bodyLabel->setFont(theme().monoFont(10));
-        bodyLabel->setStyleSheet(QStringLiteral("color:%1;").arg(Theme::hex(theme().colors().mut)));
-        bodyLabel->setWordWrap(true);
-        cardLayout->addWidget(bodyLabel);
-    }
-    layout_->insertWidget(layout_->count() - 1, card, 0, Qt::AlignHCenter);
-    items_.append({card});
-    setFixedWidth(std::min(420, parentWidget() ? parentWidget()->width() - 40 : 420));
+    auto* bodyLabel = new QLabel(body, card);
+    bodyLabel->setFont(theme().monoFont(10));
+    bodyLabel->setStyleSheet(QStringLiteral("color:%1;").arg(Theme::hex(theme().colors().mut)));
+    bodyLabel->setWordWrap(true);
+    bodyLabel->setVisible(!body.isEmpty());
+    cardLayout->addWidget(bodyLabel);
 
-    QTimer::singleShot(timeoutMs, card, [this, card] {
-        card->deleteLater();
-        for (int i = 0; i < items_.size(); ++i) {
-            if (items_[i].widget == card) {
-                items_.removeAt(i);
-                break;
-            }
-        }
-    });
+    layout_->insertWidget(layout_->count() - 1, card, 0, Qt::AlignHCenter);
+    auto* timer = new QTimer(card);
+    timer->setSingleShot(true);
+    connect(timer, &QTimer::timeout, this, [this, card] { removeItem(card); });
+    timer->start(timeoutMs);
+    items_.append(Item{card, titleLabel, bodyLabel, timer, title});
     raise();
     QWidget::show();
     relayout();
 }
 
+void ToastHost::removeItem(QWidget* card) {
+    for (int i = 0; i < items_.size(); ++i) {
+        if (items_[i].widget != card) continue;
+        items_.removeAt(i);
+        break;
+    }
+    if (card) card->deleteLater();
+    relayout();
+}
+
 void ToastHost::resizeEvent(QResizeEvent*) { relayout(); }
 
+bool ToastHost::eventFilter(QObject* watched, QEvent* event) {
+    if (watched == parentWidget() && event->type() == QEvent::Resize) relayout();
+    return QWidget::eventFilter(watched, event);
+}
+
 void ToastHost::relayout() {
-    if (parentWidget()) {
-        const int width = std::min(420, parentWidget()->width() - 40);
-        setFixedWidth(width);
-        move((parentWidget()->width() - width) / 2, 48);
-        setFixedHeight(std::max(80, sizeHint().height()));
-    }
+    if (!parentWidget()) return;
+    const int width = std::min(kToastMaxWidth, std::max(kToastMinWidth, parentWidget()->width() - 40));
+    setFixedWidth(width);
+    // The host is a strip at the bottom, above the bar, and it grows upward with
+    // the cards in it: the newest card is the one nearest the bar.
+    const int wanted = layout_->sizeHint().height();
+    const int height = std::max(0, std::min(wanted, parentWidget()->height() - kToastBarGap - 20));
+    setFixedHeight(height);
+    move((parentWidget()->width() - width) / 2, parentWidget()->height() - kToastBarGap - height);
 }
 
 }  // namespace mss::ui

@@ -13,6 +13,7 @@
 class QFileDialog;
 
 class QLabel;
+class QTimer;
 class QSlider;
 class QVBoxLayout;
 
@@ -149,11 +150,22 @@ public:
 
 protected:
     void resizeEvent(QResizeEvent* event) override;
+    // The host is not in a layout, so the window resizing does not move it: it
+    // follows the parent itself, or a toast stays where the old window ended.
+    bool eventFilter(QObject* watched, QEvent* event) override;
 
 private:
+    // One card per message title. A tap that repeats - three taps on +, two
+    // folders in a row - updates the card that is already there instead of
+    // stacking a new one over the picture.
     struct Item {
         QWidget* widget = nullptr;
+        QLabel* titleLabel = nullptr;
+        QLabel* bodyLabel = nullptr;
+        QTimer* timer = nullptr;
+        QString title;
     };
+    void removeItem(QWidget* card);
     void relayout();
     QVBoxLayout* layout_ = nullptr;
     QList<Item> items_;
