@@ -6,10 +6,11 @@ namespace mss::media {
 
 // Automatic picture enhancement: a low-resolution file is sharpened without the
 // user having to know what a filter is, a good file is left alone so it keeps the
-// GPU to itself. The chain is the filter chain and the scaler. The Anime4K shader
-// mode is gone: it needed three files to sit next to the exe, and a mode whose
-// availability depends on something the user has to have put there is a switch
-// that silently does nothing - which is the bug this whole feature started as.
+// GPU to itself. This decision covers the filter chain and the scaler only. The
+// shader modes (off / light / anime / live) are a separate switch, set from the
+// player bar or from Settings, and their sources are compiled into the executable
+// rather than shipped as files beside it - so a mode that cannot run is not a
+// switch that silently does nothing, which is the bug this feature started as.
 enum class AutoUpscaleMode { Auto = 0, Always, Off };
 
 // What the machine can afford, decided once when the app starts from what the

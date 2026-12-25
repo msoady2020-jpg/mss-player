@@ -1,12 +1,10 @@
 # MSS Player
 
-A native Windows video player in C++20 with Qt 6 and libmpv. Fully offline: no account, no telemetry, no ads, and nothing about your viewing leaves the machine.
+A native Windows video player in C++20 with Qt 6 and libmpv, with FFmpeg for probing and thumbnails and SQLite for the library. Fully offline: no account, no telemetry, no ads, and nothing about your viewing leaves the machine. The interface is Arabic and English with real right-to-left layout, and the app is built to stay light enough for a weak laptop.
 
-What makes it different from the players it is measured against is one idea: **the quality enhancement is a switch you press while the video is playing.** A ten-second countdown runs over the picture you are watching, then the filter chain changes under it - no closing the file, no seeking, no reload. The app also measures its own frame rate after the switch and tells you, in Arabic or English, when a mode is too heavy for your machine, going back to the one that was keeping up.
+## The one idea
 
-## The enhancement, as it is
-
-Four modes, chosen from a button in the player bar that always names the mode it is in:
+**The quality enhancement is a switch you press while the video is playing.** A ten-second countdown runs over the picture you are watching, then the filter chain changes under it: no closing the file, no seeking, no reload. The app then measures the frame rate it is actually producing and tells you, in Arabic or English, when a mode is too heavy for your machine, going back to the one that was keeping up.
 
 | Mode | What it does | Honest cost |
 | --- | --- | --- |
@@ -20,26 +18,92 @@ Two rules keep it honest:
 - **It only runs when the picture is bigger than the file.** At a window no wider than the source the chain would invent pixels and throw them away, so it is held off and says so in the log rather than on screen.
 - **It debands first.** The deband pass runs ahead of the shaders, because gradients are what make a compressed episode look cheap and a shader would otherwise sharpen the bands into patterns. It is applied to the picture, not written into your settings, so turning the chain off restores exactly what you had.
 
-## Everything else
+The shader sources are compiled into the executable, so a bare exe has the feature with nothing to install beside it.
 
-- **Playback**: play/pause, speed, frame stepping, A-B loop, chapters with marks on the seek bar, jump ladder (10 s, 30 s, 1 min, 5 min), screenshots, theatre and mini modes.
-- **Subtitles**: two tracks at once, timing offset on H and G with the number on screen, SRT/VTT/ASS/SSA/SubViewer, Windows-1256 Arabic files, RTL shaping, per-cue ASS styling.
-- **Series**: continue watching, resume from where you stopped, a next-episode prompt in the last ten seconds, and an intro skip that learns one window per series folder - from a chapter named like an opening when the file has one, otherwise from your own skip.
-- **Picture**: zoom on the picture with a minus and a plus (or Ctrl with the wheel), pan on Alt with the arrows, and a fit / fill / stretch / original cycle, all with one key back to normal.
-- **Discovery**: a quick panel over the picture for the things you change mid-episode, and a shortcut list grouped by playback, seeking, subtitles, audio and picture.
-- **Library**: folder scanning, film/series recognition, posters, watch history, per-file settings and playlists in SQLite.
-- **Interface**: Arabic and English with real RTL layout, quick panel over the picture, thumbnail previews on the seek bar.
+## Watching
+
+- Play, pause, stop, speed from 0.5x to 2.0x, single-frame stepping, A-B loop.
+- Chapters read from the file and drawn on the seek bar; PgUp and PgDn to skip them.
+- A jump ladder: 10 s on the arrows, a minute with Shift, five minutes with Ctrl.
+- Theatre mode, mini player, fullscreen, always on top, and a sleep timer that stops playback, sleeps the computer or shuts it down when it runs out.
+- Thumbnail previews on the seek bar.
+
+## Picture
+
+- The four enhancement modes above, from a button in the player bar that always names the mode it is in, or from Settings.
+- Automatic picture: a soft file gets sharpened, a good file is left alone. Deband and denoise are added only on a machine the probe says can carry them.
+- Manual knobs in the quick panel: sharpen, denoise, deband, brightness, contrast, saturation, gamma.
+- Zoom on the picture with a minus and a plus (or Ctrl with the wheel), pan on Alt with the arrows, a fit / fill / stretch / original cycle, and one key back to normal.
+- Tone mapping for HDR sources, chosen from five modes (auto, BT.2390, Mobius, Reinhard, clip). The probe detects HDR10, HLG and Dolby Vision and the quality passport reports which one a file is.
+- A before/after wipe that pauses, captures the same frame with the picture stages on and off, then restores both the picture and the play state.
+
+## Sound
+
+- Volume from 0 to 150%, with a limiter above 100% and a warning when the signal can clip.
+- Night mode: lifts dialogue, cuts the low end and tames peaks, in one switch.
+- Volume boost: dynamic normalization that raises quiet files and leaves loud ones alone.
+- Audio track choice, audio delay, and passthrough for a receiver.
+- A live spectrum analyzer in the audio panel.
+
+**What the sound section does not have yet:** the engine already builds a 10-band equalizer, bass and treble shelves and a dialogue lift, all unit-tested, and all of them can be set only by editing the settings file. There is no panel that sets them. That panel is the next sound work, and it is a UI job, not a DSP job.
+
+## Subtitles
+
+- Two subtitle tracks at once.
+- Timing offset on H and G, with the number on screen, plus size, position and delay in the subtitles panel.
+- SRT, VTT, ASS and SSA, SubViewer, and Windows-1256 Arabic files, with RTL shaping.
+- Per-cue ASS styling, and sidecar files next to the video picked up automatically.
+
+## Series
+
+- Continue watching and resume from where you stopped.
+- A next-episode prompt in the last ten seconds, cancelled by one tap.
+- An intro skip that learns one window per series folder: from a chapter named like an opening when the file has one, otherwise from your own skip. A learned window is offered once, and kept for the series only if you take it.
+
+## Library
+
+- Folder scanning and folder watching, film and series recognition, posters, watch history.
+- Search and sort, favorites, playlists, bookmarks.
+- Per-file volume and speed remembered, so a quiet film stays loud next time.
+- Browsing a DLNA server on the local network.
+- A quality passport per file: what the file is, whether the machine can play it, and what to expect, written to a text file you can read.
+
+## Tools
+
+A Toolbox page, each job one ffmpeg command with a progress bar, cancel and a log:
+
+- Convert a file to another format: H.264 video and AAC audio in the container you pick.
+- Extract the audio track to MP3 or FLAC.
+- Extract frames, one every five seconds.
+- Build a contact sheet: a grid of stills from the file.
+- Fix a subtitle file: re-encode it and shift its timing.
+- Check a file's integrity by decoding it end to end.
+- Batch rename with a preview of every old and new name before anything moves.
+
+## Phone remote
+
+An optional local web page with a PIN, off by default, so a phone on the same network can control playback.
+
+## Interface
+
+- Arabic and English, with real RTL layout rather than a translated menu.
+- High contrast mode, and a Graphite Black / Amber Gold palette throughout.
+- A shortcut list in the app, grouped by playback, seeking, subtitles, audio and picture.
+
+**Not wired yet:** Settings has an interface profile switch (Simple, Advanced, Studio). It is stored and nothing reads it, so it changes nothing on screen.
 
 ## What it deliberately does not do
 
-No skins, no 3D, no DVD or Blu-ray menus, no recording, no equaliser, no accounts, no telemetry, no ads. Every one of those exists in a player this one is compared to, and every one of them makes a player heavier without making it better at watching.
+No skins, no 3D, no DVD or Blu-ray menus, no recording, no accounts, no telemetry, no ads. Every one of those exists in a player this one is compared to, and every one of them makes a player heavier without making it better at watching.
 
 ## Limits, said plainly
 
 - **The enhancement is limited by your GPU.** The build machine has no GPU that runs the shaders, so performance numbers from CI mean nothing about yours. The number that matters is the one the app measures on your machine, which is why the self-check exists.
 - **The intro skip learns one window per folder.** A series that changes its opening mid-season gets one wrong offer, which you can ignore; the offer then stops for that series.
 - **The CI builds on a software renderer** (llvmpipe), so a chain that runs there proves it compiles, not what it costs.
-- Anything marked "code only" in [docs/STATUS.md](docs/STATUS.md) has not been photographed or measured in a run yet, and is listed there rather than claimed here.
+- **No HDR file is played in CI.** Tone mapping is wired to mpv and its modes are selectable, but no proof run has played an HDR source.
+- **No proof run uses a real GPU**, so hardware decoding is reported by the self-test, not asserted by it.
+- Anything in [docs/STATUS.md](docs/STATUS.md) marked as not proven has not been photographed or measured in a run, and is listed there rather than claimed here.
 
 ## Build (Windows)
 
@@ -53,7 +117,7 @@ cmake --build build --config Release --parallel
 ctest --test-dir build -C Release --output-on-failure
 ```
 
-The build needs **Qt 6.2+ (Widgets, OpenGLWidgets, Svg)**, **libmpv** (client and render headers plus the import library) and, at runtime, **mpv-2.dll** next to the executable. FFmpeg's `ffmpeg.exe` is used for metadata, thumbnails and scene detection; the portable package copies them beside the app.
+The build needs **Qt 6.2+ (Widgets, OpenGLWidgets, Svg)**, **libmpv** (client and render headers plus the import library) and, at runtime, **mpv-2.dll** next to the executable. FFmpeg's `ffmpeg.exe` is used for metadata, thumbnails, scene detection and every Toolbox job; the portable package copies it beside the app.
 
 ## Build without Qt (core only)
 
@@ -63,11 +127,13 @@ cmake --build build -j8
 ctest --test-dir build --output-on-failure
 ```
 
-This builds and runs everything that does not need Qt: JSON, settings, subtitle parsing and shaping, the organizer, SQLite library, adaptive engine, hardware decode policy, the ffprobe/ffmpeg helpers and the playback model.
+This builds and runs everything that does not need Qt: JSON, settings, subtitle parsing and shaping, the organizer, the SQLite library, the adaptive engine, hardware decode policy, the ffprobe/ffmpeg helpers, the audio filter chain and the playback model.
 
 ## CI
 
-`.github/workflows/windows.yml` builds on `windows-latest`, runs the 184 unit tests, then proves behaviour by running the app: screenshots of every page in both languages, an enhancement before/after pair with a PSNR number, a live chain swap with the playback position logged at every step, a gate check with the window shrunk below the source, a frame-rate pass over all four modes, and a relaunch check that the "what is new" line appears once per build. Artifacts land on the `ci-artifacts` branch; failures land on `ci-failure` with the build log.
+`.github/workflows/windows.yml` builds on `windows-latest`, runs the 184 unit tests, then runs the app itself and keeps what it produced: screenshots of every page in both languages, an enhancement before/after pair with a PSNR number, a live chain swap with the playback position at every step, a gate check that starts from a known mode and shrinks the window, a before/after comparison that reads back the frame index of both halves, a frame-rate pass over all four modes, an A/V drift measurement, a per-stage cost measurement, an icon and desktop-shortcut check, a playback self-test, and a relaunch check that the "what is new" line appears once per build. A green step is not the same as a proven claim: the artifacts are the evidence, and where an artifact is missing or reads zero the claim is not proven.
+
+Artifacts land on the `ci-artifacts` branch; failures land on `ci-failure` with the build log.
 
 ## Licences and third parties
 
@@ -82,16 +148,18 @@ The shader sources embedded in the executable carry their own licences, and thei
 
 ## بالعربي
 
-**MSS Player** مشغّل فيديو أصلي لويندوز، مبني بـ C++20 وQt 6 وlibmpv، ويعمل بالكامل دون اتصال: بلا حساب، بلا تتبّع، بلا إعلانات.
+**MSS Player** مشغّل فيديو أصلي لويندوز، مبني بـ C++20 وQt 6 وlibmpv، ويعمل بالكامل دون اتصال: بلا حساب، بلا تتبّع، بلا إعلانات. الواجهة عربي وإنجليزي باتجاه صحيح من اليمين لليسار، والبرنامج متعمّل إنه يفضل خفيف على الأجهزة الضعيفة.
 
-الفكرة التي تميّزه: **تحسين الجودة زرار بتدوسه والفيديو شغّال.** عدّاد عشر ثوانٍ بيظهر فوق الصورة اللي بتتفرج عليها، وبعدها سلسلة الفلاتر بتتغيّر تحتها - بدون ما تقفل الملف أو ترجّع للوراء. والبرنامج بيقيس معدّل الإطارات بنفسه بعد التغيير ويقولك بالعربي لما الوضع يكون تقيل على جهازك، ويرجع للوضع اللي كان ماشي.
+**الفكرة:** تحسين الجودة زرار بتدوسه والفيديو شغّال. عدّاد عشر ثوانٍ بيظهر فوق الصورة، وبعدها سلسلة الفلاتر بتتغيّر تحتها بدون ما تقفل الملف أو ترجّع للوراء، والبرنامج بيقيس معدّل الإطارات بنفسه ويقولك لما الوضع يكون تقيل على جهازك ويرجع للوضع اللي كان ماشي.
 
-أربع أوضاع: **مقفول** (التكبير الآمن وشوية حدة)، **خفيف** (مرحلة واحدة، للأجهزة الضعيفة)، **أنيمي** (سلسلة Anime4K)، و**أفلام ومسلسلات** (FSRCNNX، الأتقل، وبيخترع تفاصيل).
+أربع أوضاع: **مقفول**، **خفيف**، **أنيمي** (Anime4K)، و**أفلام ومسلسلات** (FSRCNNX، الأتقل). وبيشتغل بس لما الصورة تكون أكبر من الملف، وبيعمل معالجة التدرجات قبل التكبير.
 
-قاعدتان تحكمانه: بيشتغل بس لما الصورة تكون أكبر من الملف فعلاً، وبيعمل معالجة التدرجات (deband) قبل التكبير.
+فيه كمان: مكتبة ومسح مجلدات وبوسترات وسجل مشاهدة، ترجمات مزدوجة وتزامن بمفتاحين، مقدمة بتتعلّم وتخطّيها، الحلقة اللي بعدها، تكبير وتحريك وطرق ملء الشاشة، مؤقّت نوم، ريموت بالموبايل على نفس الشبكة، وصفحة **أدوات** بتعمل تحويل واستخراج صوت وإطارات وورقة مصغّرات وإصلاح ترجمات وفحص ملف وإعادة تسمية دفعة واحدة.
 
-**حدوده، بصراحة**: التحسين محدود بقوة كارت الشاشة، والتجارب الآلية بتتم على معالج رسومات برمجي فأرقامها مش مقياس لجهازك - الرقم الحقيقي هو اللي البرنامج بيقيسه عندك.
+**اللي لسه ناقص بصراحة:** المعادل الصوتي وتحسين الباس والتربل ووضوح الحوار موجودين في المحرك ومختبَرين، بس مفيش لوحة بتظبطهم من الواجهة لحد الآن - بيتظبطوا بتعديل ملف الإعدادات بس. ولوحة الصوت دي هي الشغل اللي بعده.
 
-ما بيعملهوش: مفيش سكينات، ولا 3D، ولا قوائم DVD، ولا تسجيل، ولا معادل صوتي.
+**ما بيعملهوش:** مفيش سكينات، ولا 3D، ولا قوائم DVD، ولا تسجيل.
 
-خطوات البناء في [docs/BUILD_WINDOWS.md](docs/BUILD_WINDOWS.md)، وحالة ما تم بناؤه واختباره فعلاً في [docs/STATUS.md](docs/STATUS.md).
+**حدوده:** التحسين محدود بقوة كارت الشاشة، والتجارب الآلية بتتم على معالج رسومات برمجي فأرقامها مش مقياس لجهازك، والـHDR متظبّط بس لسه ما اتجرّبش على ملف HDR حقيقي.
+
+خطوات البناء في [docs/BUILD_WINDOWS.md](docs/BUILD_WINDOWS.md)، وحالة كل ميزة بالتفصيل في [docs/STATUS.md](docs/STATUS.md).
