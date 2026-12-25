@@ -733,7 +733,9 @@ void MpvEngine::setPicture(const PictureSettings& picture) {
         impl_->setString("correct-downscaling", "yes");
         impl_->setString("linear-downscaling", "yes");
         impl_->setString("scale-antiring", "0.7");
-        logInfo("picture", "scaler requested 'ewa_lanczossharp' applied '" + impl_->getString("scale") + "'");
+        const std::string scaleBack = impl_->getString("scale");
+        logInfo("picture", "scaler requested 'ewa_lanczossharp' applied '" +
+                               (scaleBack.empty() ? std::string("(no read-back)") : scaleBack) + "'");
     }
     logInfo("picture", "eq brightness " + format(picture.brightness.enabled ? picture.brightness.value : 0.0) +
                            " contrast " + format(picture.contrast.enabled ? picture.contrast.value : 0.0) +

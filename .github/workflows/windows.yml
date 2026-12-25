@@ -512,7 +512,7 @@ jobs:
           # Did mpv accept the filter, or refuse it quietly?
           $log = Join-Path $dist "logs/mss-player.log"
           if (Test-Path $log) {
-            Select-String -Path $log -Pattern "vf requested|picture: eq" |
+            Select-String -Path $log -Pattern "vf requested|picture: eq|scaler requested" |
               ForEach-Object { $_.Line } | Set-Content -Path "dist/screens/enhance-vf.txt" -Encoding UTF8
             Get-Content "dist/screens/enhance-vf.txt" | Write-Host
           }
