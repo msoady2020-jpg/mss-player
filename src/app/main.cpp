@@ -164,6 +164,12 @@ int main(int argc, char** argv) {
     QCommandLineOption enhanceProof(QStringLiteral("enhance-proof"),
                                     QStringLiteral("Save a frame with the enhancement off and on, then exit"),
                                     QStringLiteral("dir"));
+    QCommandLineOption avsyncProof(QStringLiteral("avsync-proof"),
+                                   QStringLiteral("Log mpv's avsync and frame counters over a playback, then exit"),
+                                   QStringLiteral("dir"));
+    QCommandLineOption avsyncSeconds(QStringLiteral("avsync-seconds"),
+                                     QStringLiteral("Length of each avsync proof pass in seconds (default 120)"),
+                                     QStringLiteral("seconds"), QStringLiteral("120"));
     QCommandLineOption openDialog(QStringLiteral("open-dialog"),
                                   QStringLiteral("Show the real file picker and stay open (screenshot pass)"));
     QCommandLineOption renderCheck(QStringLiteral("render-check"),
@@ -191,6 +197,8 @@ int main(int argc, char** argv) {
     parser.addOption(dialogCheck);
     parser.addOption(shortcutCheck);
     parser.addOption(enhanceProof);
+    parser.addOption(avsyncProof);
+    parser.addOption(avsyncSeconds);
     parser.addOption(openDialog);
     parser.addOption(renderCheck);
     parser.addOption(workingDir);
@@ -338,6 +346,15 @@ int main(int argc, char** argv) {
     if (parser.isSet(enhanceProof)) {
         window.runEnhanceProof(parser.value(enhanceProof), parser.value(captureVideo));
         QTimer::singleShot(30000, &app, [&app] { app.exit(2); });
+    }
+
+    if (parser.isSet(avsyncProof)) {
+        int seconds = parser.value(avsyncSeconds).toInt();
+        if (seconds <= 0) seconds = 120;
+        window.runAvsyncProof(parser.value(avsyncProof), parser.value(captureVideo), seconds);
+        // Two passes plus the opening settle, with a minute of slack: a proof
+        // run that hangs must end itself rather than hang the job.
+        QTimer::singleShot((seconds * 2 + 60) * 1000, &app, [&app] { app.exit(2); });
     }
 
     if (parser.isSet(selfTest)) {

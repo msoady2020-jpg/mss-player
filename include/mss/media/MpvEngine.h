@@ -67,6 +67,14 @@ public:
     // open so a blank picture can be diagnosed from the log alone.
     [[nodiscard]] std::string describeVideoState() const;
 
+    // Raw mpv property reads. The A/V sync proof needs avsync, video-sync,
+    // mistimed-frame-count and decoder-frame-drop-count straight from mpv, not
+    // the app's own snapshot: a number that came from us proves nothing about
+    // the clock the picture is actually being shown against. Empty or NaN when
+    // the engine is not initialized or mpv does not know the property.
+    [[nodiscard]] std::string readProperty(const std::string& name) const;
+    [[nodiscard]] double readNumber(const std::string& name) const;
+
     // Raw mpv handle for the render-API video widget. Null when not initialized.
     [[nodiscard]] void* nativeHandle() const;
 

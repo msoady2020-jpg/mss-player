@@ -497,6 +497,67 @@ jobs:
           Stop-Transcript | Out-Null
           exit 0
 
+      - name: Measure A/V drift over a two-minute playback, enhancement off and on
+        continue-on-error: true
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = "Continue"
+          $dist = (Resolve-Path "dist/portable").Path
+          $exe = Join-Path $dist "mss-player.exe"
+          $shots = Join-Path $PWD "shots"
+          New-Item -ItemType Directory -Force -Path $shots, "dist/screens" | Out-Null
+          Start-Transcript -Path "dist/screens/step-avsync.txt" -Force | Out-Null
+
+          # Two minutes of video with an audio track: the clock has to run against
+          # something for avsync to mean anything.
+          $video = Join-Path $shots "avsync-360p.mp4"
+          & ffmpeg -hide_banner -loglevel error -y -f lavfi -i "testsrc2=size=640x360:rate=25:duration=130" `
+            -f lavfi -i "sine=frequency=440:duration=130" -c:v libx264 -preset ultrafast -crf 32 `
+            -pix_fmt yuv420p -c:a aac -shortest $video
+          Write-Host "avsync sample: $((Get-Item $video).Length) bytes"
+
+          $proof = Join-Path $shots "avsync"
+          New-Item -ItemType Directory -Force -Path $proof | Out-Null
+          $env:QT_OPENGL = "software"
+          $proc = Start-Process -FilePath $exe `
+            -ArgumentList "--avsync-proof", $proof, "--capture-video", $video, "--avsync-seconds", "120", "--software-gl" `
+            -WorkingDirectory $dist -PassThru
+          if (-not $proc.WaitForExit(420000)) {
+            Stop-Process -Id $proc.Id -Force -ErrorAction SilentlyContinue
+            Write-Host "::warning::the avsync proof run did not finish"
+          }
+          Remove-Item env:QT_OPENGL -ErrorAction SilentlyContinue
+
+          foreach ($name in @("avsync.txt", "avsync-off.csv", "avsync-on.csv")) {
+            $path = Join-Path $proof $name
+            if (Test-Path $path) {
+              Copy-Item $path "dist/screens/$name" -Force
+              Write-Host "saved $name ($((Get-Item $path).Length) bytes)"
+            } else {
+              Write-Host "::warning::$name was not written"
+            }
+          }
+
+          # The verdict, in numbers: if the enhancement is clean and switching it on
+          # makes the drift jump, the filter chain is the cause and it does not ship.
+          $report = Join-Path $proof "avsync.txt"
+          if (Test-Path $report) {
+            Get-Content $report | Write-Host
+            $off = 0.0; $on = 0.0
+            foreach ($line in Get-Content $report) {
+              if ($line -match "enhancement=off max_drift_ms=([0-9.]+)") { $off = [double]$Matches[1] }
+              if ($line -match "enhancement=on max_drift_ms=([0-9.]+)") { $on = [double]$Matches[1] }
+            }
+            $verdict = "off=$off ms on=$on ms"
+            if ($off -lt 40 -and $on -lt 40) { $verdict += " - under 40 ms both ways, below what an eye catches on speech" }
+            elseif ($off -lt 40 -and $on -ge 40) { $verdict += " - CLEAN OFF, DRIFTING ON: the filter chain is causing it" }
+            else { $verdict += " - drift with the enhancement off: not our filter chain" }
+            Write-Host "AVSYNC VERDICT $verdict"
+            Set-Content -Path "dist/screens/avsync-verdict.txt" -Value $verdict -Encoding ASCII
+          }
+          Stop-Transcript | Out-Null
+          exit 0
+
       - name: Capture the file picker on a real desktop
         continue-on-error: true
         shell: pwsh
@@ -706,6 +767,8 @@ jobs:
             Copy-Item "dist/screens/render-check.txt" "artifacts/screens/" -Force -ErrorAction SilentlyContinue
             Copy-Item "dist/screens/enhance-*" "artifacts/screens/" -Force -ErrorAction SilentlyContinue
             Copy-Item "dist/screens/step-enhance.txt" "artifacts/screens/" -Force -ErrorAction SilentlyContinue
+            Copy-Item "dist/screens/avsync*" "artifacts/screens/" -Force -ErrorAction SilentlyContinue
+            Copy-Item "dist/screens/step-avsync.txt" "artifacts/screens/" -Force -ErrorAction SilentlyContinue
             Copy-Item "dist/screens/step-render.txt" "artifacts/screens/" -Force -ErrorAction SilentlyContinue
             Copy-Item "dist/screens/step-icon-shortcut.txt" "artifacts/screens/" -Force -ErrorAction SilentlyContinue
           }

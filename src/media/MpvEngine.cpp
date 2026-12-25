@@ -8,6 +8,7 @@
 #include <cmath>
 #include <cstdio>
 #include <cstring>
+#include <limits>
 #include <mutex>
 #include <thread>
 
@@ -843,5 +844,29 @@ bool MpvEngine::captureScreenshot(const std::string& path, bool includeSubtitles
 }
 
 bool MpvEngine::isHwDecActive() const { return HwDecPolicy::isHardware(impl_->snapshot.hwdecActive); }
+
+std::string MpvEngine::readProperty(const std::string& name) const {
+    if (!impl_->mpv) return {};
+    auto& lib = MpvLibrary::instance();
+    if (!lib.getPropertyString) return {};
+    char* raw = lib.getPropertyString(impl_->mpv, name.c_str());
+    if (!raw) return {};                       // unavailable, or no file loaded
+    std::string value(raw);
+    if (lib.free) lib.free(raw);
+    return value;
+}
+
+double MpvEngine::readNumber(const std::string& name) const {
+    const std::string text = readProperty(name);
+    if (text.empty() || text == "no") return std::numeric_limits<double>::quiet_NaN();
+    try {
+        size_t used = 0;
+        const double value = std::stod(text, &used);
+        if (used == 0) return std::numeric_limits<double>::quiet_NaN();
+        return value;
+    } catch (const std::exception&) {
+        return std::numeric_limits<double>::quiet_NaN();
+    }
+}
 
 }  // namespace mss::media

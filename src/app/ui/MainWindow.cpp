@@ -17,6 +17,7 @@
 #include <QPushButton>
 #include <QShortcut>
 #include <QStackedWidget>
+#include <QStringList>
 #include <QVBoxLayout>
 
 #include "Application.h"
@@ -33,7 +34,10 @@
 #include <QScreen>
 #include "ui/player/PlayerPage.h"
 
+#include <algorithm>
+#include <cmath>
 #include <functional>
+#include <limits>
 #include <memory>
 #include <vector>
 
@@ -670,12 +674,14 @@ void MainWindow::runEnhanceProof(const QString& dir, const QString& videoPath) {
     });
     QTimer::singleShot(4200, this, [this, dir] {
         const QString path = dir + "/before.png";
-        mss::diag::note("enhance-proof: before " + grab().save(path) + " " + path.toStdString());
+        const bool saved = grab().save(path);
+        mss::diag::note(std::string("enhance-proof: before ") + std::to_string(saved ? 1 : 0) + " " + path.toStdString());
         if (player_) player_->setEnhancementForProof(true);
     });
     QTimer::singleShot(5600, this, [this, dir] {
         const QString path = dir + "/after.png";
-        mss::diag::note("enhance-proof: after " + grab().save(path) + " " + path.toStdString());
+        const bool saved = grab().save(path);
+        mss::diag::note(std::string("enhance-proof: after ") + std::to_string(saved ? 1 : 0) + " " + path.toStdString());
         // Fullscreen next, so the same run proves the picture covers the screen.
         if (!isFullScreen()) toggleFullscreen();
     });
@@ -692,6 +698,156 @@ void MainWindow::runEnhanceProof(const QString& dir, const QString& videoPath) {
         mss::diag::note("enhance-proof: bar " + std::to_string(saved ? 1 : 0) + " " + path.toStdString());
         QCoreApplication::exit(0);
     });
+}
+
+// A/V drift, measured rather than guessed. The user's words were that the
+// speech stops matching the face - which is either a clock that walks (avsync
+// drifting monotonically), or frames being dropped or repeated by the decode
+// and filter chain (a stable avsync with a rising mistimed/drop counter). Those
+// are different bugs, so the run logs mpv's own numbers every five seconds
+// instead of an impression: avsync, video-sync, mistimed-frame-count,
+// decoder-frame-drop-count, the VO drop counter, and the two frame rates.
+//
+// Enhancement off first, on second, because the lavfi graph sits in the video
+// path: if off is clean and on drifts, the filter chain is the cause.
+void MainWindow::runAvsyncProof(const QString& dir, const QString& videoPath, int seconds) {
+    QDir().mkpath(dir);
+    if (videoPath.isEmpty()) {
+        mss::diag::note("avsync-proof: no video given");
+        QCoreApplication::exit(2);
+        return;
+    }
+    if (seconds < 10) seconds = 10;
+    const int samples = std::max(2, seconds / 5);
+
+    struct State {
+        int phase = 0;               // 0 = enhancement off, 1 = enhancement on
+        int tick = 0;
+        int counted = 0;
+        double maxAbs = 0.0;         // ms
+        double first = std::numeric_limits<double>::quiet_NaN();
+        double last = std::numeric_limits<double>::quiet_NaN();
+        double sum = 0.0;
+        long long mistimedStart = -1;
+        long long droppedStart = -1;
+        long long voDropStart = -1;
+        long long mistimedEnd = 0;
+        long long droppedEnd = 0;
+        long long voDropEnd = 0;
+        QString syncMode;
+        QStringList rows;
+        QStringList summary;
+    };
+    auto state = std::make_shared<State>();
+
+    const auto finishPhase = [dir, state](int phase) {
+        const QString name = phase == 0 ? QStringLiteral("off") : QStringLiteral("on");
+        QFile csv(dir + "/avsync-" + name + ".csv");
+        if (csv.open(QIODevice::WriteOnly | QIODevice::Text)) {
+            csv.write("t_s,time_pos,avsync_ms,video_sync,mistimed,decoder_dropped,vo_dropped,vf_fps,display_fps\n");
+            csv.write(state->rows.join('\n').toUtf8());
+            csv.write("\n");
+            csv.close();
+        }
+        const long long mistimed = state->mistimedStart < 0 ? 0 : state->mistimedEnd - state->mistimedStart;
+        const long long dropped = state->droppedStart < 0 ? 0 : state->droppedEnd - state->droppedStart;
+        const long long voDrop = state->voDropStart < 0 ? 0 : state->voDropEnd - state->voDropStart;
+        const double mean = state->counted > 0 ? state->sum / state->counted : 0.0;
+        const double walk = (std::isnan(state->first) || std::isnan(state->last)) ? 0.0 : state->last - state->first;
+        state->summary << QStringLiteral(
+                              "enhancement=%1 max_drift_ms=%2 mean_ms=%3 walk_ms=%4 "
+                              "mistimed=%5 decoder_dropped=%6 vo_dropped=%7 video_sync=%8 samples=%9")
+                              .arg(name)
+                              .arg(state->maxAbs, 0, 'f', 1)
+                              .arg(mean, 0, 'f', 1)
+                              .arg(walk, 0, 'f', 1)
+                              .arg(mistimed)
+                              .arg(dropped)
+                              .arg(voDrop)
+                              .arg(state->syncMode)
+                              .arg(state->counted);
+    };
+
+    openPath(videoPath);
+    if (player_) player_->setEnhancementForProof(false);
+
+    auto* timer = new QTimer(this);
+    timer->setInterval(5000);
+    connect(timer, &QTimer::timeout, this, [this, dir, state, timer, samples, finishPhase] {
+        auto& engine = app_.engine();
+        const double avsync = engine.readNumber("avsync");
+        const double pos = engine.readNumber("time-pos");
+        const double mistimed = engine.readNumber("mistimed-frame-count");
+        const double dropped = engine.readNumber("decoder-frame-drop-count");
+        const double voDrop = engine.readNumber("vo-drop-frame-count");
+        const double vfFps = engine.readNumber("estimated-vf-fps");
+        const double displayFps = engine.readNumber("display-fps");
+        const QString syncMode = QString::fromStdString(engine.readProperty("video-sync"));
+        if (!syncMode.isEmpty()) state->syncMode = syncMode;
+
+        if (state->mistimedStart < 0 && !std::isnan(mistimed)) state->mistimedStart = static_cast<long long>(mistimed);
+        if (state->droppedStart < 0 && !std::isnan(dropped)) state->droppedStart = static_cast<long long>(dropped);
+        if (state->voDropStart < 0 && !std::isnan(voDrop)) state->voDropStart = static_cast<long long>(voDrop);
+        if (!std::isnan(mistimed)) state->mistimedEnd = static_cast<long long>(mistimed);
+        if (!std::isnan(dropped)) state->droppedEnd = static_cast<long long>(dropped);
+        if (!std::isnan(voDrop)) state->voDropEnd = static_cast<long long>(voDrop);
+
+        const double ms = std::isnan(avsync) ? std::numeric_limits<double>::quiet_NaN() : avsync * 1000.0;
+        if (!std::isnan(ms)) {
+            state->maxAbs = std::max(state->maxAbs, std::abs(ms));
+            if (std::isnan(state->first)) state->first = ms;
+            state->last = ms;
+            state->sum += ms;
+            ++state->counted;
+        }
+        ++state->tick;
+        state->rows << QStringLiteral("%1,%2,%3,%4,%5,%6,%7,%8,%9")
+                           .arg(state->tick * 5)
+                           .arg(pos, 0, 'f', 2)
+                           .arg(ms, 0, 'f', 1)
+                           .arg(syncMode)
+                           .arg(static_cast<double>(mistimed), 0, 'f', 0)
+                           .arg(static_cast<double>(dropped), 0, 'f', 0)
+                           .arg(static_cast<double>(voDrop), 0, 'f', 0)
+                           .arg(vfFps, 0, 'f', 2)
+                           .arg(displayFps, 0, 'f', 2);
+        if (state->tick < samples) return;
+
+        finishPhase(state->phase);
+        if (state->phase == 0) {
+            // Same file, same moment, enhancement on: the only thing that changed
+            // is the filter chain, which is what the second half has to clear.
+            state->phase = 1;
+            state->tick = 0;
+            state->counted = 0;
+            state->maxAbs = 0.0;
+            state->first = std::numeric_limits<double>::quiet_NaN();
+            state->last = std::numeric_limits<double>::quiet_NaN();
+            state->sum = 0.0;
+            state->mistimedStart = state->mistimedEnd;
+            state->droppedStart = state->droppedEnd;
+            state->voDropStart = state->voDropEnd;
+            state->rows.clear();
+            if (player_) {
+                player_->setEnhancementForProof(true);
+                player_->seekTo(0.0);
+                if (!player_->isPlaying()) player_->togglePlayPause();
+            }
+            return;
+        }
+
+        QFile report(dir + "/avsync.txt");
+        if (report.open(QIODevice::WriteOnly | QIODevice::Text)) {
+            report.write(state->summary.join('\n').toUtf8());
+            report.write("\n");
+            report.close();
+        }
+        for (const QString& line : state->summary) mss::diag::note("avsync-proof: " + line.toStdString());
+        timer->stop();
+        QCoreApplication::exit(0);
+    });
+    // Let the file open and the clock settle before the first sample.
+    QTimer::singleShot(2500, this, [timer] { timer->start(); });
 }
 
 void MainWindow::captureScreens(const QString& dir, const QString& videoPath) {
