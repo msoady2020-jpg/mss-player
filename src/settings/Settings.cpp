@@ -250,7 +250,8 @@ Settings Settings::fromJson(const JsonValue& json) {
         if (settings.shaderMode.empty()) {
             settings.shaderMode = playback->boolAt("animeShaders", false) ? "anime" : "off";
         }
-        if (settings.shaderMode != "anime" && settings.shaderMode != "live") settings.shaderMode = "off";
+        if (settings.shaderMode != "anime" && settings.shaderMode != "live" && settings.shaderMode != "light")
+            settings.shaderMode = "off";
 
         if (const JsonValue* effectsJson = playback->find("effects")) {
             settings.effects.sharpen = knobFromJson(effectsJson->find("sharpen"), settings.effects.sharpen, 0, 100);

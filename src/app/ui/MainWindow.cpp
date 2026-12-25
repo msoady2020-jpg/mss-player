@@ -275,6 +275,16 @@ void MainWindow::buildShortcuts() {
     });
     add(settings.shortcutFor("seekBack").c_str(), [this] { if (player_) player_->seekBy(-10.0); });
     add(settings.shortcutFor("seekFwd").c_str(), [this] { if (player_) player_->seekBy(10.0); });
+    // The jump ladder the reference players have: 10 s on the arrows, a minute
+    // with Shift, five minutes with Ctrl. No configuring, no menu.
+    add(QStringLiteral("Shift+Right"), [this] { if (player_) player_->seekBy(60.0); });
+    add(QStringLiteral("Shift+Left"), [this] { if (player_) player_->seekBy(-60.0); });
+    add(QStringLiteral("Ctrl+Right"), [this] { if (player_) player_->seekBy(300.0); });
+    add(QStringLiteral("Ctrl+Left"), [this] { if (player_) player_->seekBy(-300.0); });
+    // Subtitle sync on two keys, with the number on screen. The slider in the
+    // panel is not reachable while an episode is running.
+    add(QStringLiteral("H"), [this] { if (player_) player_->nudgeSubtitleDelay(0.2); });
+    add(QStringLiteral("G"), [this] { if (player_) player_->nudgeSubtitleDelay(-0.2); });
     add(settings.shortcutFor("volUp").c_str(), [this] { if (player_) player_->setVolume(app_.settings().volume + 0.05); });
     add(settings.shortcutFor("volDown").c_str(), [this] { if (player_) player_->setVolume(app_.settings().volume - 0.05); });
     add(settings.shortcutFor("mute").c_str(), [this] { if (player_) player_->toggleMute(); });
@@ -659,6 +669,70 @@ void MainWindow::runSelfTestVerify(const QString& dir) {
         file.close();
     }
     QCoreApplication::exit(0);
+}
+
+// What each mode costs, measured on one clip in one run. The number that matters
+// is the one from his machine, but a number from any machine beats an opinion, and
+// this one also proves the modes are actually reaching the video output.
+void MainWindow::runEnhanceFpsProof(const QString& dir, const QString& videoPath) {
+    QDir().mkpath(dir);
+    if (videoPath.isEmpty()) {
+        mss::diag::note("fps-proof: no video given");
+        QCoreApplication::exit(2);
+        return;
+    }
+    openPath(videoPath);
+    QTimer::singleShot(2500, this, [this] {
+        if (!player_) return;
+        player_->seekTo(0.0);
+        if (!player_->isPlaying()) player_->togglePlayPause();
+    });
+    const auto modes =
+        std::make_shared<std::vector<std::string>>(std::vector<std::string>{"off", "light", "anime", "live"});
+    auto index = std::make_shared<int>(0);
+    auto runMode = std::make_shared<std::function<void()>>();
+    // One mode at a time: set it through the same path the button uses, let it
+    // settle for a second, then take six samples a second apart. A chain that
+    // cannot hold shows up immediately; a longer pass only wastes the run.
+    *runMode = [this, dir, modes, index, runMode]() {
+        const int i = *index;
+        if (i >= static_cast<int>(modes->size())) {
+            mss::diag::note("fps-proof: done");
+            QCoreApplication::exit(0);
+            return;
+        }
+        const std::string mode = (*modes)[static_cast<size_t>(i)];
+        app_.settings().shaderMode = mode;
+        app_.saveSettings();
+        if (player_) player_->applyShaders(mode);
+        auto samples = std::make_shared<std::vector<double>>();
+        auto counter = std::make_shared<int>(0);
+        auto sampler = std::make_shared<std::function<void()>>();
+        *sampler = [this, dir, mode, index, runMode, samples, counter, sampler]() {
+            const double fps = app_.engine().readNumber("estimated-vf-fps");
+            if (!std::isnan(fps) && fps > 0.0) samples->push_back(fps);
+            if (++*counter < 6) {
+                QTimer::singleShot(1000, this, *sampler);
+                return;
+            }
+            std::string line = mode + "=unreadable";
+            if (!samples->empty()) {
+                double sum = 0.0;
+                for (const double value : *samples) sum += value;
+                line = mode + "=" + std::to_string(sum / static_cast<double>(samples->size())) + " fps";
+            }
+            mss::diag::note("fps-proof: " + line);
+            QFile file(dir + "/fps.txt");
+            if (file.open(QIODevice::Append | QIODevice::Text)) {
+                file.write(QString::fromStdString(line + "\n").toUtf8());
+                file.close();
+            }
+            ++*index;
+            QTimer::singleShot(600, this, *runMode);
+        };
+        QTimer::singleShot(1200, this, *sampler);
+    };
+    QTimer::singleShot(3500, this, *runMode);
 }
 
 // The live switch, proved rather than asserted. The claim is that pressing the

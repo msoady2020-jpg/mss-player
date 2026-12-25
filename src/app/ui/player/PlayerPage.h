@@ -18,6 +18,7 @@ class QLabel;
 class QPushButton;
 class QSlider;
 class QTimer;
+class QWheelEvent;
 class QStackedWidget;
 class QVBoxLayout;
 
@@ -64,6 +65,10 @@ public:
     void seekBy(double deltaSeconds);
     void seekTo(double seconds);
     void stepFrame(int direction);
+    // Subtitle sync, on a key, with the number on screen: for a viewer with
+    // burned-in or badly timed Arabic subtitles this is the control that gets
+    // used most, and a slider in a panel is not reachable mid-episode.
+    void nudgeSubtitleDelay(double delta);
     void setVolume(double volume);
     void toggleMute();
     void toggleSubtitles();
@@ -116,6 +121,7 @@ public:
     int enhanceCountdownLeft_ = 0;
     std::string enhancePendingMode_;
     void startEnhancementCountdown(const std::string& mode);
+    void startEnhancementSelfCheck(const std::string& previousMode);
     void updateEnhancementButton();
     void positionCountdown();
     [[nodiscard]] QString enhancementModeLabel(const std::string& mode) const;
@@ -162,6 +168,7 @@ protected:
     void resizeEvent(QResizeEvent* event) override;
     void mouseMoveEvent(QMouseEvent* event) override;
     void mouseDoubleClickEvent(QMouseEvent* event) override;
+    void wheelEvent(QWheelEvent* event) override;
     void enterEvent(QEnterEvent* event) override;
     void leaveEvent(QEvent* event) override;
 

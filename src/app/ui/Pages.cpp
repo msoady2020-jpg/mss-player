@@ -807,6 +807,7 @@ QWidget* SettingsPage::buildPlayback() {
     // worse than either one, and "off" has to be unambiguous.
     auto* shaderMode = new QComboBox(page);
     shaderMode->addItem(app_.text("shaderOff"), QStringLiteral("off"));
+    shaderMode->addItem(app_.text("shaderLight"), QStringLiteral("light"));
     shaderMode->addItem(app_.text("shaderAnime"), QStringLiteral("anime"));
     shaderMode->addItem(app_.text("shaderLive"), QStringLiteral("live"));
     shaderMode->setCurrentIndex(
@@ -816,7 +817,8 @@ QWidget* SettingsPage::buildPlayback() {
     shaderHint->setFont(Theme::instance().uiFont(10));
     shaderHint->setStyleSheet(QStringLiteral("color:%1;").arg(Theme::hex(Theme::instance().colors().mut)));
     const auto refreshShaderHint = [this, shaderHint](const QString& mode) {
-        if (mode == QStringLiteral("anime")) shaderHint->setText(app_.text("animeShadersHint"));
+        if (mode == QStringLiteral("light")) shaderHint->setText(app_.text("shaderLightHint"));
+        else if (mode == QStringLiteral("anime")) shaderHint->setText(app_.text("animeShadersHint"));
         else if (mode == QStringLiteral("live")) shaderHint->setText(app_.text("shaderLiveHint"));
         else shaderHint->setText(app_.text("shaderOffHint"));
     };

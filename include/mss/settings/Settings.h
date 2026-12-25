@@ -59,7 +59,8 @@ struct Settings {
     media::AutoUpscaleMode autoUpscale = media::AutoUpscaleMode::Auto;
     // Shader upscaling, embedded in the exe and written out at run time. One
     // choice, not two switches: two CNN chains stacked is worse than either, and
-    // "off" has to be unambiguous. off | anime | live.
+    // "off" has to be unambiguous. off | light | anime | live; "light" is the
+    // one CNN pass, for the machines that cannot hold the heavier chains.
     std::string shaderMode = "off";
     SubtitleStyle subtitle;
     std::array<double, 10> eq{0, 0, 0, 0, 0, 0, 0, 0, 0, 0};

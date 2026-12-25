@@ -1,6 +1,8 @@
 #include "ui/player/PlayerPage.h"
 
 #include <QComboBox>
+#include <memory>
+#include <vector>
 #include <QDialog>
 #include <QDialogButtonBox>
 #include <QFileDialog>
@@ -31,6 +33,7 @@
 #include <QSlider>
 #include <QStackedWidget>
 #include <QTimer>
+#include <QWheelEvent>
 #include <QVBoxLayout>
 
 #include "Application.h"
@@ -1398,6 +1401,10 @@ QStringList PlayerPage::materializeShaders(const std::string& mode) {
                  QStringLiteral("Anime4K_Upscale_CNN_x2_M.glsl")};
     } else if (mode == "live") {
         names = {QStringLiteral("FSRCNNX_x2_8-0-4-1.glsl")};
+    } else if (mode == "light") {
+        // One CNN pass instead of two. The restore pass is the expensive half, so
+        // this is the choice for a machine that cannot hold the full chains.
+        names = {QStringLiteral("Anime4K_Upscale_CNN_x2_M.glsl")};
     } else {
         return {};
     }
@@ -1431,7 +1438,7 @@ QStringList PlayerPage::materializeShaders(const std::string& mode) {
 
 void PlayerPage::applyShaders(const std::string& modeOverride) {
     const std::string mode = modeOverride.empty() ? app_.settings().shaderMode : modeOverride;
-    const bool wanted = mode == "anime" || mode == "live";
+    const bool wanted = mode == "anime" || mode == "live" || mode == "light";
     // applyPicture() runs on every picture change; do not re-send the shader list
     // (and re-log it) when nothing about it has changed.
     if (!wanted && shaderCleared_) return;
@@ -1492,7 +1499,45 @@ void PlayerPage::applyShaders(const std::string& modeOverride) {
 QString PlayerPage::enhancementModeLabel(const std::string& mode) const {
     if (mode == "anime") return app_.text("shaderShortAnime");
     if (mode == "live") return app_.text("shaderShortLive");
+    if (mode == "light") return app_.text("shaderShortLight");
     return app_.text("shaderShortOff");
+}
+
+void PlayerPage::startEnhancementSelfCheck(const std::string& previousMode) {
+    // He should never have to watch a stuttering episode to learn his machine
+    // cannot hold a chain. Five seconds after the swap the app compares the frame
+    // rate it is actually producing with the file's own rate, and if it is losing,
+    // it says so with both numbers and goes back to what was keeping up.
+    if (!shaderActive_) return;
+    auto* timer = new QTimer(this);
+    auto samples = std::make_shared<std::vector<double>>();
+    timer->setInterval(1000);
+    connect(timer, &QTimer::timeout, this, [this, timer, samples, previousMode] {
+        const double fps = app_.engine().readNumber("estimated-vf-fps");
+        if (!std::isnan(fps) && fps > 0.0) samples->push_back(fps);
+        if (samples->size() < 5) return;
+        timer->stop();
+        timer->deleteLater();
+        double sum = 0.0;
+        for (const double value : *samples) sum += value;
+        const double average = sum / static_cast<double>(samples->size());
+        const double source = app_.engine().readNumber("container-fps");
+        mss::diag::note("shaders: self-check '" + app_.settings().shaderMode + "' average " +
+                        std::to_string(average) + " source " + std::to_string(source));
+        if (std::isnan(source) || source < 1.0) return;  // no number: no verdict
+        if (average >= source * 0.9) return;             // it is keeping up
+        app_.settings().shaderMode = previousMode;
+        app_.saveSettings();
+        updateEnhancementButton();
+        applyShaders(previousMode);
+        emit toastRequested(app_.text("animeShaders"),
+                            app_.text("enhanceTooSlow")
+                                .arg(QString::number(average, 'f', 1))
+                                .arg(QString::number(source, 'f', 1))
+                                .arg(enhancementModeLabel(previousMode)),
+                            true);
+    });
+    timer->start();
 }
 
 bool PlayerPage::enhancementCountdownVisible() const {
@@ -1516,7 +1561,10 @@ void PlayerPage::positionCountdown() {
 
 void PlayerPage::cycleEnhancement() {
     const std::string current = app_.settings().shaderMode;
-    const std::string next = current == "off" ? "anime" : (current == "anime" ? "live" : "off");
+    const std::string next = current == "off"      ? "light"
+                             : current == "light"  ? "anime"
+                             : current == "anime"  ? "live"
+                                                   : "off";
     if (currentPath_.isEmpty()) {
         // Nothing playing: there is no picture to compare, so no countdown.
         app_.settings().shaderMode = next;
@@ -1542,10 +1590,12 @@ void PlayerPage::startEnhancementCountdown(const std::string& mode) {
             if (--enhanceCountdownLeft_ <= 0) {
                 enhanceCountdownTimer_->stop();
                 if (enhanceCountdown_) enhanceCountdown_->hide();
+                const std::string previous = app_.settings().shaderMode;
                 app_.settings().shaderMode = enhancePendingMode_;
                 app_.saveSettings();
                 updateEnhancementButton();
                 applyShaders(enhancePendingMode_);
+                startEnhancementSelfCheck(previous);
                 return;
             }
             if (enhanceCountdown_) {
@@ -1690,6 +1740,37 @@ void PlayerPage::resizeEvent(QResizeEvent* event) {
 void PlayerPage::mouseMoveEvent(QMouseEvent*) { pokeHud(); }
 
 void PlayerPage::mouseDoubleClickEvent(QMouseEvent*) { emit fullscreenRequested(); }
+
+// The wheel is the one control a viewer uses without being told: volume, the way
+// VLC does it, and a seek when Shift is held so it can also be the scrub.
+void PlayerPage::wheelEvent(QWheelEvent* event) {
+    const int steps = event->angleDelta().y();
+    if (steps == 0) return;
+    if (event->modifiers() & Qt::ShiftModifier) {
+        seekBy(steps > 0 ? 10.0 : -10.0);
+    } else {
+        setVolume(app_.settings().volume + (steps > 0 ? 0.05 : -0.05));
+    }
+    pokeHud();
+    event->accept();
+}
+
+void PlayerPage::nudgeSubtitleDelay(double delta) {
+    double value = subtitleDelay_ + delta;
+    if (value < -20.0) value = -20.0;
+    if (value > 20.0) value = 20.0;
+    subtitleDelay_ = value;
+    app_.settings().subtitle.delaySec = value;
+    app_.engine().setSubtitleDelay(value);
+    overlay_->setPrimaryTrack(primaryCues_, subtitleDelay_);
+    overlay_->setSecondaryTrack(secondaryCues_, subtitleDelay_);
+    queuePerFileSave();
+    emit toastRequested(app_.text("subDelay"),
+                        QStringLiteral("%1%2 %3").arg(value >= 0.0 ? QStringLiteral("+") : QString())
+                            .arg(QString::number(value, 'f', 1))
+                            .arg(app_.text("secondsShort")),
+                        false);
+}
 
 void PlayerPage::enterEvent(QEnterEvent*) { pokeHud(); }
 

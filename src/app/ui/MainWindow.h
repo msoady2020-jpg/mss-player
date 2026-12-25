@@ -46,6 +46,9 @@ public:
     // Presses the player's own enhancement button during playback: the chain has
     // to change under the running picture, with the position still advancing.
     void runShaderSwapProof(const QString& dir, const QString& videoPath);
+    // Every mode on the same clip, so the cost of each one is a number and not
+    // an opinion. Off is the baseline the others are read against.
+    void runEnhanceFpsProof(const QString& dir, const QString& videoPath);
     void runAvsyncProof(const QString& dir, const QString& videoPath, int seconds, const QString& phase);
     void runStageCost(const QString& dir, const QString& videoPath, int seconds);
     void toggleFullscreen();
