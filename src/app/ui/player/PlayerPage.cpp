@@ -9,6 +9,7 @@
 #include <QPlainTextEdit>
 #include <QProcess>
 #include <QCoreApplication>
+#include <QCursor>
 
 #include "mss/media/MpvLibrary.h"
 #include <QFileDialog>
@@ -1357,6 +1358,9 @@ void PlayerPage::setEnhancementForProof(bool on) {
 void PlayerPage::simulateMouseMove() {
     if (!video_) return;
     const QPointF local(width() / 2.0, height() / 2.0);
+    // Move the real pointer as well: a synthetic event proves the event filter
+    // is wired, the pointer moving proves Windows delivers the move at all.
+    QCursor::setPos(mapToGlobal(local.toPoint()));
     QMouseEvent event(QEvent::MouseMove, local, mapToGlobal(local.toPoint()), Qt::NoButton, Qt::NoButton,
                       Qt::NoModifier);
     QCoreApplication::sendEvent(video_, &event);

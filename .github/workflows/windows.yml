@@ -478,6 +478,20 @@ jobs:
             }
           }
 
+          # The bar has to come back on one mouse move. The two captures are the
+          # same screen with and without it, so identical files mean it never came.
+          $full = Join-Path $proof "fullscreen.png"
+          $bar = Join-Path $proof "bar-after-one-move.png"
+          if ((Test-Path $full) -and (Test-Path $bar)) {
+            $fullHash = (Get-FileHash $full -Algorithm SHA256).Hash
+            $barHash = (Get-FileHash $bar -Algorithm SHA256).Hash
+            if ($fullHash -eq $barHash) {
+              Write-Host "::warning::the bar did not appear on a mouse move - the two captures are identical"
+            } else {
+              Write-Host "bar returned on one move: captures differ"
+            }
+          }
+
           # The number: PSNR between the same frame with the enhancement off and on.
           $before = Join-Path $proof "before.png"
           $after = Join-Path $proof "after.png"

@@ -685,24 +685,27 @@ void MainWindow::runEnhanceProof(const QString& dir, const QString& videoPath) {
             player_->seekTo(2.0);
         }
     });
-    QTimer::singleShot(5600, this, [this, dir] {
+    QTimer::singleShot(6000, this, [this, dir] {
         const QString path = dir + "/after.png";
         const bool saved = grab().save(path);
         mss::diag::note(std::string("enhance-proof: after ") + std::to_string(saved ? 1 : 0) + " " + path.toStdString());
         // Fullscreen next, so the same run proves the picture covers the screen.
         if (!isFullScreen()) toggleFullscreen();
     });
-    QTimer::singleShot(7600, this, [this, dir] {
+    // Long enough after entering fullscreen that the bar has put itself away:
+    // the capture has to show a full screen of picture and nothing else.
+    QTimer::singleShot(10600, this, [this, dir] {
         const QString path = dir + "/fullscreen.png";
         const bool saved = screen() && screen()->grabWindow(0).save(path);
-        mss::diag::note("enhance-proof: fullscreen " + std::to_string(saved ? 1 : 0) + " " + path.toStdString());
-        // One synthetic mouse move over the picture: the bar has to appear.
+        mss::diag::note(std::string("enhance-proof: fullscreen ") + std::to_string(saved ? 1 : 0) + " " + path.toStdString());
+        // One mouse move over the picture: the bar has to appear. The same frame
+        // was just captured without it, so the pair proves the bar came back.
         if (player_) player_->simulateMouseMove();
     });
-    QTimer::singleShot(8400, this, [this, dir] {
+    QTimer::singleShot(11200, this, [this, dir] {
         const QString path = dir + "/bar-after-one-move.png";
         const bool saved = screen() && screen()->grabWindow(0).save(path);
-        mss::diag::note("enhance-proof: bar " + std::to_string(saved ? 1 : 0) + " " + path.toStdString());
+        mss::diag::note(std::string("enhance-proof: bar ") + std::to_string(saved ? 1 : 0) + " " + path.toStdString());
         QCoreApplication::exit(0);
     });
 }
