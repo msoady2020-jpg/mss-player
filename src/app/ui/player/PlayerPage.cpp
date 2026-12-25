@@ -1782,9 +1782,12 @@ std::string PlayerPage::storedIntroWindow(const std::string& series) const {
 }
 
 void PlayerPage::rememberIntroWindow(const std::string& series, double start, double end) {
-    if (series.empty() || end <= start + 3.0) return;
+    // An opening is between about twenty seconds and three minutes. Anything
+    // outside that is a jump, not an opening, and a four-minute "skip intro"
+    // would land him in the middle of the first scene.
+    if (series.empty() || end - start < 20.0 || end - start > 180.0) return;
     std::string all = app_.settings().introWindows;
-    const std::string entry = series + "|" + std::to_string(start) + "|" + std::to_string(end);
+    const std::string entry = series + "|" + std::to_string(start) + "|" + std::to_string(end) + "|0";
     // Replace an existing window for the series rather than piling up entries.
     std::string rebuilt;
     size_t pos = 0;
@@ -1863,6 +1866,19 @@ void PlayerPage::maybeOfferIntroSkip() {
     }
     introStart_ = start;
     introEnd_ = end;
+    // A window learned from his own jump gets one chance: offered once, and kept
+    // for the series only if he takes it. One stray jump must not become the
+    // series' permanent answer. A chapter window is exact and needs no such rule.
+    const std::string entry = storedIntroWindow(seriesKey());
+    if (entry.empty()) {
+        introFromChapter_ = true;   // came from a chapter, exact
+    } else {
+        if (introEntryState(entry) == 3) {  // offered once, not taken: stop offering
+            if (introPrompt_) introPrompt_->hide();
+            return;
+        }
+        introFromChapter_ = false;
+    }
     if (!introPrompt_) {
         introPrompt_ = new QLabel(this);
         introPrompt_->setAlignment(Qt::AlignCenter);
@@ -1880,8 +1896,52 @@ void PlayerPage::maybeOfferIntroSkip() {
     if (!introPrompt_->isVisible()) {
         introPrompt_->show();
         introPrompt_->raise();
-        mss::diag::note("intro: offering skip " + std::to_string(start) + " to " + std::to_string(end));
+        if (!introFromChapter_) setIntroEntryState(seriesKey(), 3);  // offered; kept only if taken
+        mss::diag::note("intro: offering skip " + std::to_string(start) + " to " + std::to_string(end) +
+                        (introFromChapter_ ? " (chapter)" : " (learned)"));
     }
+}
+
+int PlayerPage::introEntryState(const std::string& entry) const {
+    const size_t a = entry.find('|');
+    if (a == std::string::npos) return 0;
+    const size_t b = entry.find('|', a + 1);
+    if (b == std::string::npos) return 0;
+    const size_t c = entry.find('|', b + 1);
+    if (c == std::string::npos) return 0;
+    try {
+        return std::stoi(entry.substr(c + 1));
+    } catch (const std::exception&) {
+        return 0;
+    }
+}
+
+void PlayerPage::setIntroEntryState(const std::string& series, int state) {
+    const std::string entry = storedIntroWindow(series);
+    if (entry.empty()) return;
+    const size_t a = entry.find('|');
+    const size_t b = entry.find('|', a + 1);
+    const size_t c = entry.find('|', b + 1);
+    if (a == std::string::npos || b == std::string::npos) return;
+    const std::string base = c == std::string::npos ? entry : entry.substr(0, c);
+    std::string all = app_.settings().introWindows;
+    std::string rebuilt;
+    size_t pos = 0;
+    while (pos < all.size()) {
+        const size_t stop = all.find(";;", pos);
+        const std::string item = all.substr(pos, stop == std::string::npos ? std::string::npos : stop - pos);
+        const size_t bar = item.find('|');
+        if (!item.empty() && (bar == std::string::npos || item.substr(0, bar) != series)) {
+            if (!rebuilt.empty()) rebuilt += ";;";
+            rebuilt += item;
+        }
+        if (stop == std::string::npos) break;
+        pos = stop + 2;
+    }
+    if (!rebuilt.empty()) rebuilt += ";;";
+    rebuilt += base + "|" + std::to_string(state);
+    app_.settings().introWindows = rebuilt;
+    app_.saveSettings();
 }
 
 void PlayerPage::skipChapter(int direction) {
@@ -2382,6 +2442,7 @@ bool PlayerPage::eventFilter(QObject* watched, QEvent* event) {
             // One tap takes the skip. Ignoring it hides it once the window passes,
             // and it does not come back for this file.
             seekTo(introEnd_);
+            if (!introFromChapter_) setIntroEntryState(seriesKey(), 1);  // taken: keep it for the series
             introDismissed_ = true;
             introPrompt_->hide();
             mss::diag::note("intro: taken, jumped to " + std::to_string(introEnd_));

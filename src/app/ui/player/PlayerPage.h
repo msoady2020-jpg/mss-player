@@ -80,6 +80,8 @@ public:
     [[nodiscard]] std::string seriesKey() const;
     [[nodiscard]] std::string storedIntroWindow(const std::string& series) const;
     void rememberIntroWindow(const std::string& series, double start, double end);
+    [[nodiscard]] int introEntryState(const std::string& entry) const;
+    void setIntroEntryState(const std::string& series, int state);
     void setVolume(double volume);
     void toggleMute();
     void toggleSubtitles();
@@ -139,6 +141,7 @@ public:
     double introStart_ = 0.0;
     double introEnd_ = 0.0;
     bool introDismissed_ = false;
+    bool introFromChapter_ = false;
     int enhanceCountdownLeft_ = 0;
     std::string enhancePendingMode_;
     void startEnhancementCountdown(const std::string& mode);
