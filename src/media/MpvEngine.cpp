@@ -133,7 +133,7 @@ struct MpvEngine::Impl {
             const std::string value = getString(name);
             return value.empty() ? std::string("(unset)") : value;
         };
-        std::string out = "video state:";
+        std::string out = "video state: mpv=" + field("mpv-version");
         out += " vo=" + field("vo");
         out += " current-vo=" + field("current-vo");
         out += " vo-configured=" + field("vo-configured");

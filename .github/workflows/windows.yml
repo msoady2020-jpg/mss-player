@@ -560,15 +560,23 @@ jobs:
           $report = Join-Path $proof "avsync.txt"
           if (Test-Path $report) {
             Get-Content $report | Write-Host
-            $off = 0.0; $on = 0.0
+            $off = $null; $on = $null
             foreach ($line in Get-Content $report) {
               if ($line -match "enhancement=off max_drift_ms=([0-9.]+)") { $off = [double]$Matches[1] }
               if ($line -match "enhancement=on max_drift_ms=([0-9.]+)") { $on = [double]$Matches[1] }
             }
-            $verdict = "off=$off ms on=$on ms"
-            if ($off -lt 40 -and $on -lt 40) { $verdict += " - under 40 ms both ways, below what an eye catches on speech" }
-            elseif ($off -lt 40 -and $on -ge 40) { $verdict += " - CLEAN OFF, DRIFTING ON: the filter chain is causing it" }
-            else { $verdict += " - drift with the enhancement off: not our filter chain" }
+            # A missing number is not a clean bill of health. If the player will
+            # not give up avsync, this says so instead of printing zero drift.
+            if (($null -eq $off) -or ($null -eq $on)) {
+              $verdict = "avsync NOT READABLE from this player build - no drift number, and no claim either way"
+              Write-Host "::warning::$verdict"
+            } elseif ($off -lt 40 -and $on -lt 40) {
+              $verdict = "off=$off ms on=$on ms - under 40 ms both ways, below what an eye catches on speech"
+            } elseif ($off -lt 40 -and $on -ge 40) {
+              $verdict = "off=$off ms on=$on ms - CLEAN OFF, DRIFTING ON: the filter chain is causing it"
+            } else {
+              $verdict = "off=$off ms on=$on ms - drift with the enhancement off: not our filter chain"
+            }
             Write-Host "AVSYNC VERDICT $verdict"
             Set-Content -Path "dist/screens/avsync-verdict.txt" -Value $verdict -Encoding ASCII
           }

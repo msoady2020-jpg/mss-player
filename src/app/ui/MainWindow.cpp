@@ -680,10 +680,14 @@ void MainWindow::runEnhanceProof(const QString& dir, const QString& videoPath) {
         if (player_) {
             player_->setEnhancementForProof(true);
             // A paused picture keeps the frame it already has, so a filter that
-            // was just switched on would never appear in the capture. Seek to the
-            // same moment to force the frame back through the new chain.
+            // was just switched on would never appear in the capture. Seek and
+            // play a second, which puts real frames through the new chain.
             player_->seekTo(2.0);
+            if (!player_->isPlaying()) player_->togglePlayPause();
         }
+    });
+    QTimer::singleShot(5400, this, [this] {
+        if (player_ && player_->isPlaying()) player_->togglePlayPause();
     });
     QTimer::singleShot(6000, this, [this, dir] {
         const QString path = dir + "/after.png";
@@ -745,6 +749,11 @@ void MainWindow::runAvsyncProof(const QString& dir, const QString& videoPath, in
         long long droppedEnd = 0;
         long long voDropEnd = 0;
         QString syncMode;
+        // Fallback when the player will not hand over avsync: the gap between the
+        // audio clock and the video clock is the same quantity measured from the
+        // two numbers it is made of.
+        double audioGapMax = 0.0;
+        int audioGapSamples = 0;
         QStringList rows;
         QStringList summary;
     };
@@ -763,6 +772,20 @@ void MainWindow::runAvsyncProof(const QString& dir, const QString& videoPath, in
         const long long dropped = state->droppedStart < 0 ? 0 : state->droppedEnd - state->droppedStart;
         const long long voDrop = state->voDropStart < 0 ? 0 : state->voDropEnd - state->voDropStart;
         const double mean = state->counted > 0 ? state->sum / state->counted : 0.0;
+        const bool fallback = state->counted == 0 && state->audioGapSamples > 0;
+        if (fallback) {
+            state->summary << QStringLiteral(
+                                  "enhancement=%1 avsync=unreadable audio_gap_max_ms=%2 "
+                                  "mistimed=%3 decoder_dropped=%4 vo_dropped=%5 video_sync=%6 samples=%7")
+                                  .arg(name)
+                                  .arg(state->audioGapMax, 0, 'f', 1)
+                                  .arg(static_cast<double>(mistimed), 0, 'f', 0)
+                                  .arg(static_cast<double>(dropped), 0, 'f', 0)
+                                  .arg(static_cast<double>(voDrop), 0, 'f', 0)
+                                  .arg(state->syncMode)
+                                  .arg(state->audioGapSamples);
+            return;
+        }
         const double walk = (std::isnan(state->first) || std::isnan(state->last)) ? 0.0 : state->last - state->first;
         state->summary << QStringLiteral(
                               "enhancement=%1 max_drift_ms=%2 mean_ms=%3 walk_ms=%4 "
@@ -787,6 +810,7 @@ void MainWindow::runAvsyncProof(const QString& dir, const QString& videoPath, in
         auto& engine = app_.engine();
         const double avsync = engine.readNumber("avsync");
         const double pos = engine.readNumber("time-pos");
+        const double audioPts = engine.readNumber("audio-pts");
         const double mistimed = engine.readNumber("mistimed-frame-count");
         const double dropped = engine.readNumber("decoder-frame-drop-count");
         const double voDrop = engine.readNumber("vo-drop-frame-count");
@@ -803,6 +827,10 @@ void MainWindow::runAvsyncProof(const QString& dir, const QString& videoPath, in
         if (!std::isnan(voDrop)) state->voDropEnd = static_cast<long long>(voDrop);
 
         const double ms = std::isnan(avsync) ? std::numeric_limits<double>::quiet_NaN() : avsync * 1000.0;
+        if (!std::isnan(pos) && !std::isnan(audioPts)) {
+            state->audioGapMax = std::max(state->audioGapMax, std::abs((audioPts - pos) * 1000.0));
+            ++state->audioGapSamples;
+        }
         if (!std::isnan(ms)) {
             state->maxAbs = std::max(state->maxAbs, std::abs(ms));
             if (std::isnan(state->first)) state->first = ms;
@@ -838,6 +866,8 @@ void MainWindow::runAvsyncProof(const QString& dir, const QString& videoPath, in
             state->droppedStart = state->droppedEnd;
             state->voDropStart = state->voDropEnd;
             state->rows.clear();
+            state->audioGapMax = 0.0;
+            state->audioGapSamples = 0;
             if (player_) {
                 player_->setEnhancementForProof(true);
                 player_->seekTo(0.0);

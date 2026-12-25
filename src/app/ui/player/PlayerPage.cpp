@@ -1358,12 +1358,19 @@ void PlayerPage::setEnhancementForProof(bool on) {
 void PlayerPage::simulateMouseMove() {
     if (!video_) return;
     const QPointF local(width() / 2.0, height() / 2.0);
-    // Move the real pointer as well: a synthetic event proves the event filter
-    // is wired, the pointer moving proves Windows delivers the move at all.
-    QCursor::setPos(mapToGlobal(local.toPoint()));
-    QMouseEvent event(QEvent::MouseMove, local, mapToGlobal(local.toPoint()), Qt::NoButton, Qt::NoButton,
-                      Qt::NoModifier);
-    QCoreApplication::sendEvent(video_, &event);
+    const QPoint global = mapToGlobal(local.toPoint());
+    // Move the real pointer as well: a synthetic event proves the filter is wired,
+    // the pointer moving proves the window system delivers a move at all.
+    QCursor::setPos(global);
+    QMouseEvent event(QEvent::MouseMove, local, QPointF(global), Qt::NoButton, Qt::NoButton, Qt::NoModifier);
+    // The picture, its host and the page: one of them has to be the widget that
+    // sees a move over a playing video, and this says which.
+    QWidget* targets[] = {video_, videoHost_, this};
+    for (QWidget* target : targets) {
+        if (target) QCoreApplication::sendEvent(target, &event);
+    }
+    mss::diag::note("hud: simulated move at " + std::to_string(global.x()) + "," + std::to_string(global.y()) +
+                    " hud " + (hudVisible_ ? "visible" : "hidden"));
 }
 
 void PlayerPage::applySubtitleStyle() {
@@ -1772,7 +1779,10 @@ bool PlayerPage::eventFilter(QObject* watched, QEvent* event) {
     // page never saw a move and the bar never appeared over the video. Watch the
     // surface and the bar itself instead.
     if (watched == video_ || watched == videoHost_) {
-        if (event->type() == QEvent::MouseMove || event->type() == QEvent::Enter) pokeHud();
+        if (event->type() == QEvent::MouseMove || event->type() == QEvent::Enter) {
+            mss::diag::note("hud: move reached the video surface");
+            pokeHud();
+        }
         else if (event->type() == QEvent::Leave) hudTimer_->start();
     } else if (watched == hudBottom_ || watched == hudTop_) {
         if (event->type() == QEvent::Enter) {
