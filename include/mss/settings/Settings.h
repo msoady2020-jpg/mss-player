@@ -57,9 +57,10 @@ struct Settings {
     std::string picturePreset = "natural";
     std::string toneMapping = "auto";
     media::AutoUpscaleMode autoUpscale = media::AutoUpscaleMode::Auto;
-    // Anime4K shader upscaling, embedded in the exe and written out at run time.
-    // Off by default: it invents detail, it can halo text, and it costs frames.
-    bool animeShaders = false;
+    // Shader upscaling, embedded in the exe and written out at run time. One
+    // choice, not two switches: two CNN chains stacked is worse than either, and
+    // "off" has to be unambiguous. off | anime | live.
+    std::string shaderMode = "off";
     SubtitleStyle subtitle;
     std::array<double, 10> eq{0, 0, 0, 0, 0, 0, 0, 0, 0, 0};
     double bassDb = 0.0;

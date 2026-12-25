@@ -90,10 +90,12 @@ public:
     // them through the same path the controls use.
     // The Anime4K chain, embedded in the exe: written to a temp folder on demand
     // and handed to mpv. Off unless the user turns the switch on.
-    QStringList materializeShaders();
+    QStringList materializeShaders(const std::string& mode);
     void applyShaders();
     void startShaderFpsWatch();
     QStringList shaderPaths_;
+    std::string shaderPathsMode_;
+    std::string shaderActiveMode_;
     bool shaderActive_ = false;
     bool shaderCleared_ = false;
     QTimer* shaderFpsTimer_ = nullptr;

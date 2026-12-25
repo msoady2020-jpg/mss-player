@@ -1,5 +1,7 @@
 #include "ui/Pages.h"
 
+#include <algorithm>
+
 #include <QCheckBox>
 #include <QComboBox>
 #include <QDialog>
@@ -801,17 +803,32 @@ QWidget* SettingsPage::buildPlayback() {
     });
     layout->addWidget(row(app_.text("toneMapping"), tone, page));
 
-    auto* animeShaders = new Toggle(app_.settings().animeShaders, page);
-    connect(animeShaders, &QPushButton::toggled, this, [this](bool on) {
-        app_.settings().animeShaders = on;
+    // One setting with a choice, not two switches: two CNN chains stacked is
+    // worse than either one, and "off" has to be unambiguous.
+    auto* shaderMode = new QComboBox(page);
+    shaderMode->addItem(app_.text("shaderOff"), QStringLiteral("off"));
+    shaderMode->addItem(app_.text("shaderAnime"), QStringLiteral("anime"));
+    shaderMode->addItem(app_.text("shaderLive"), QStringLiteral("live"));
+    shaderMode->setCurrentIndex(
+        std::max(0, shaderMode->findData(QString::fromStdString(app_.settings().shaderMode))));
+    auto* shaderHint = new QLabel(page);
+    shaderHint->setWordWrap(true);
+    shaderHint->setFont(Theme::instance().uiFont(10));
+    shaderHint->setStyleSheet(QStringLiteral("color:%1;").arg(Theme::hex(Theme::instance().colors().mut)));
+    const auto refreshShaderHint = [this, shaderHint](const QString& mode) {
+        if (mode == QStringLiteral("anime")) shaderHint->setText(app_.text("animeShadersHint"));
+        else if (mode == QStringLiteral("live")) shaderHint->setText(app_.text("shaderLiveHint"));
+        else shaderHint->setText(app_.text("shaderOffHint"));
+    };
+    refreshShaderHint(shaderMode->currentData().toString());
+    connect(shaderMode, &QComboBox::currentTextChanged, this, [this, shaderMode, refreshShaderHint](const QString&) {
+        const QString mode = shaderMode->currentData().toString();
+        app_.settings().shaderMode = mode.toStdString();
         app_.saveSettings();
+        refreshShaderHint(mode);
     });
-    layout->addWidget(row(app_.text("animeShaders"), animeShaders, page));
-    auto* animeHint = new QLabel(app_.text("animeShadersHint"), page);
-    animeHint->setWordWrap(true);
-    animeHint->setFont(Theme::instance().uiFont(10));
-    animeHint->setStyleSheet(QStringLiteral("color:%1;").arg(Theme::hex(Theme::instance().colors().mut)));
-    layout->addWidget(animeHint);
+    layout->addWidget(row(app_.text("shaderMode"), shaderMode, page));
+    layout->addWidget(shaderHint);
 
     auto* autoUpscale = new QComboBox(page);
     autoUpscale->addItem(app_.text("autoUpscaleAuto"), static_cast<int>(media::AutoUpscaleMode::Auto));

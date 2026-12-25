@@ -114,7 +114,7 @@ JsonValue Settings::toJson() const {
     playback["restoreSession"] = JsonValue(restoreSession);
     playback["demuxerCacheMb"] = JsonValue(static_cast<int64_t>(demuxerCacheMb));
     playback["autoUpscale"] = JsonValue(autoUpscaleName(autoUpscale));
-    playback["animeShaders"] = JsonValue(animeShaders);
+    playback["shaderMode"] = JsonValue(shaderMode);
     root["playback"] = playback;
 
     JsonValue audio = JsonValue::object();
@@ -244,7 +244,13 @@ Settings Settings::fromJson(const JsonValue& json) {
         settings.restoreSession = playback->boolAt("restoreSession", true);
         settings.demuxerCacheMb = clamp(playback->intAt("demuxerCacheMb", 512), 64, 4096);
         settings.autoUpscale = autoUpscaleFromName(playback->stringAt("autoUpscale", "auto"));
-        settings.animeShaders = playback->boolAt("animeShaders", false);
+        // The old build had a single on/off switch for the anime shaders; carry
+        // it over rather than silently turning it off under someone who chose it.
+        settings.shaderMode = playback->stringAt("shaderMode", "");
+        if (settings.shaderMode.empty()) {
+            settings.shaderMode = playback->boolAt("animeShaders", false) ? "anime" : "off";
+        }
+        if (settings.shaderMode != "anime" && settings.shaderMode != "live") settings.shaderMode = "off";
 
         if (const JsonValue* effectsJson = playback->find("effects")) {
             settings.effects.sharpen = knobFromJson(effectsJson->find("sharpen"), settings.effects.sharpen, 0, 100);

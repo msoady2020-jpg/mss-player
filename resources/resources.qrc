@@ -4,6 +4,8 @@
         <file alias="Anime4K_Restore_CNN_M.glsl">shaders/Anime4K_Restore_CNN_M.glsl</file>
         <file alias="Anime4K_Upscale_CNN_x2_M.glsl">shaders/Anime4K_Upscale_CNN_x2_M.glsl</file>
         <file alias="LICENSE-Anime4K.txt">shaders/LICENSE-Anime4K.txt</file>
+        <file alias="FSRCNNX_x2_8-0-4-1.glsl">shaders/FSRCNNX_x2_8-0-4-1.glsl</file>
+        <file alias="LICENSE-FSRCNNX.txt">shaders/LICENSE-FSRCNNX.txt</file>
     </qresource>
     <qresource prefix="/icons">
         <file alias="home.svg">icons/home.svg</file>

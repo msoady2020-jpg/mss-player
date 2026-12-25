@@ -1348,16 +1348,25 @@ void PlayerPage::applyPicture() {
     applyShaders();
 }
 
-QStringList PlayerPage::materializeShaders() {
+QStringList PlayerPage::materializeShaders(const std::string& mode) {
     // The shaders live inside the exe, so a bare executable has the feature with
     // nothing to install beside it - the folder-next-to-the-exe trap is the reason
-    // this feature was removed once already.
-    if (!shaderPaths_.isEmpty()) return shaderPaths_;
-    const QString dir = QStandardPaths::writableLocation(QStandardPaths::TempLocation) + QStringLiteral("/mss-shaders");
+    // this was removed once already. The bytes are copied unchanged: a shader that
+    // needs its exact source keeps it.
+    if (mode == shaderPathsMode_ && !shaderPaths_.isEmpty()) return shaderPaths_;
+    QStringList names;
+    if (mode == "anime") {
+        names = {QStringLiteral("Anime4K_Clamp_Highlights.glsl"), QStringLiteral("Anime4K_Restore_CNN_M.glsl"),
+                 QStringLiteral("Anime4K_Upscale_CNN_x2_M.glsl")};
+    } else if (mode == "live") {
+        names = {QStringLiteral("FSRCNNX_x2_8-0-4-1.glsl")};
+    } else {
+        return {};
+    }
+    const QString dir =
+        QStandardPaths::writableLocation(QStandardPaths::TempLocation) + QStringLiteral("/mss-shaders-") +
+        QString::fromStdString(mode);
     QDir().mkpath(dir);
-    const QStringList names{QStringLiteral("Anime4K_Clamp_Highlights.glsl"),
-                            QStringLiteral("Anime4K_Restore_CNN_M.glsl"),
-                            QStringLiteral("Anime4K_Upscale_CNN_x2_M.glsl")};
     QStringList paths;
     for (const QString& name : names) {
         const QString target = dir + "/" + name;
@@ -1378,23 +1387,26 @@ QStringList PlayerPage::materializeShaders() {
         paths << target;
     }
     shaderPaths_ = paths;
+    shaderPathsMode_ = mode;
     return paths;
 }
 
 void PlayerPage::applyShaders() {
-    const bool wanted = app_.settings().animeShaders;
+    const std::string mode = app_.settings().shaderMode;
+    const bool wanted = mode == "anime" || mode == "live";
     // applyPicture() runs on every picture change; do not re-send the shader list
     // (and re-log it) when nothing about it has changed.
     if (!wanted && shaderCleared_) return;
-    if (wanted && shaderActive_) return;
+    if (wanted && shaderActive_ && mode == shaderActiveMode_) return;
     if (!wanted) {
         std::string applied;
         app_.engine().setShaders(std::string(), applied);
         shaderActive_ = false;
+        shaderActiveMode_.clear();
         shaderCleared_ = true;
         return;
     }
-    const QStringList paths = materializeShaders();
+    const QStringList paths = materializeShaders(mode);
     if (paths.isEmpty()) {
         shaderActive_ = false;
         emit toastRequested(app_.text("animeShaders"), app_.text("animeShadersFailed"), true);
@@ -1404,6 +1416,7 @@ void PlayerPage::applyShaders() {
     std::string applied;
     const bool kept = app_.engine().setShaders(joined.toStdString(), applied);
     shaderActive_ = kept;
+    shaderActiveMode_ = kept ? mode : std::string();
     if (!kept) {
         // The switch has to say what it did: a shader list mpv refused looks
         // exactly like a shader that is running and doing nothing.
