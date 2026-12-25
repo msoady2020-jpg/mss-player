@@ -724,12 +724,14 @@ QWidget* PlayerPage::buildPicturePanel() {
 
     auto* fitRow = new QHBoxLayout();
     fitRow->setSpacing(4);
-    for (const auto& entry : {std::make_pair(QStringLiteral("fitScreen"), FitMode::Contain),
-                              std::make_pair(QStringLiteral("fillScreen"), FitMode::Cover),
-                              std::make_pair(QStringLiteral("stretch"), FitMode::Stretch),
-                              std::make_pair(QStringLiteral("original"), FitMode::Original)}) {
-        auto* button = new Btn(app_.text(entry.first), Btn::Bare, page);
-        const FitMode mode = entry.second;
+    struct FitChoice {
+        const char* key;
+        FitMode mode;
+    };
+    for (const FitChoice& entry : {FitChoice{"fitScreen", FitMode::Contain}, FitChoice{"fillScreen", FitMode::Cover},
+                                   FitChoice{"stretch", FitMode::Stretch}, FitChoice{"original", FitMode::Original}}) {
+        auto* button = new Btn(app_.text(entry.key), Btn::Bare, page);
+        const FitMode mode = entry.mode;
         connect(button, &QPushButton::clicked, this, [this, mode] { setFitFromPanel(mode); });
         fitRow->addWidget(button);
     }
