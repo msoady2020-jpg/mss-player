@@ -64,6 +64,10 @@ struct Settings {
     std::string shaderMode = "off";
     // What this build is, so the app can say what changed once per build, and
     // whether the one-time hint about the shortcut list has been shown.
+    // Intro windows learned from him, keyed by the folder the series lives in:
+    // "folder|start|end" joined by ";;". Learning beats detection: one skip and
+    // the next episode of the same series can offer the same window.
+    std::string introWindows;
     std::string lastSeenBuild;
     bool keyHintShown = false;
     SubtitleStyle subtitle;

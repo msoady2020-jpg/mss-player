@@ -13,6 +13,7 @@
 #include <QCoreApplication>
 #include <QCursor>
 #include <QFile>
+#include <cctype>
 #include <cmath>
 #include <QDir>
 
@@ -1755,6 +1756,131 @@ void PlayerPage::wheelEvent(QWheelEvent* event) {
     event->accept();
 }
 
+std::string PlayerPage::seriesKey() const {
+    // The folder the series lives in, which is how a season of episodes is
+    // actually organised on a disk. Cheap, stable, and no analysis of the file.
+    const QFileInfo info(currentPath_);
+    return info.dir().dirName().toLower().toStdString();
+}
+
+std::string PlayerPage::storedIntroWindow(const std::string& series) const {
+    const std::string& all = app_.settings().introWindows;
+    size_t start = 0;
+    while (start < all.size()) {
+        const size_t end = all.find(";;", start);
+        const std::string entry = all.substr(start, end == std::string::npos ? std::string::npos : end - start);
+        const size_t a = entry.find('|');
+        const size_t b = entry.find('|', a == std::string::npos ? a : a + 1);
+        if (a != std::string::npos && b != std::string::npos && entry.substr(0, a) == series) return entry;
+        if (end == std::string::npos) break;
+        start = end + 2;
+    }
+    return {};
+}
+
+void PlayerPage::rememberIntroWindow(const std::string& series, double start, double end) {
+    if (series.empty() || end <= start + 3.0) return;
+    std::string all = app_.settings().introWindows;
+    const std::string entry = series + "|" + std::to_string(start) + "|" + std::to_string(end);
+    // Replace an existing window for the series rather than piling up entries.
+    std::string rebuilt;
+    size_t pos = 0;
+    while (pos < all.size()) {
+        const size_t stop = all.find(";;", pos);
+        const std::string item = all.substr(pos, stop == std::string::npos ? std::string::npos : stop - pos);
+        const size_t bar = item.find('|');
+        if (!item.empty() && (bar == std::string::npos || item.substr(0, bar) != series)) {
+            if (!rebuilt.empty()) rebuilt += ";;";
+            rebuilt += item;
+        }
+        if (stop == std::string::npos) break;
+        pos = stop + 2;
+    }
+    if (!rebuilt.empty()) rebuilt += ";;";
+    rebuilt += entry;
+    app_.settings().introWindows = rebuilt;
+    app_.saveSettings();
+    mss::diag::note("intro: learned window for '" + series + "' " + std::to_string(start) + " to " +
+                    std::to_string(end));
+}
+
+bool PlayerPage::introWindow(double& start, double& end) const {
+    const double duration = snapshot_.durationSec;
+    if (duration < 60.0) return false;  // not an episode
+    // A chapter that reads like an opening is exact and free when it exists.
+    const auto chapters = app_.engine().chapters();
+    for (size_t i = 0; i < chapters.size(); ++i) {
+        const std::string& title = chapters[i].title;
+        std::string lower;
+        lower.reserve(title.size());
+        for (const char ch : title) lower.push_back(static_cast<char>(std::tolower(static_cast<unsigned char>(ch))));
+        const bool looksLikeOpening = lower.rfind("op", 0) == 0 || lower.find("opening") != std::string::npos ||
+                                      lower.find("intro") != std::string::npos ||
+                                      lower.find("ncop") != std::string::npos ||
+                                      title.find("مقدمة") != std::string::npos || title.find("افتتاح") != std::string::npos;
+        if (!looksLikeOpening) continue;
+        const double chapterStart = chapters[i].time;
+        const double chapterEnd = i + 1 < chapters.size() ? chapters[i + 1].time : chapterStart + 90.0;
+        if (chapterStart >= 0.0 && chapterEnd > chapterStart + 5.0 && chapterStart < duration * 0.5) {
+            start = chapterStart;
+            end = chapterEnd;
+            return true;
+        }
+    }
+    // Then his own skip, remembered for the series.
+    const std::string entry = storedIntroWindow(seriesKey());
+    if (entry.empty()) return false;
+    const size_t a = entry.find('|');
+    const size_t b = entry.find('|', a + 1);
+    if (a == std::string::npos || b == std::string::npos) return false;
+    try {
+        start = std::stod(entry.substr(a + 1, b - a - 1));
+        end = std::stod(entry.substr(b + 1));
+    } catch (const std::exception&) {
+        return false;
+    }
+    // A remembered window that does not fit this file must not offer itself: a
+    // shorter episode or a cold open is exactly when a wrong skip is worse than none.
+    if (end <= start + 3.0 || end > duration * 0.5 || end > duration - 5.0) return false;
+    return true;
+}
+
+void PlayerPage::maybeOfferIntroSkip() {
+    if (introDismissed_ || currentPath_.isEmpty()) return;
+    double start = 0.0;
+    double end = 0.0;
+    if (!introWindow(start, end)) {
+        if (introPrompt_) introPrompt_->hide();
+        return;
+    }
+    const double now = snapshot_.positionSec;
+    if (now < start - 1.0 || now > end - 3.0) {
+        if (introPrompt_) introPrompt_->hide();
+        return;
+    }
+    introStart_ = start;
+    introEnd_ = end;
+    if (!introPrompt_) {
+        introPrompt_ = new QLabel(this);
+        introPrompt_->setAlignment(Qt::AlignCenter);
+        introPrompt_->setFont(Theme::instance().uiFont(11));
+        introPrompt_->setStyleSheet(
+            QStringLiteral("QLabel { background: rgba(0,0,0,0.82); color: %1; border: 1px solid %2;"
+                           " border-radius: 8px; padding: 8px 14px; }")
+                .arg(Theme::hex(Theme::instance().colors().ink), Theme::hex(Theme::instance().colors().amber)));
+        introPrompt_->setCursor(Qt::PointingHandCursor);
+        introPrompt_->installEventFilter(this);
+        introPrompt_->setText(app_.text("skipIntro"));
+        introPrompt_->adjustSize();
+    }
+    introPrompt_->move(width() - introPrompt_->width() - 24, height() - 170);
+    if (!introPrompt_->isVisible()) {
+        introPrompt_->show();
+        introPrompt_->raise();
+        mss::diag::note("intro: offering skip " + std::to_string(start) + " to " + std::to_string(end));
+    }
+}
+
 void PlayerPage::skipChapter(int direction) {
     const auto chapters = app_.engine().chapters();
     if (chapters.empty()) {
@@ -1925,6 +2051,8 @@ void PlayerPage::playPath(const QString& path, double startPosition) {
         emit toastRequested(app_.text("shortcutsTitle"), app_.text("pressForKeys"), false);
     }
     nextOffered_ = false;
+    introDismissed_ = false;
+    if (introPrompt_) introPrompt_->hide();
     if (nextPrompt_) nextPrompt_->hide();
     if (nextPromptTimer_) nextPromptTimer_->stop();
     engine->setSubtitleDelay(settings.subtitle.delaySec);
@@ -2036,6 +2164,16 @@ void PlayerPage::togglePlayPause() {
 }
 
 void PlayerPage::seekBy(double deltaSeconds) {
+    // One tap of learning: a deliberate forward jump inside the first five
+    // minutes, with no window stored for this series yet, is him skipping the
+    // opening. Nothing is analysed and nothing runs on the decode path.
+    if (deltaSeconds >= 15.0 && snapshot_.positionSec > 1.0 && snapshot_.positionSec < 300.0 &&
+        !currentPath_.isEmpty()) {
+        const std::string series = seriesKey();
+        if (storedIntroWindow(series).empty()) {
+            rememberIntroWindow(series, snapshot_.positionSec, snapshot_.positionSec + deltaSeconds);
+        }
+    }
     app_.engine().seekBy(deltaSeconds);
     pokeHud();
 }
@@ -2227,6 +2365,16 @@ bool PlayerPage::eventFilter(QObject* watched, QEvent* event) {
             pokeHud();
         }
         else if (event->type() == QEvent::Leave) hudTimer_->start();
+    } else if (watched == introPrompt_) {
+        if (event->type() == QEvent::MouseButtonPress) {
+            // One tap takes the skip. Ignoring it hides it once the window passes,
+            // and it does not come back for this file.
+            seekTo(introEnd_);
+            introDismissed_ = true;
+            introPrompt_->hide();
+            mss::diag::note("intro: taken, jumped to " + std::to_string(introEnd_));
+            return true;
+        }
     } else if (watched == nextPrompt_) {
         // Tapping it cancels. A prompt that swallows the tap and then advances
         // anyway starts an episode he is not there for.
@@ -2331,6 +2479,7 @@ void PlayerPage::applySnapshot(const PlayerSnapshot& snapshot) {
         seekBar_->setSeekEnabled(snapshot.durationSec > 0.0);
     }
     maybeOfferNextEpisode(snapshot);
+    maybeOfferIntroSkip();
     if (timeLabel_) timeLabel_->setText(formatTime(snapshot.positionSec));
     if (durationLabel_) durationLabel_->setText(QStringLiteral("/ %1").arg(formatTime(snapshot.durationSec)));
     if (overlay_) overlay_->setPosition(snapshot.positionSec);

@@ -72,6 +72,14 @@ public:
     // Chapters: the engine has always read them and the bar has always been
     // able to draw them; nothing connected the two.
     void skipChapter(int direction);
+    // Intro skip that learns: a chapter when the file has one that reads like
+    // an opening, his own remembered skip otherwise, and nothing at all when
+    // neither exists - a fixed ninety seconds would fire on films too.
+    [[nodiscard]] bool introWindow(double& start, double& end) const;
+    void maybeOfferIntroSkip();
+    [[nodiscard]] std::string seriesKey() const;
+    [[nodiscard]] std::string storedIntroWindow(const std::string& series) const;
+    void rememberIntroWindow(const std::string& series, double start, double end);
     void setVolume(double volume);
     void toggleMute();
     void toggleSubtitles();
@@ -127,6 +135,10 @@ public:
     QTimer* nextPromptTimer_ = nullptr;
     int nextPromptLeft_ = 0;
     bool nextOffered_ = false;
+    QLabel* introPrompt_ = nullptr;
+    double introStart_ = 0.0;
+    double introEnd_ = 0.0;
+    bool introDismissed_ = false;
     int enhanceCountdownLeft_ = 0;
     std::string enhancePendingMode_;
     void startEnhancementCountdown(const std::string& mode);
