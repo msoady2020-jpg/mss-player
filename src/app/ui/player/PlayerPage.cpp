@@ -2531,6 +2531,18 @@ void PlayerPage::stopPlayback() {
     if (pictureLabel_) pictureLabel_->hide();
     app_.engine().stop();
     app_.engine().setObserver(nullptr);
+    // No observer means no more snapshots, so the bar has to be cleared here:
+    // it kept the last timecodes of the stopped file and read "0:03 / 2:00"
+    // beside "Open a file to start playback".
+    if (timeLabel_) timeLabel_->setText(formatTime(0.0));
+    if (durationLabel_) durationLabel_->setText(QStringLiteral("/ %1").arg(formatTime(0.0)));
+    if (seekBar_) {
+        seekBar_->setDuration(0.0);
+        seekBar_->setPosition(0.0);
+        seekBar_->setBuffered(0.0);
+        seekBar_->setSeekEnabled(false);
+    }
+    if (frameRow_) frameRow_->hide();
     if (video_) video_->detach();
     overlay_->clearTracks();
     currentPath_.clear();
@@ -2999,11 +3011,15 @@ void PlayerPage::applySnapshot(const PlayerSnapshot& snapshot) {
     // the picture is moving.
     updateFrameRow();
 
+    // No file loaded means no timecodes anywhere on the bar. It used to keep the
+    // last numbers of a file that had been stopped, so the bar read "0:03 / 2:00"
+    // next to "Open a file to start playback" - two stories at once.
+    const bool loaded = !currentPath_.isEmpty();
     if (seekBar_) {
-        seekBar_->setDuration(snapshot.durationSec);
-        seekBar_->setPosition(snapshot.positionSec);
-        seekBar_->setBuffered(snapshot.positionSec + snapshot.cachedSec);
-        seekBar_->setSeekEnabled(snapshot.durationSec > 0.0);
+        seekBar_->setDuration(loaded ? snapshot.durationSec : 0.0);
+        seekBar_->setPosition(loaded ? snapshot.positionSec : 0.0);
+        seekBar_->setBuffered(loaded ? snapshot.positionSec + snapshot.cachedSec : 0.0);
+        seekBar_->setSeekEnabled(loaded && snapshot.durationSec > 0.0);
     }
     maybeOfferNextEpisode(snapshot);
     maybeOfferIntroSkip();
@@ -3011,8 +3027,10 @@ void PlayerPage::applySnapshot(const PlayerSnapshot& snapshot) {
     if (infoFps_) infoFps_->setText(QString::number(snapshot.fps, 'f', 3));
     if (infoDur_) infoDur_->setText(formatTime(snapshot.durationSec));
     if (infoFile_ && !currentPath_.isEmpty()) infoFile_->setText(QFileInfo(currentPath_).fileName());
-    if (timeLabel_) timeLabel_->setText(formatTime(snapshot.positionSec));
-    if (durationLabel_) durationLabel_->setText(QStringLiteral("/ %1").arg(formatTime(snapshot.durationSec)));
+    if (timeLabel_) timeLabel_->setText(formatTime(loaded ? snapshot.positionSec : 0.0));
+    if (durationLabel_) {
+        durationLabel_->setText(QStringLiteral("/ %1").arg(formatTime(loaded ? snapshot.durationSec : 0.0)));
+    }
     if (overlay_) overlay_->setPosition(snapshot.positionSec);
     if (playButton_) {
         playButton_->setIcon(Icon::icon(isPlaying() ? QStringLiteral("pause") : QStringLiteral("play"), 16,
