@@ -922,52 +922,65 @@ void MainWindow::runControlsProof(const QString& dir, const QString& videoPath) 
     };
 
     // Paused state first: the frame row must not be on screen while the picture
-    // is moving, and must be there when it stops.
+    // is moving, and must be there when it stops. The pause is set on the engine
+    // rather than toggled through the player, because a toggle read back through
+    // a lagging snapshot is how a proof ends up measuring playback and calling it
+    // a frame step.
     add(2500, [this, note] {
         if (!player_) { note("no_player=1"); return; }
         note(std::string("playing_at_start=") + std::to_string(player_->isPlaying() ? 1 : 0));
         note(std::string("frame_row_playing=") + std::to_string(player_->frameRowVisible() ? 1 : 0));
-        if (player_->isPlaying()) player_->togglePlayPause();
+        std::string error;
+        app_.engine().setProperty("pause", "yes", error);
     });
     add(3400, [this, note] {
         if (!player_) return;
         player_->showPanelForProof(0);
+        note(std::string("paused_state=") + std::to_string(player_->isPlaying() ? 1 : 0));
         note(std::string("frame_row_paused=") + std::to_string(player_->frameRowVisible() ? 1 : 0));
     });
-    add(4000, [remember, tap] { remember(); tap("frameFwd"); });
-    add(4700, [delta, tap] { delta("frame_fwd"); tap("frameFwd"); });
-    add(5400, [remember, tap] { remember(); tap("frameBack"); });
-    add(6100, [delta, capture] { delta("frame_back"); capture("controls-frame.png"); });
-    add(6800, [remember, tap] { remember(); tap("jumpFwd1"); });
-    add(7500, [delta, tap] { delta("jump_plus1"); tap("jumpBack1"); });
-    add(8200, [delta, remember, tap] { delta("jump_minus1"); remember(); tap("chapterNext"); });
-    add(8900, [this, delta, capture, note] {
+    // A baseline with no tap at all: if the picture is still moving while paused,
+    // a frame step cannot be told apart from playback and the proof would be
+    // measuring the wrong thing.
+    add(4100, [remember] { remember(); });
+    add(4800, [delta] { delta("baseline"); });
+    add(5500, [remember, tap] { remember(); tap("frameFwd"); });
+    add(6200, [delta, tap] { delta("frame_fwd"); tap("frameFwd"); });
+    add(6900, [delta, tap] { delta("frame_fwd2"); tap("frameBack"); });
+    add(7600, [delta, capture] { delta("frame_back"); capture("controls-frame.png"); });
+    add(8300, [remember, tap] { remember(); tap("jumpFwd1"); });
+    add(9000, [delta, tap] { delta("jump_plus1"); tap("jumpBack1"); });
+    add(9700, [delta, remember, tap] { delta("jump_minus1"); remember(); tap("chapterNext"); });
+    add(10400, [this, delta, capture, note] {
         delta("chapter_next");
         note("chapters=" + std::to_string(app_.engine().chapters().size()));
         capture("controls-seek.png");
     });
-    add(9600, [remember, tap] { remember(); tap("chapterPrev"); });
-    add(10300, [delta] { delta("chapter_prev"); });
-    add(11000, [this, tap, note] {
+    add(11100, [remember, tap] { remember(); tap("chapterPrev"); });
+    add(11800, [delta] { delta("chapter_prev"); });
+    add(12500, [this, tap, note] {
         tap("abButton");
         note(std::string("ab_after_first_tap=") + std::to_string(player_ ? player_->abState() : -1));
     });
-    add(11700, [this, tap, note] {
+    add(13200, [this, position, note] {
         if (player_) player_->seekTo(player_->positionSeconds() + 3.0);
+        note(std::string("ab_seek_at=") + QString::number(position(), 'f', 3).toStdString());
+    });
+    add(14200, [this, tap, note] {
         tap("abButton");
         note(std::string("ab_after_second_tap=") + std::to_string(player_ ? player_->abState() : -1));
     });
-    add(12600, [capture] { capture("controls-ab.png"); });
-    add(13300, [this, tap, note] {
+    add(15100, [capture] { capture("controls-ab.png"); });
+    add(15800, [this, tap, note] {
         tap("abButton");
         note(std::string("ab_after_third_tap=") + std::to_string(player_ ? player_->abState() : -1));
     });
-    add(14000, [this, tap, note] {
+    add(16500, [this, tap, note] {
         tap("stopButton");
         note(std::string("stop playing=") + std::to_string(player_ && player_->isPlaying() ? 1 : 0));
     });
-    add(14700, [capture] { capture("controls-stop.png"); });
-    add(15400, [note] { note("done=1"); QCoreApplication::exit(0); });
+    add(17200, [capture] { capture("controls-stop.png"); });
+    add(17900, [note] { note("done=1"); QCoreApplication::exit(0); });
 
     // One timer, not a pile of them: each tick runs whatever is due and writes
     // where it is, so a slow runner makes the proof slower instead of making it

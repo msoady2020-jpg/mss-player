@@ -796,13 +796,24 @@ jobs:
           }
           if ($log -notmatch "frame_row_paused=([01])") { throw "the record does not say whether the frame row appeared when paused" }
           if ([int]$Matches[1] -ne 1) { throw "the frame step row was missing while paused, so the two buttons are unreachable" }
+          if ($log -notmatch "paused_state=([01])") { throw "the record does not say whether the picture was paused" }
+          if ([int]$Matches[1] -ne 0) { throw "the picture was still playing after the proof paused it" }
+
+          # A baseline with no tap: if the playhead moves on its own while paused,
+          # a frame step cannot be told apart from playback.
+          if ($log -notmatch "baseline delta=([\-0-9.]+)") { throw "no baseline in the record: $log" }
+          $z = [double]$Matches[1]
+          if ([math]::Abs($z) -gt 0.02) { throw "the playhead moved $z seconds with no tap at all while paused, so a frame step cannot be measured" }
 
           if ($log -notmatch "frame_fwd delta=([\-0-9.]+)") { throw "no forward frame step in the record: $log" }
           $d = [double]$Matches[1]
-          if ($d -le 0 -or $d -gt 0.3) { throw "one tap on the forward frame button moved the playhead $d seconds" }
+          if ($d -le 0.01 -or $d -gt 0.2) { throw "one tap on the forward frame button moved the playhead $d seconds" }
+          if ($log -notmatch "frame_fwd2 delta=([\-0-9.]+)") { throw "the second forward frame step is missing" }
+          $d2 = [double]$Matches[1]
+          if ($d2 -le 0.01 -or $d2 -gt 0.2) { throw "the second tap on the forward frame button moved the playhead $d2 seconds" }
           if ($log -notmatch "frame_back delta=([\-0-9.]+)") { throw "no backward frame step in the record" }
           $b = [double]$Matches[1]
-          if ($b -ge 0 -or $b -lt -0.3) { throw "one tap on the backward frame button moved the playhead $b seconds" }
+          if ($b -ge -0.01 -or $b -lt -0.2) { throw "one tap on the backward frame button moved the playhead $b seconds" }
 
           if ($log -notmatch "jump_plus1 delta=([\-0-9.]+)") { throw "no +1 minute jump in the record" }
           $j = [double]$Matches[1]
