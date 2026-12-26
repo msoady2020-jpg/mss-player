@@ -104,6 +104,13 @@ public:
     // The comparison writes its own verdict file. The proof waits for this flag
     // instead of guessing how long two widget grabs take on a loaded runner.
     [[nodiscard]] bool compareProofFinished() const { return compareFinished_; }
+    // Read by the controls proof: the loop state the button is showing, and
+    // whether the frame row is on screen.
+    [[nodiscard]] int abState() const { return abState_; }
+    [[nodiscard]] bool frameRowVisible() const { return frameRow_ && frameRow_->isVisible(); }
+    void jumpBy(double seconds);
+    void updateAbButton();
+    void updateFrameRow();
     void showInfoPanel();
     void showSleepPanel();
     void showShortcutsPanel();
@@ -161,6 +168,12 @@ public:
     bool introDismissed_ = false;
     bool introFromChapter_ = false;
     bool compareFinished_ = false;
+    // The seek row's own controls: the loop, the four jumps and the chapter
+    // steps. He does not use keys, so every one of them is a button.
+    QPushButton* abButton_ = nullptr;
+    int abState_ = 0;   // 0 off, 1 A set, 2 A-B set
+    double loopB_ = 0.0;
+    QWidget* frameRow_ = nullptr;
     double panX_ = 0.0;
     double panY_ = 0.0;
     QLabel* zoomLabel_ = nullptr;

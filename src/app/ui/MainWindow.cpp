@@ -2,6 +2,7 @@
 
 #include "mss/media/MpvLibrary.h"
 
+#include <QAbstractButton>
 #include <QApplication>
 #include <QCloseEvent>
 #include <QComboBox>
@@ -153,13 +154,17 @@ void MainWindow::buildUi() {
     crumb_->setStyleSheet(QStringLiteral("color:%1;").arg(Theme::hex(Theme::instance().colors().mut)));
     titleLayout->addWidget(crumb_, 1);
 
+    // The badge used to say OFFLINE, which claims a measurement nobody took.
+    // It now says what is actually true of this build, and the tooltip carries
+    // the two things that can touch the network at all, in plain words.
     auto* offlineDot = new QLabel(QStringLiteral("●"), titleBar_);
     offlineDot->setStyleSheet(QStringLiteral("color:%1;").arg(Theme::hex(Theme::instance().colors().amber)));
     offlineDot->setToolTip(app_.text("offlineHint"));
     titleLayout->addWidget(offlineDot);
-    offlineLabel_ = new QLabel(app_.text("offline"), titleBar_);
+    offlineLabel_ = new QLabel(app_.text("offlineBadge"), titleBar_);
     offlineLabel_->setFont(Theme::instance().monoFont(9));
     offlineLabel_->setStyleSheet(QStringLiteral("color:%1;").arg(Theme::hex(Theme::instance().colors().amber)));
+    offlineLabel_->setToolTip(app_.text("offlineHint"));
     titleLayout->addWidget(offlineLabel_);
 
     languageButton_ = new QPushButton(QStringLiteral("ع"), titleBar_);
@@ -577,7 +582,10 @@ void MainWindow::applyLanguage() {
     QApplication::setLayoutDirection(rtl ? Qt::RightToLeft : Qt::LeftToRight);
     setStyleSheet(Theme::instance().styleSheet());
     if (languageButton_) languageButton_->setText(rtl ? QStringLiteral("EN") : QStringLiteral("ع"));
-    if (offlineLabel_) offlineLabel_->setText(app_.text("offline"));
+    if (offlineLabel_) {
+        offlineLabel_->setText(app_.text("offlineBadge"));
+        offlineLabel_->setToolTip(app_.text("offlineHint"));
+    }
     // Called from the settings page's own signal, so rebuild once it returns.
     QTimer::singleShot(0, this, [this] {
         if (!pages_) return;
@@ -848,6 +856,119 @@ void MainWindow::runCompareProof(const QString& dir, const QString& videoPath) {
         });
     });
     wait->start(250);
+}
+
+void MainWindow::runControlsProof(const QString& dir, const QString& videoPath) {
+    QDir().mkpath(dir);
+    if (videoPath.isEmpty()) {
+        mss::diag::note("controls-proof: no video given");
+        QCoreApplication::exit(2);
+        return;
+    }
+    // Every step writes a line here, including the ones that find nothing: a
+    // proof that stops talking halfway is a proof that proves nothing.
+    const auto note = [dir](const std::string& line) {
+        mss::diag::note("controls-proof: " + line);
+        QFile file(dir + "/controls.txt");
+        if (file.open(QIODevice::Append | QIODevice::Text)) {
+            file.write(QString::fromStdString(line + "\n").toUtf8());
+            file.close();
+        }
+    };
+    openPath(videoPath);
+
+    const auto button = [this](const char* name) -> QAbstractButton* {
+        return player_ ? player_->findChild<QAbstractButton*>(QString::fromLatin1(name)) : nullptr;
+    };
+    const auto tap = [this, button, note](const char* name) {
+        QAbstractButton* target = button(name);
+        if (!target) {
+            note(std::string("missing_button=") + name);
+            return false;
+        }
+        if (!target->isVisible()) note(std::string("hidden_button=") + name);
+        target->click();
+        return true;
+    };
+    const auto position = [this] { return player_ ? player_->positionSeconds() : 0.0; };
+    const auto capture = [this, dir, note](const char* name) {
+        const bool saved = grab().save(dir + "/" + QString::fromLatin1(name));
+        note(std::string("capture ") + name + "=" + std::to_string(saved ? 1 : 0));
+    };
+
+    auto steps = std::make_shared<std::vector<std::function<void()>>>();
+    auto last = std::make_shared<double>(0.0);
+    const auto remember = [position, last] { *last = position(); };
+    const auto delta = [position, last, note](const char* name) {
+        const double now = position();
+        note(std::string(name) + " delta=" + QString::number(now - *last, 'f', 3).toStdString() +
+             " at=" + QString::number(now, 'f', 3).toStdString());
+        *last = now;
+    };
+
+    // Paused state first: the frame row must not be on screen while the picture
+    // is moving, and must be there when it stops.
+    steps->push_back([this, note] {
+        if (!player_) { note("no_player"); return; }
+        note(std::string("playing_at_start=") + std::to_string(player_->isPlaying() ? 1 : 0));
+        note(std::string("frame_row_playing=") + std::to_string(player_->frameRowVisible() ? 1 : 0));
+        if (player_->isPlaying()) player_->togglePlayPause();
+    });
+    steps->push_back([this, note] {
+        if (!player_) return;
+        player_->showPanelForProof(0);
+        note(std::string("frame_row_paused=") + std::to_string(player_->frameRowVisible() ? 1 : 0));
+    });
+    steps->push_back([remember, tap] { remember(); tap("frameFwd"); });
+    steps->push_back([delta, tap] { delta("frame_fwd"); tap("frameFwd"); });
+    steps->push_back([remember, tap] { remember(); tap("frameBack"); });
+    steps->push_back([delta, capture] { delta("frame_back"); capture("controls-frame.png"); });
+    steps->push_back([remember, tap] { remember(); tap("jumpFwd1"); });
+    steps->push_back([delta, tap] { delta("jump_plus1"); tap("jumpBack1"); });
+    steps->push_back([delta, remember, tap] { delta("jump_minus1"); remember(); tap("chapterNext"); });
+    steps->push_back([this, delta, capture, note] {
+        delta("chapter_next");
+        const auto chapters = app_.engine().chapters();
+        note("chapters=" + std::to_string(chapters.size()));
+        capture("controls-seek.png");
+    });
+    steps->push_back([remember, tap] { remember(); tap("chapterPrev"); });
+    steps->push_back([delta] { delta("chapter_prev"); });
+    steps->push_back([this, tap, note] {
+        tap("abButton");
+        note(std::string("ab_after_first_tap=") + std::to_string(player_ ? player_->abState() : -1));
+    });
+    steps->push_back([this, tap, note] {
+        if (player_) player_->seekTo(player_->positionSeconds() + 3.0);
+        tap("abButton");
+        note(std::string("ab_after_second_tap=") + std::to_string(player_ ? player_->abState() : -1));
+    });
+    steps->push_back([capture] { capture("controls-ab.png"); });
+    steps->push_back([this, tap, note] {
+        tap("abButton");
+        note(std::string("ab_after_third_tap=") + std::to_string(player_ ? player_->abState() : -1));
+    });
+    steps->push_back([this, tap, note] {
+        tap("stopButton");
+        const bool playing = player_ && player_->isPlaying();
+        note(std::string("stop playing=") + std::to_string(playing ? 1 : 0));
+    });
+    steps->push_back([capture] { capture("controls-stop.png"); });
+    steps->push_back([note] { note("done"); QCoreApplication::exit(0); });
+
+    auto index = std::make_shared<int>(0);
+    auto runner = std::make_shared<std::function<void()>>();
+    // 700 ms a step: a tap, then the frame that shows its result. The runner is
+    // a chain rather than a pile of fixed timers, so a slow runner makes the
+    // proof slower instead of making it lie.
+    *runner = [this, steps, index, runner]() {
+        const int i = *index;
+        if (i >= static_cast<int>(steps->size())) return;
+        (*steps)[static_cast<size_t>(i)]();
+        *index = i + 1;
+        QTimer::singleShot(700, this, *runner);
+    };
+    QTimer::singleShot(2500, this, *runner);
 }
 
 // What each mode costs, measured on one clip in one run. The number that matters

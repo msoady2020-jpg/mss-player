@@ -746,6 +746,96 @@ jobs:
           Write-Host "zoom reached $final by tapping, and the picture changed"
           exit 0
 
+      - name: Prove the five controls he reaches for work by tapping them
+        continue-on-error: false
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = "Continue"
+          $dist = (Resolve-Path "dist/portable").Path
+          $exe = Join-Path $dist "mss-player.exe"
+          $shots = Join-Path $PWD "shots"
+          $proof = Join-Path $shots "controls"
+          New-Item -ItemType Directory -Force -Path $proof, "dist/screens" | Out-Null
+          Start-Transcript -Path "dist/screens/step-controls.txt" -Force | Out-Null
+
+          # A clip with real chapters: the chevrons cannot be proved against a
+          # file that has none, and "no chapters" is the only thing that would be
+          # measured. Sixty seconds, four chapters, same still picture throughout.
+          $still = Join-Path $shots "controls-still.png"
+          $base = Join-Path $shots "controls-base.mp4"
+          $clip = Join-Path $shots "controls-60s.mp4"
+          $meta = Join-Path $shots "controls-chapters.txt"
+          & ffmpeg -hide_banner -loglevel error -y -f lavfi -i "mandelbrot=size=1280x720:rate=25" -frames:v 1 $still
+          & ffmpeg -hide_banner -loglevel error -y -loop 1 -i $still -f lavfi -i "sine=frequency=440:duration=60" `
+            -t 60 -vf "scale=640:360" -c:v libx264 -crf 34 -pix_fmt yuv420p -c:a aac -shortest $base
+          $lines = @(";FFMETADATA1")
+          foreach ($i in 0..3) {
+            $lines += "[CHAPTER]", "TIMEBASE=1/1000", "START=$($i * 15000)", "END=$(($i + 1) * 15000)", "title=Chapter $($i + 1)"
+          }
+          Set-Content -Path $meta -Value $lines -Encoding ASCII
+          & ffmpeg -hide_banner -loglevel error -y -i $base -i $meta -map_metadata 1 -codec copy $clip
+          if (-not (Test-Path $clip)) { throw "the chaptered clip was not created" }
+
+          $env:QT_OPENGL = "software"
+          $proc = Start-Process -FilePath $exe -ArgumentList "--controls-proof", $proof, "--capture-video", $clip, "--software-gl" `
+            -WorkingDirectory $dist -PassThru
+          if (-not $proc.WaitForExit(60000)) { Stop-Process -Id $proc.Id -Force -ErrorAction SilentlyContinue }
+          Remove-Item env:QT_OPENGL -ErrorAction SilentlyContinue
+
+          $record = Join-Path $proof "controls.txt"
+          if (-not (Test-Path $record)) { throw "controls.txt was not written - the proof did not run" }
+          $log = Get-Content $record -Raw
+          Write-Host $log
+          Copy-Item $record "dist/screens/controls.txt" -Force
+
+          if ($log -notmatch "playing_at_start=([01])") { throw "the record does not say whether the picture was playing: $log" }
+          $wasPlaying = [int]$Matches[1]
+          if ($log -notmatch "frame_row_playing=([01])") { throw "the record does not say whether the frame row was on screen while playing" }
+          if ($wasPlaying -eq 1 -and [int]$Matches[1] -eq 1) {
+            throw "the frame step row was on screen while the picture was playing - a frame step then is meaningless"
+          }
+          if ($log -notmatch "frame_row_paused=([01])") { throw "the record does not say whether the frame row appeared when paused" }
+          if ([int]$Matches[1] -ne 1) { throw "the frame step row was missing while paused, so the two buttons are unreachable" }
+
+          if ($log -notmatch "frame_fwd delta=([\-0-9.]+)") { throw "no forward frame step in the record: $log" }
+          $d = [double]$Matches[1]
+          if ($d -le 0 -or $d -gt 0.3) { throw "one tap on the forward frame button moved the playhead $d seconds" }
+          if ($log -notmatch "frame_back delta=([\-0-9.]+)") { throw "no backward frame step in the record" }
+          $b = [double]$Matches[1]
+          if ($b -ge 0 -or $b -lt -0.3) { throw "one tap on the backward frame button moved the playhead $b seconds" }
+
+          if ($log -notmatch "jump_plus1 delta=([\-0-9.]+)") { throw "no +1 minute jump in the record" }
+          $j = [double]$Matches[1]
+          if ($j -lt 55 -or $j -gt 65) { throw "the +1 minute chip moved the playhead $j seconds" }
+          if ($log -notmatch "jump_minus1 delta=([\-0-9.]+)") { throw "no -1 minute jump in the record" }
+          $m = [double]$Matches[1]
+          if ($m -gt -55 -or $m -lt -65) { throw "the -1 minute chip moved the playhead $m seconds" }
+
+          if ($log -notmatch "chapters=([0-9]+)") { throw "the record does not say how many chapters the file had" }
+          $chapters = [int]$Matches[1]
+          if ($chapters -lt 2) { throw "the proof clip had $chapters chapters, so the chapter chevrons were never tested" }
+          if ($log -notmatch "chapter_next delta=([\-0-9.]+)") { throw "no next-chapter step in the record" }
+          $c = [double]$Matches[1]
+          if ($c -le 0) { throw "the next-chapter chevron did not move the playhead forward" }
+
+          if ($log -notmatch "ab_after_first_tap=([0-9]+)") { throw "the A/B button recorded nothing" }
+          if ([int]$Matches[1] -ne 1) { throw "the first tap on A/B did not set A" }
+          if ($log -notmatch "ab_after_second_tap=([0-9]+)") { throw "the A/B button recorded nothing on the second tap" }
+          if ([int]$Matches[1] -ne 2) { throw "the second tap on A/B did not set B" }
+          if ($log -notmatch "ab_after_third_tap=([0-9]+)") { throw "the A/B button recorded nothing on the third tap" }
+          if ([int]$Matches[1] -ne 0) { throw "the third tap on A/B did not clear the loop" }
+
+          if ($log -notmatch "stop playing=([01])") { throw "the stop button recorded nothing" }
+          if ([int]$Matches[1] -ne 0) { throw "the stop button left the picture playing" }
+
+          foreach ($name in @("controls-frame.png", "controls-seek.png", "controls-ab.png", "controls-stop.png")) {
+            if (-not (Test-Path (Join-Path $proof $name))) { throw "$name was not captured" }
+            Copy-Item (Join-Path $proof $name) "dist/screens/$name" -Force
+          }
+          Write-Host "five controls: stop, frame step, A/B, jumps and chapters all answered a tap"
+          Stop-Transcript | Out-Null
+          exit 0
+
       - name: Measure what each enhancement mode costs on the same clip
         continue-on-error: true
         shell: pwsh

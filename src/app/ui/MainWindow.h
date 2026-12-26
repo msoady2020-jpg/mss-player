@@ -54,6 +54,9 @@ public:
     void runCompareProof(const QString& dir, const QString& videoPath);
     // Drives the zoom buttons on the picture, because that is how he uses it.
     void runZoomProof(const QString& dir, const QString& videoPath);
+    // Taps the five controls he reaches for while watching - stop, frame step,
+    // A/B, the jumps and the chapter chevrons - and records what each one did.
+    void runControlsProof(const QString& dir, const QString& videoPath);
     void runAvsyncProof(const QString& dir, const QString& videoPath, int seconds, const QString& phase);
     void runStageCost(const QString& dir, const QString& videoPath, int seconds);
     void toggleFullscreen();

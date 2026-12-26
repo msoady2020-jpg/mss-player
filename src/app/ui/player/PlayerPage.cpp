@@ -398,6 +398,9 @@ void PlayerPage::buildUi() {
     auto* offline = new QLabel(app_.text("offline"), hudTop_);
     offline->setFont(Theme::instance().monoFont(9));
     offline->setStyleSheet(QStringLiteral("color:%1;").arg(Theme::hex(Theme::instance().colors().amber)));
+    // The short badge here and the full one in the title bar say the same thing,
+    // and both carry the two network exceptions in the tooltip.
+    offline->setToolTip(app_.text("offlineHint"));
     topLayout->addWidget(offline);
 
     auto* miniBtn = new IconBtn(QStringLiteral("mini"), app_.text("mini"), 15, hudTop_);
@@ -441,7 +444,51 @@ void PlayerPage::buildUi() {
     connect(seekBar_, &SeekBar::seekRequested, this, &PlayerPage::seekTo);
     connect(seekBar_, &SeekBar::scrubStarted, this, [this] { hudTimer_->stop(); });
     connect(seekBar_, &SeekBar::scrubFinished, this, [this] { pokeHud(); });
-    bottomLayout->addWidget(seekBar_);
+    // The timeline row. Everything on it is a control he uses while watching -
+    // the loop, the four jumps, the chapter steps - so it sits next to the seek
+    // bar and not in Settings, and every one of them is a tap. The bar below is
+    // already full at a thousand pixels wide; this row had the room.
+    auto* seekRow = new QHBoxLayout();
+    seekRow->setSpacing(6);
+    const QString chipStyle =
+        QStringLiteral("QPushButton { background: rgba(0,0,0,0.35); color: %1; border: 1px solid %2;"
+                       " border-radius: 4px; padding: 1px 7px; } QPushButton:hover { border-color: %1; }")
+            .arg(Theme::hex(Theme::instance().colors().mut), Theme::hex(Theme::instance().colors().mut2));
+
+    abButton_ = new QPushButton(QStringLiteral("A/B"), hudBottom_);
+    abButton_->setObjectName(QStringLiteral("abButton"));
+    abButton_->setCursor(Qt::PointingHandCursor);
+    abButton_->setFont(Theme::instance().monoFont(9));
+    abButton_->setToolTip(app_.text("abLoop"));
+    connect(abButton_, &QPushButton::clicked, this, &PlayerPage::toggleAbLoop);
+    seekRow->addWidget(abButton_);
+    updateAbButton();
+
+    const auto addJump = [&](const char* name, const QString& label, const char* tipKey, double seconds) {
+        auto* button = new QPushButton(label, hudBottom_);
+        button->setObjectName(QString::fromLatin1(name));
+        button->setCursor(Qt::PointingHandCursor);
+        button->setFont(Theme::instance().monoFont(9));
+        button->setToolTip(app_.text(tipKey));
+        button->setStyleSheet(chipStyle);
+        connect(button, &QPushButton::clicked, this, [this, seconds] { jumpBy(seconds); });
+        seekRow->addWidget(button);
+    };
+    addJump("jumpBack5", QStringLiteral("−5m"), "jumpBack5", -300.0);
+    addJump("jumpBack1", QStringLiteral("−1m"), "jumpBack1", -60.0);
+    addJump("jumpFwd1", QStringLiteral("+1m"), "jumpFwd1", 60.0);
+    addJump("jumpFwd5", QStringLiteral("+5m"), "jumpFwd5", 300.0);
+
+    auto* chapterPrev = new IconBtn(QStringLiteral("chevL"), app_.text("prevChapter"), 14, hudBottom_);
+    chapterPrev->setObjectName(QStringLiteral("chapterPrev"));
+    connect(chapterPrev, &QToolButton::clicked, this, [this] { skipChapter(-1); });
+    seekRow->addWidget(chapterPrev);
+    seekRow->addWidget(seekBar_, 1);
+    auto* chapterNext = new IconBtn(QStringLiteral("chevR"), app_.text("nextChapter"), 14, hudBottom_);
+    chapterNext->setObjectName(QStringLiteral("chapterNext"));
+    connect(chapterNext, &QToolButton::clicked, this, [this] { skipChapter(1); });
+    seekRow->addWidget(chapterNext);
+    bottomLayout->addLayout(seekRow);
 
     auto* controls = new QHBoxLayout();
     controls->setSpacing(6);
@@ -468,6 +515,10 @@ void PlayerPage::buildUi() {
     connect(playButton_, &QPushButton::clicked, this, &PlayerPage::togglePlayPause);
     controls->addWidget(playButton_);
 
+    auto* stopButton = new IconBtn(QStringLiteral("stop"), app_.text("stop"), 15, hudBottom_);
+    stopButton->setObjectName(QStringLiteral("stopButton"));
+    connect(stopButton, &QToolButton::clicked, this, &PlayerPage::stopPlayback);
+    controls->addWidget(stopButton);
     auto* fwd = new IconBtn(QStringLiteral("fwd"), app_.text("seekFwd"), 16, hudBottom_);
     connect(fwd, &QToolButton::clicked, this, [this] { seekBy(10.0); });
     controls->addWidget(fwd);
@@ -734,6 +785,32 @@ QWidget* PlayerPage::buildPicturePanel() {
     connect(zoomIn, &QPushButton::clicked, this, [this] { nudgeZoom(0.1); });
     zoomRow->addWidget(zoomIn);
     layout->addLayout(zoomRow);
+
+    // Frame stepping lives on the picture and only while it is paused: stepping
+    // a frame during playback is meaningless, and a button that does nothing
+    // reads as broken. Two taps, no key.
+    frameRow_ = new QWidget(page);
+    auto* frameLayout = new QHBoxLayout(frameRow_);
+    frameLayout->setContentsMargins(0, 0, 0, 0);
+    frameLayout->setSpacing(4);
+    auto* frameTitle = new QLabel(app_.text("frameStep"), frameRow_);
+    frameTitle->setFont(Theme::instance().uiFont(11));
+    frameLayout->addWidget(frameTitle);
+    frameLayout->addStretch(1);
+    auto* frameBack = new Btn(QStringLiteral("−1"), Btn::Bare, frameRow_);
+    frameBack->setObjectName(QStringLiteral("frameBack"));
+    frameBack->setFixedWidth(46);
+    frameBack->setToolTip(app_.text("frameBack"));
+    connect(frameBack, &QPushButton::clicked, this, [this] { stepFrame(-1); });
+    frameLayout->addWidget(frameBack);
+    auto* frameFwd = new Btn(QStringLiteral("+1"), Btn::Bare, frameRow_);
+    frameFwd->setObjectName(QStringLiteral("frameFwd"));
+    frameFwd->setFixedWidth(46);
+    frameFwd->setToolTip(app_.text("frameFwd"));
+    connect(frameFwd, &QPushButton::clicked, this, [this] { stepFrame(1); });
+    frameLayout->addWidget(frameFwd);
+    layout->addWidget(frameRow_);
+    frameRow_->hide();
 
     auto* fitRow = new QHBoxLayout();
     fitRow->setSpacing(4);
@@ -2311,6 +2388,9 @@ void PlayerPage::playPath(const QString& path, double startPosition) {
     sidecarsLoaded_ = false;
     loopAActive_ = false;
     loopA_ = 0.0;
+    loopB_ = 0.0;
+    abState_ = 0;
+    if (abButton_) updateAbButton();
     seekBar_->setLoopRange(std::nullopt, std::nullopt);
 
     if (spectrum_) {
@@ -2712,21 +2792,67 @@ void PlayerPage::startCompare() {
 }
 
 void PlayerPage::toggleAbLoop() {
-    if (!loopAActive_) {
+    if (currentPath_.isEmpty()) return;
+    if (abState_ == 0) {
         loopA_ = snapshot_.positionSec;
-        loopAActive_ = true;
+        abState_ = 1;
         app_.engine().setLoopRange(loopA_, loopA_);
         seekBar_->setLoopRange(loopA_, std::nullopt);
-        emit toastRequested(app_.text("abLoop"), formatTime(loopA_), false);
-    } else {
+        emit toastRequested(app_.text("abLoop"), app_.text("abSetA").arg(formatTime(loopA_)), false);
+    } else if (abState_ == 1) {
         const double b = snapshot_.positionSec;
         if (b > loopA_ + 0.5) {
+            loopB_ = b;
+            abState_ = 2;
             app_.engine().setLoopRange(loopA_, b);
             seekBar_->setLoopRange(loopA_, b);
-            emit toastRequested(app_.text("abLoop"), QStringLiteral("%1 → %2").arg(formatTime(loopA_), formatTime(b)), false);
+            emit toastRequested(app_.text("abLoop"),
+                                app_.text("abSetAB").arg(formatTime(loopA_), formatTime(b)), false);
+        } else {
+            // Saying nothing here is what a no-op control feels like: say why.
+            emit toastRequested(app_.text("abLoop"), app_.text("abTooShort"), true);
         }
-        loopAActive_ = false;
+    } else {
+        abState_ = 0;
+        loopB_ = 0.0;
+        app_.engine().clearLoopRange();
+        seekBar_->setLoopRange(std::nullopt, std::nullopt);
+        emit toastRequested(app_.text("abLoop"), app_.text("off"), false);
     }
+    loopAActive_ = abState_ != 0;
+    updateAbButton();
+}
+
+void PlayerPage::updateAbButton() {
+    if (!abButton_) return;
+    const auto& colors = Theme::instance().colors();
+    abButton_->setText(abState_ == 1 ? QStringLiteral("A") : abState_ == 2 ? QStringLiteral("A\u00b7B")
+                                                                          : QStringLiteral("A/B"));
+    // The state is on the button, not only in a toast that has already gone: a
+    // loop he cannot see the state of is a loop he will leave running by accident.
+    abButton_->setStyleSheet(
+        QStringLiteral("QPushButton { background: %1; color: %2; border: 1px solid %3; border-radius: 4px;"
+                       " padding: 1px 7px; }")
+            .arg(abState_ == 0 ? QStringLiteral("rgba(0,0,0,0.35)") : Theme::hex(colors.amber),
+                 Theme::hex(abState_ == 0 ? colors.mut : colors.ink),
+                 Theme::hex(abState_ == 0 ? colors.mut2 : colors.amber)));
+}
+
+void PlayerPage::updateFrameRow() {
+    if (!frameRow_) return;
+    // Only while paused, and only with something open: an empty player has no
+    // frames to step through.
+    frameRow_->setVisible(!currentPath_.isEmpty() && !isPlaying());
+}
+
+void PlayerPage::jumpBy(double seconds) {
+    if (currentPath_.isEmpty() || snapshot_.durationSec <= 0.0) return;
+    // A jump is not an intro skip. seekBy() learns from a deliberate forward jump
+    // in the first minutes, and a "+5 minutes" button is not him skipping an
+    // opening, so this seeks directly instead of going through that path.
+    const double target = std::max(0.0, std::min(snapshot_.durationSec, snapshot_.positionSec + seconds));
+    app_.engine().seekTo(target);
+    pokeHud();
 }
 
 void PlayerPage::toggleCinema() { setCinema(!cinema_); }
@@ -2864,6 +2990,10 @@ void PlayerPage::applySnapshot(const PlayerSnapshot& snapshot) {
                                 .arg(resolution, QString::fromStdString(media::HwDecPolicy::describe(snapshot.hwdecActive)),
                                      app_.text("offline")));
     }
+
+    // The frame row follows the play state: on screen while paused, gone while
+    // the picture is moving.
+    updateFrameRow();
 
     if (seekBar_) {
         seekBar_->setDuration(snapshot.durationSec);

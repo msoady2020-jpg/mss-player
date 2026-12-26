@@ -178,6 +178,9 @@ int main(int argc, char** argv) {
     QCommandLineOption zoomProof(QStringLiteral("zoom-proof"),
                                   QStringLiteral("Tap the zoom buttons on the picture and capture before and after"),
                                   QStringLiteral("dir"));
+    QCommandLineOption controlsProof(QStringLiteral("controls-proof"),
+                                      QStringLiteral("Tap stop, the frame steps, A/B, the jumps and the chapter buttons, and record what each one did"),
+                                      QStringLiteral("dir"));
     QCommandLineOption avsyncProof(QStringLiteral("avsync-proof"),
                                    QStringLiteral("Log mpv's avsync and frame counters over a playback, then exit"),
                                    QStringLiteral("dir"));
@@ -224,6 +227,7 @@ int main(int argc, char** argv) {
     parser.addOption(enhanceFpsProof);
     parser.addOption(compareProof);
     parser.addOption(zoomProof);
+    parser.addOption(controlsProof);
     parser.addOption(avsyncProof);
     parser.addOption(avsyncSeconds);
     parser.addOption(avsyncPhase);
@@ -396,6 +400,11 @@ int main(int argc, char** argv) {
     if (parser.isSet(zoomProof)) {
         window.runZoomProof(parser.value(zoomProof), parser.value(captureVideo));
         QTimer::singleShot(40000, &app, [&app] { app.exit(2); });
+    }
+
+    if (parser.isSet(controlsProof)) {
+        window.runControlsProof(parser.value(controlsProof), parser.value(captureVideo));
+        QTimer::singleShot(60000, &app, [&app] { app.exit(2); });
     }
 
     if (parser.isSet(avsyncProof)) {
