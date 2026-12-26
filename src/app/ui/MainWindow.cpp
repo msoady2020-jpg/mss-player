@@ -860,13 +860,9 @@ void MainWindow::runCompareProof(const QString& dir, const QString& videoPath) {
 
 void MainWindow::runControlsProof(const QString& dir, const QString& videoPath) {
     QDir().mkpath(dir);
-    if (videoPath.isEmpty()) {
-        mss::diag::note("controls-proof: no video given");
-        QCoreApplication::exit(2);
-        return;
-    }
-    // Every step writes a line here, including the ones that find nothing: a
-    // proof that stops talking halfway is a proof that proves nothing.
+    // Every line is written and closed immediately: a proof that is killed
+    // halfway must still say where it got to, and a buffered log that dies with
+    // the process is the same as no log at all.
     const auto note = [dir](const std::string& line) {
         mss::diag::note("controls-proof: " + line);
         QFile file(dir + "/controls.txt");
@@ -875,28 +871,38 @@ void MainWindow::runControlsProof(const QString& dir, const QString& videoPath) 
             file.close();
         }
     };
+    note("started=1");
+    if (videoPath.isEmpty()) {
+        note("failed reason=no_video");
+        QCoreApplication::exit(2);
+        return;
+    }
+    // This proof is about buttons, not about the upscaler. A heavy chain on a
+    // software renderer only adds a way to be slow, so the chain is off while
+    // the buttons are being tapped.
+    app_.settings().shaderMode = "off";
+    app_.saveSettings();
+
     openPath(videoPath);
+    note("opened=1");
 
     const auto button = [this](const char* name) -> QAbstractButton* {
         return player_ ? player_->findChild<QAbstractButton*>(QString::fromLatin1(name)) : nullptr;
     };
-    const auto tap = [this, button, note](const char* name) {
+    const auto tap = [button, note](const char* name) {
         QAbstractButton* target = button(name);
         if (!target) {
             note(std::string("missing_button=") + name);
-            return false;
+            return;
         }
         if (!target->isVisible()) note(std::string("hidden_button=") + name);
         target->click();
-        return true;
     };
     const auto position = [this] { return player_ ? player_->positionSeconds() : 0.0; };
     const auto capture = [this, dir, note](const char* name) {
         const bool saved = grab().save(dir + "/" + QString::fromLatin1(name));
         note(std::string("capture ") + name + "=" + std::to_string(saved ? 1 : 0));
     };
-
-    auto steps = std::make_shared<std::vector<std::function<void()>>>();
     auto last = std::make_shared<double>(0.0);
     const auto remember = [position, last] { *last = position(); };
     const auto delta = [position, last, note](const char* name) {
@@ -906,69 +912,83 @@ void MainWindow::runControlsProof(const QString& dir, const QString& videoPath) 
         *last = now;
     };
 
+    struct Step {
+        int atMs = 0;
+        std::function<void()> run;
+    };
+    auto steps = std::make_shared<std::vector<Step>>();
+    const auto add = [steps](int atMs, std::function<void()> run) {
+        steps->push_back(Step{atMs, std::move(run)});
+    };
+
     // Paused state first: the frame row must not be on screen while the picture
     // is moving, and must be there when it stops.
-    steps->push_back([this, note] {
-        if (!player_) { note("no_player"); return; }
+    add(2500, [this, note] {
+        if (!player_) { note("no_player=1"); return; }
         note(std::string("playing_at_start=") + std::to_string(player_->isPlaying() ? 1 : 0));
         note(std::string("frame_row_playing=") + std::to_string(player_->frameRowVisible() ? 1 : 0));
         if (player_->isPlaying()) player_->togglePlayPause();
     });
-    steps->push_back([this, note] {
+    add(3400, [this, note] {
         if (!player_) return;
         player_->showPanelForProof(0);
         note(std::string("frame_row_paused=") + std::to_string(player_->frameRowVisible() ? 1 : 0));
     });
-    steps->push_back([remember, tap] { remember(); tap("frameFwd"); });
-    steps->push_back([delta, tap] { delta("frame_fwd"); tap("frameFwd"); });
-    steps->push_back([remember, tap] { remember(); tap("frameBack"); });
-    steps->push_back([delta, capture] { delta("frame_back"); capture("controls-frame.png"); });
-    steps->push_back([remember, tap] { remember(); tap("jumpFwd1"); });
-    steps->push_back([delta, tap] { delta("jump_plus1"); tap("jumpBack1"); });
-    steps->push_back([delta, remember, tap] { delta("jump_minus1"); remember(); tap("chapterNext"); });
-    steps->push_back([this, delta, capture, note] {
+    add(4000, [remember, tap] { remember(); tap("frameFwd"); });
+    add(4700, [delta, tap] { delta("frame_fwd"); tap("frameFwd"); });
+    add(5400, [remember, tap] { remember(); tap("frameBack"); });
+    add(6100, [delta, capture] { delta("frame_back"); capture("controls-frame.png"); });
+    add(6800, [remember, tap] { remember(); tap("jumpFwd1"); });
+    add(7500, [delta, tap] { delta("jump_plus1"); tap("jumpBack1"); });
+    add(8200, [delta, remember, tap] { delta("jump_minus1"); remember(); tap("chapterNext"); });
+    add(8900, [this, delta, capture, note] {
         delta("chapter_next");
-        const auto chapters = app_.engine().chapters();
-        note("chapters=" + std::to_string(chapters.size()));
+        note("chapters=" + std::to_string(app_.engine().chapters().size()));
         capture("controls-seek.png");
     });
-    steps->push_back([remember, tap] { remember(); tap("chapterPrev"); });
-    steps->push_back([delta] { delta("chapter_prev"); });
-    steps->push_back([this, tap, note] {
+    add(9600, [remember, tap] { remember(); tap("chapterPrev"); });
+    add(10300, [delta] { delta("chapter_prev"); });
+    add(11000, [this, tap, note] {
         tap("abButton");
         note(std::string("ab_after_first_tap=") + std::to_string(player_ ? player_->abState() : -1));
     });
-    steps->push_back([this, tap, note] {
+    add(11700, [this, tap, note] {
         if (player_) player_->seekTo(player_->positionSeconds() + 3.0);
         tap("abButton");
         note(std::string("ab_after_second_tap=") + std::to_string(player_ ? player_->abState() : -1));
     });
-    steps->push_back([capture] { capture("controls-ab.png"); });
-    steps->push_back([this, tap, note] {
+    add(12600, [capture] { capture("controls-ab.png"); });
+    add(13300, [this, tap, note] {
         tap("abButton");
         note(std::string("ab_after_third_tap=") + std::to_string(player_ ? player_->abState() : -1));
     });
-    steps->push_back([this, tap, note] {
+    add(14000, [this, tap, note] {
         tap("stopButton");
-        const bool playing = player_ && player_->isPlaying();
-        note(std::string("stop playing=") + std::to_string(playing ? 1 : 0));
+        note(std::string("stop playing=") + std::to_string(player_ && player_->isPlaying() ? 1 : 0));
     });
-    steps->push_back([capture] { capture("controls-stop.png"); });
-    steps->push_back([note] { note("done"); QCoreApplication::exit(0); });
+    add(14700, [capture] { capture("controls-stop.png"); });
+    add(15400, [note] { note("done=1"); QCoreApplication::exit(0); });
 
+    // One timer, not a pile of them: each tick runs whatever is due and writes
+    // where it is, so a slow runner makes the proof slower instead of making it
+    // lie, and a stuck one still leaves a record of how far it got.
+    auto elapsed = std::make_shared<int>(0);
     auto index = std::make_shared<int>(0);
-    auto runner = std::make_shared<std::function<void()>>();
-    // 700 ms a step: a tap, then the frame that shows its result. The runner is
-    // a chain rather than a pile of fixed timers, so a slow runner makes the
-    // proof slower instead of making it lie.
-    *runner = [this, steps, index, runner]() {
-        const int i = *index;
-        if (i >= static_cast<int>(steps->size())) return;
-        (*steps)[static_cast<size_t>(i)]();
-        *index = i + 1;
-        QTimer::singleShot(700, this, *runner);
-    };
-    QTimer::singleShot(2500, this, *runner);
+    auto* tick = new QTimer(this);
+    connect(tick, &QTimer::timeout, this, [this, steps, index, elapsed, note, tick] {
+        *elapsed += 250;
+        while (*index < static_cast<int>(steps->size()) && (*steps)[static_cast<size_t>(*index)].atMs <= *elapsed) {
+            const int at = *index;
+            note("step=" + std::to_string(at));
+            (*steps)[static_cast<size_t>(at)].run();
+            *index = at + 1;
+        }
+        if (*index >= static_cast<int>(steps->size())) {
+            tick->stop();
+            tick->deleteLater();
+        }
+    });
+    tick->start(250);
 }
 
 // What each mode costs, measured on one clip in one run. The number that matters
