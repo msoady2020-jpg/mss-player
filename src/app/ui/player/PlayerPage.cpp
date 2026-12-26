@@ -1082,7 +1082,11 @@ void PlayerPage::showPanel(int index) {
     panelStack_->setCurrentIndex(index);
     panel_->show();
     panel_->raise();
-    panel_->setGeometry(width() - 344, 54, 330, height() - 120);
+    // The panel stops above the seek row. It used to reach down over the top of
+    // the HUD, and once the seek row carried the loop, the jumps and the chapter
+    // steps, an open panel covered the right-hand end of it - the next-chapter
+    // button was behind the panel while the panel was open.
+    panel_->setGeometry(width() - 344, 54, 330, height() - 200);
 }
 
 void PlayerPage::hidePanel() {
@@ -1947,7 +1951,7 @@ void PlayerPage::updateContentRect() {
     if (!overlay_ || !videoHost_) return;
     overlay_->setGeometry(videoHost_->geometry());
     overlay_->setContentRect(videoHost_->rect());
-    if (panel_ && panel_->isVisible()) panel_->setGeometry(width() - 344, 54, 330, height() - 120);
+    if (panel_ && panel_->isVisible()) panel_->setGeometry(width() - 344, 54, 330, height() - 200);
     if (errorOverlay_) errorOverlay_->setGeometry(videoHost_->geometry());
     if (compareOverlay_) compareOverlay_->setGeometry(videoHost_->geometry());
 }
