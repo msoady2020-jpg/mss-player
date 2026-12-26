@@ -2,7 +2,7 @@
 
 This file is the honest ledger. One row per feature, its state in the program, where the code is, and whether a CI run proves it. It replaces the older "code only" label, because "code only" hid the difference between a feature a person can reach, one that needs a key, one that exists only in the engine, and one that is not there.
 
-Last updated: 2026-12-25, against `ede2971`.
+Last updated: 2026-12-26, against `f66aee9`.
 
 ## The five states
 
@@ -26,12 +26,12 @@ Two environments matter:
 | Feature | State | Code | CI proof |
 | --- | --- | --- | --- |
 | Play, pause, seek | tap | `PlayerPage::togglePlayPause`, `seekBy`; `MpvEngine` | Scripted playback check: position advances in `selftest.json` |
-| Stop | key only | `PlayerPage::stopPlayback`; `MpvEngine::stop` | none |
+| Stop | tap (play cluster) + key | `PlayerPage::stopPlayback`; `MpvEngine::stop` | controls proof: `stop playing=0`, and the bar clears to 0:00 |
 | Speed 0.5x - 2.0x | tap | `PlayerPage` speed menu, `nudgeSpeed` | none |
-| Frame stepping | key only | `MainWindow::installShortcuts` -> `PlayerPage::stepFrame`; `MpvEngine::stepFrame` | none |
-| A-B loop | key only | `PlayerPage::toggleAbLoop`; `SeekBar::setLoopRange` | none |
-| Chapters, marks and skip | tap (seek bar) + key (PgUp/PgDn) | `SeekBar::setChapters`; `PlayerPage::skipChapter` | none |
-| Jump ladder (10 s / 60 s / 300 s) | key only | `MainWindow::installShortcuts` | none |
+| Frame stepping | tap (Picture panel, only while paused) + key | `PlayerPage::stepFrame`; `MpvEngine::stepFrame` | controls proof: +0.040 s forward, +0.040 s forward, -0.040 s back. Backward stepping was broken until this proof: `stepFrame` sent mpv's forward command for both directions |
+| A-B loop | tap (seek row, shows A / A-B / off) + key | `PlayerPage::toggleAbLoop`; `SeekBar::setLoopRange` | controls proof: state 1, then 2, then 0 across three taps |
+| Chapters, marks and skip | tap (chevrons at the ends of the seek row, and the marks on the bar) + key (PgUp/PgDn) | `SeekBar::setChapters`; `PlayerPage::skipChapter` | controls proof: one chapter forward (to 30.000 s) and one back, against a file built with four chapters |
+| Jump ladder | tap (four chips in the seek row: -5m, -1m, +1m, +5m) + keys | `PlayerPage::jumpBy`; `MainWindow::installShortcuts` | controls proof: +60.000 s and -60.000 s inside a two-minute file |
 | Theatre, mini, fullscreen, always on top | tap + key | `PlayerPage::setCinema`; `MainWindow::toggleMiniPlayer`, `toggleFullscreen`, `applyAlwaysOnTop` | fullscreen fill is in the enhancement step |
 | Sleep timer: stop playback, sleep or shut down | tap | `PlayerPage::startSleepTimer`; `media::SleepTimer` | none |
 | Seek bar thumbnails | tap (passive) | `media::Thumbnailer`; `SeekBar` | none |
@@ -119,6 +119,7 @@ probably do not work, and they are listed here as broken until a run says otherw
 | --- | --- | --- | --- |
 | Phone remote: local page with a PIN | tap (Settings, off by default; listens on every interface while it is on) | `app::RemoteServer`; `RemoteControl` | none |
 | Toasts: the app's only feedback channel | automatic | `ui::ToastHost`; `showToast` | zoom proof: three taps on + produce one card reading 1.30x, just above the bar, clear of the picture |
+| The offline badge | static label | `MainWindow::buildTitleBar`; `offlineBadge` / `offlineHint` | none: it is a label, not a measurement. It says NO ACCOUNT - NO TELEMETRY, and its tooltip names the only two network users - the phone remote and the DLNA browser - both off until turned on |
 | Arabic and English with RTL layout | tap (Settings) | `core::I18n`, `I18nData`; `Theme` | screenshots of every page in both languages |
 | Interface profiles: Simple, Advanced, Studio | absent (the row was removed from Settings) | `Settings::uiMode` is still read and written so old settings files keep their value, and nothing acts on it | - |
 | High contrast | tap (Settings) | `Theme::setHighContrast` | none |
@@ -135,13 +136,16 @@ Skins, 3D, DVD and Blu-ray menus, screen recording, accounts, telemetry, ads. Ea
 
 ## What CI proves, and what it does not
 
-Proven by an artifact from a run: the app builds, starts, paints video, loads an Arabic sidecar subtitle, moves the position, reaches 150% volume and back, visits Settings, shows every page in both languages, changes the picture with the enhancement chain, draws the countdown, swaps the chain under a playing picture, reads back the scaler and filter values mpv was handed, measures frame rate per mode, measures A/V drift and per-stage cost, proves zoom by tapping the buttons a thumb would tap (with the readout on the bar and Media Info in the same captures), writes a compare verdict with the frame index of both halves, writes an installer, a portable archive, an icon and a desktop shortcut.
+Proven by an artifact from a run: the app builds, starts, paints video, loads an Arabic sidecar subtitle, moves the position, reaches 150% volume and back, visits Settings, shows every page in both languages, changes the picture with the enhancement chain, draws the countdown, swaps the chain under a playing picture, reads back the scaler and filter values mpv was handed, measures frame rate per mode, measures A/V drift and per-stage cost, proves zoom by tapping the buttons a thumb would tap (with the readout on the bar and Media Info in the same captures), writes a compare verdict with the frame index of both halves, taps stop, the frame steps, the A-B loop, the four jumps and the chapter chevrons on a file built with real chapters and checks the numbers each one moved, writes an installer, a portable archive, an icon and a desktop shortcut.
 
 Not proven, though the code exists: everything marked "none" above. The largest gaps are the upscale gate (one CI step, and the runs before `f492b84` did not exercise it), the self-check revert (the software renderer never loses frames), the whole Toolbox page (untested rather than unprovable), the quick panel and its knobs, pan, intro skip and next episode, and anything that needs a GPU or an HDR file.
 
 ## Reachable only by keyboard
 
-Five controls exist only as key bindings: stop, frame stepping, A-B loop, the jump ladder (10 s / 60 s / 300 s) and chapter skipping on PgUp/PgDn. Chapter marks themselves are drawn on the seek bar and can be tapped, so chapter *skipping* is the part that is key-only. For this user, who does not type commands and does not use chorded keys, a key-only control is an absent control: these five are the largest real gap in the build, ahead of anything on the list above.
+None of the controls a person reaches for while watching is key-only any more.
+Stop, frame stepping, the A-B loop, the jump ladder and the chapter steps all
+have a tap, and each one is proved by the controls proof tapping it. The key
+bindings remain for anyone who wants them; they are no longer the only way in.
 
 ## Limits of the evidence
 
