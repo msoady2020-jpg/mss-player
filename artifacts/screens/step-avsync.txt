@@ -1,0 +1,31 @@
+**********************
+PowerShell transcript start
+Start time: 20261226083823
+Username: runnervm8z2it\runneradmin
+RunAs User: runnervm8z2it\runneradmin
+Configuration Name: 
+Machine: runnervm8z2it (Microsoft Windows NT 10.0.26100.0)
+Host Application: C:\Program Files\PowerShell\7\pwsh.dll -command . 'D:\a\_temp\8cfb6c21-e9cb-44f6-9eaa-fac32640ce3e.ps1'
+Process ID: 9424
+PSVersion: 7.6.11
+PSEdition: Core
+GitCommitId: 7.6.11
+OS: Microsoft Windows 10.0.26100
+Platform: Win32NT
+PSCompatibleVersions: 1.0, 2.0, 3.0, 4.0, 5.0, 5.1, 6.0, 7.0
+PSRemotingProtocolVersion: 2.4
+SerializationVersion: 1.1.0.1
+WSManStackVersion: 3.0
+**********************
+
+avsync sample: 16735422 bytes
+::warning::the mpv log for the off pass has no A-V line - drift not measurable from the log either
+::warning::the mpv log for the on pass has no A-V line - drift not measurable from the log either
+saved avsync-mpvlog.txt
+enhancement=on avsync=unreadable audio_gap=unreadable mistimed=0 decoder_dropped=0 vo_dropped=0 video_sync=audio samples=0
+::warning::avsync NOT READABLE from this player build - no drift number, and no claim either way
+AVSYNC VERDICT avsync NOT READABLE from this player build - no drift number, and no claim either way
+**********************
+PowerShell transcript end
+End time: 20261226084233
+**********************

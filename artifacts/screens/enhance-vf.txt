@@ -1,0 +1,15 @@
+2026-12-26 08:34 [INFO] picture: vf requested 'lavfi=[unsharp=5:5:0.400]' applied 'lavfi=graph=%17%unsharp=5:5:0.400'
+2026-12-26 08:34 [INFO] picture: scaler requested 'ewa_lanczossharp' applied 'ewa_lanczossharp'
+2026-12-26 08:34 [INFO] picture: eq brightness 1.000 contrast 1.000 saturation 1.000 gamma 1.000
+2026-12-26 08:34 [INFO] picture: vf requested 'lavfi=[unsharp=5:5:0.400]' applied 'lavfi=graph=%17%unsharp=5:5:0.400'
+2026-12-26 08:34 [INFO] picture: scaler requested 'ewa_lanczossharp' applied 'ewa_lanczossharp'
+2026-12-26 08:34 [INFO] picture: eq brightness 1.000 contrast 1.000 saturation 1.000 gamma 1.000
+2026-12-26 08:34 [INFO] picture: vf requested 'lavfi=[unsharp=5:5:0.400]' applied 'lavfi=graph=%17%unsharp=5:5:0.400'
+2026-12-26 08:34 [INFO] picture: scaler requested 'ewa_lanczossharp' applied 'ewa_lanczossharp'
+2026-12-26 08:34 [INFO] picture: eq brightness 1.000 contrast 1.000 saturation 1.000 gamma 1.000
+2026-12-26 08:35 [INFO] picture: vf requested 'lavfi=[unsharp=5:5:1.080]' applied 'lavfi=graph=%17%unsharp=5:5:1.080'
+2026-12-26 08:35 [INFO] picture: scaler requested 'ewa_lanczossharp' applied 'ewa_lanczossharp'
+2026-12-26 08:35 [INFO] picture: eq brightness 1.000 contrast 1.000 saturation 1.000 gamma 1.000
+2026-12-26 08:35 [INFO] picture: vf requested 'lavfi=[unsharp=5:5:1.080]' applied 'lavfi=graph=%17%unsharp=5:5:1.080'
+2026-12-26 08:35 [INFO] picture: scaler requested 'ewa_lanczossharp' applied 'ewa_lanczossharp'
+2026-12-26 08:35 [INFO] picture: eq brightness 1.000 contrast 1.000 saturation 1.000 gamma 1.000

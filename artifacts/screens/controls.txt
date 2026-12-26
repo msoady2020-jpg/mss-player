@@ -1,0 +1,48 @@
+started=1
+opened=1
+step=0
+playing_at_start=1
+frame_row_playing=0
+step=1
+paused_state=0
+frame_row_paused=1
+step=2
+step=3
+baseline delta=0.000 at=2.000
+step=4
+step=5
+frame_fwd delta=0.040 at=2.040
+step=6
+frame_fwd2 delta=0.040 at=2.080
+step=7
+frame_back delta=-0.040 at=2.040
+capture controls-frame.png=1
+step=8
+hidden_button=jumpFwd1
+step=9
+jump_plus1 delta=60.000 at=62.040
+step=10
+jump_minus1 delta=-60.000 at=2.040
+step=11
+chapter_next delta=27.960 at=30.000
+chapters=4
+capture controls-seek.png=1
+step=12
+step=13
+chapter_prev delta=-30.000 at=0.000
+step=14
+ab_after_first_tap=1
+step=15
+ab_seek_at=0.000
+step=16
+ab_after_second_tap=2
+step=17
+capture controls-ab.png=1
+step=18
+ab_after_third_tap=0
+step=19
+stop playing=0
+step=20
+capture controls-stop.png=1
+step=21
+done=1

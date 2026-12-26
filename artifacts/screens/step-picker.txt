@@ -1,0 +1,24 @@
+**********************
+PowerShell transcript start
+Start time: 20261226084411
+Username: runnervm8z2it\runneradmin
+RunAs User: runnervm8z2it\runneradmin
+Configuration Name: 
+Machine: runnervm8z2it (Microsoft Windows NT 10.0.26100.0)
+Host Application: C:\Program Files\PowerShell\7\pwsh.dll -command . 'D:\a\_temp\e2036dae-4fcf-4673-a251-ce3dc1aa5fad.ps1'
+Process ID: 9076
+PSVersion: 7.6.11
+PSEdition: Core
+GitCommitId: 7.6.11
+OS: Microsoft Windows 10.0.26100
+Platform: Win32NT
+PSCompatibleVersions: 1.0, 2.0, 3.0, 4.0, 5.0, 5.1, 6.0, 7.0
+PSRemotingProtocolVersion: 2.4
+SerializationVersion: 1.1.0.1
+WSManStackVersion: 3.0
+**********************
+saved D:\a\mss-player\mss-player\shots\10-file-picker.png (64974 bytes)
+**********************
+PowerShell transcript end
+End time: 20261226084424
+**********************

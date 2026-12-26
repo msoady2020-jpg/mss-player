@@ -1,0 +1,1 @@
+enhancement=on avsync=unreadable audio_gap=unreadable mistimed=0 decoder_dropped=0 vo_dropped=0 video_sync=audio samples=0

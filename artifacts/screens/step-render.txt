@@ -1,0 +1,33 @@
+**********************
+PowerShell transcript start
+Start time: 20261226083509
+Username: runnervm8z2it\runneradmin
+RunAs User: runnervm8z2it\runneradmin
+Configuration Name: 
+Machine: runnervm8z2it (Microsoft Windows NT 10.0.26100.0)
+Host Application: C:\Program Files\PowerShell\7\pwsh.dll -command . 'D:\a\_temp\866bca6d-8336-4367-ac73-1a3f118e8b6e.ps1'
+Process ID: 9428
+PSVersion: 7.6.11
+PSEdition: Core
+GitCommitId: 7.6.11
+OS: Microsoft Windows 10.0.26100
+Platform: Win32NT
+PSCompatibleVersions: 1.0, 2.0, 3.0, 4.0, 5.0, 5.1, 6.0, 7.0
+PSRemotingProtocolVersion: 2.4
+SerializationVersion: 1.1.0.1
+WSManStackVersion: 3.0
+**********************
+
+ffmpeg exit: 0
+RENDER gl 3.0 Mesa 11.2.2
+RENDER render-context-ready
+RENDER frames=1 lit=230400/230400
+RENDER result=picture
+the picture paints: RENDER gl 3.0 Mesa 11.2.2
+RENDER render-context-ready
+RENDER frames=1 lit=230400/230400
+RENDER result=picture
+**********************
+PowerShell transcript end
+End time: 20261226083511
+**********************

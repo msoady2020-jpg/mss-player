@@ -1,0 +1,4 @@
+none dropped=0 mistimed=nan vf_fps=25.00
+sharpen dropped=0 mistimed=nan vf_fps=25.00
+sharpen+deband dropped=0 mistimed=nan vf_fps=25.00
+sharpen+deband+denoise dropped=0 mistimed=nan vf_fps=25.00

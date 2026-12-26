@@ -1,0 +1,4 @@
+playing at 2.000000 zoom 1.000000
+before 1 zoom 1.000000
+after three taps 1 zoom 1.300000
+info panel 1

@@ -1,0 +1,47 @@
+**********************
+PowerShell transcript start
+Start time: 20261226083511
+Username: runnervm8z2it\runneradmin
+RunAs User: runnervm8z2it\runneradmin
+Configuration Name: 
+Machine: runnervm8z2it (Microsoft Windows NT 10.0.26100.0)
+Host Application: C:\Program Files\PowerShell\7\pwsh.dll -command . 'D:\a\_temp\fc22c0a7-1c0b-4aa7-8526-46b88dbcd40c.ps1'
+Process ID: 8700
+PSVersion: 7.6.11
+PSEdition: Core
+GitCommitId: 7.6.11
+OS: Microsoft Windows 10.0.26100
+Platform: Win32NT
+PSCompatibleVersions: 1.0, 2.0, 3.0, 4.0, 5.0, 5.1, 6.0, 7.0
+PSRemotingProtocolVersion: 2.4
+SerializationVersion: 1.1.0.1
+WSManStackVersion: 3.0
+**********************
+
+
+360p sample: 68170 bytes
+saved before.png (598279 bytes)
+saved after.png (598044 bytes)
+saved fullscreen.png (777888 bytes)
+saved bar-after-one-move.png (772807 bytes)
+bar returned on one move: captures differ
+PSNR   Stream #0:0 (png) -> psnr   Stream #1:0 (png) -> psnr   psnr:default -> Stream #0:0 (wrapped_avframe) [Parsed_psnr_0 @ 0000017e81a6e280] PSNR r:45.621420 g:50.045861 b:31.817712 average:36.349452 min:36.349452 max:36.349452
+2026-12-26 08:34 [INFO] picture: vf requested 'lavfi=[unsharp=5:5:0.400]' applied 'lavfi=graph=%17%unsharp=5:5:0.400'
+2026-12-26 08:34 [INFO] picture: scaler requested 'ewa_lanczossharp' applied 'ewa_lanczossharp'
+2026-12-26 08:34 [INFO] picture: eq brightness 1.000 contrast 1.000 saturation 1.000 gamma 1.000
+2026-12-26 08:34 [INFO] picture: vf requested 'lavfi=[unsharp=5:5:0.400]' applied 'lavfi=graph=%17%unsharp=5:5:0.400'
+2026-12-26 08:34 [INFO] picture: scaler requested 'ewa_lanczossharp' applied 'ewa_lanczossharp'
+2026-12-26 08:34 [INFO] picture: eq brightness 1.000 contrast 1.000 saturation 1.000 gamma 1.000
+2026-12-26 08:34 [INFO] picture: vf requested 'lavfi=[unsharp=5:5:0.400]' applied 'lavfi=graph=%17%unsharp=5:5:0.400'
+2026-12-26 08:34 [INFO] picture: scaler requested 'ewa_lanczossharp' applied 'ewa_lanczossharp'
+2026-12-26 08:34 [INFO] picture: eq brightness 1.000 contrast 1.000 saturation 1.000 gamma 1.000
+2026-12-26 08:35 [INFO] picture: vf requested 'lavfi=[unsharp=5:5:1.080]' applied 'lavfi=graph=%17%unsharp=5:5:1.080'
+2026-12-26 08:35 [INFO] picture: scaler requested 'ewa_lanczossharp' applied 'ewa_lanczossharp'
+2026-12-26 08:35 [INFO] picture: eq brightness 1.000 contrast 1.000 saturation 1.000 gamma 1.000
+2026-12-26 08:35 [INFO] picture: vf requested 'lavfi=[unsharp=5:5:1.080]' applied 'lavfi=graph=%17%unsharp=5:5:1.080'
+2026-12-26 08:35 [INFO] picture: scaler requested 'ewa_lanczossharp' applied 'ewa_lanczossharp'
+2026-12-26 08:35 [INFO] picture: eq brightness 1.000 contrast 1.000 saturation 1.000 gamma 1.000
+**********************
+PowerShell transcript end
+End time: 20261226083525
+**********************

@@ -1,0 +1,14 @@
+{
+  "ok": true,
+  "file": "C:/Users/RUNNER~1/AppData/Local/Temp/mss-media/sample.mp4",
+  "probeTool": "ffmpeg",
+  "durationSec": 5.00,
+  "width": 1280,
+  "height": 720,
+  "videoCodec": "h264",
+  "pixelFormat": "yuv420p",
+  "audioCodec": "aac",
+  "audioChannels": 1,
+  "tracks": 2,
+  "error": ""
+}

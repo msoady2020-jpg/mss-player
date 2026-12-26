@@ -1,0 +1,28 @@
+**********************
+PowerShell transcript start
+Start time: 20261226084234
+Username: runnervm8z2it\runneradmin
+RunAs User: runnervm8z2it\runneradmin
+Configuration Name: 
+Machine: runnervm8z2it (Microsoft Windows NT 10.0.26100.0)
+Host Application: C:\Program Files\PowerShell\7\pwsh.dll -command . 'D:\a\_temp\eda5b6f0-48b3-494f-9e9d-5c0fcf0389e2.ps1'
+Process ID: 10140
+PSVersion: 7.6.11
+PSEdition: Core
+GitCommitId: 7.6.11
+OS: Microsoft Windows 10.0.26100
+Platform: Win32NT
+PSCompatibleVersions: 1.0, 2.0, 3.0, 4.0, 5.0, 5.1, 6.0, 7.0
+PSRemotingProtocolVersion: 2.4
+SerializationVersion: 1.1.0.1
+WSManStackVersion: 3.0
+**********************
+
+none dropped=0 mistimed=nan vf_fps=25.00
+sharpen dropped=0 mistimed=nan vf_fps=25.00
+sharpen+deband dropped=0 mistimed=nan vf_fps=25.00
+sharpen+deband+denoise dropped=0 mistimed=nan vf_fps=25.00
+**********************
+PowerShell transcript end
+End time: 20261226084411
+**********************

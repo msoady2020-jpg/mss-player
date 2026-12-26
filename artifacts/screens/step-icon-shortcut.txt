@@ -1,0 +1,41 @@
+**********************
+PowerShell transcript start
+Start time: 20261226084424
+Username: runnervm8z2it\runneradmin
+RunAs User: runnervm8z2it\runneradmin
+Configuration Name: 
+Machine: runnervm8z2it (Microsoft Windows NT 10.0.26100.0)
+Host Application: C:\Program Files\PowerShell\7\pwsh.dll -command . 'D:\a\_temp\7392fe1d-f1a9-4e77-b854-a8a86a2c9731.ps1'
+Process ID: 4664
+PSVersion: 7.6.11
+PSEdition: Core
+GitCommitId: 7.6.11
+OS: Microsoft Windows 10.0.26100
+Platform: Win32NT
+PSCompatibleVersions: 1.0, 2.0, 3.0, 4.0, 5.0, 5.1, 6.0, 7.0
+PSRemotingProtocolVersion: 2.4
+SerializationVersion: 1.1.0.1
+WSManStackVersion: 3.0
+**********************
+icon from exe: 32x32
+dialog-mode=1
+dialog-accept=1
+dialog-filter=Media (*.3gp *.asf *.avi *.dat *.divx *.f4v *.flv *.iso *.m2ts *.m2v *.m4v *.mkv *.mov *.mp4 *.mpeg *.mpg *.mts *.mxf *.ogv *.rm *.rmvb *.ts *.vob *.webm *.wmv *.aac *.aif *.aiff *.alac *.ape *.dff *.dsf *.flac *.m4a *.mka *.mp3 *.oga *.ogg *.opus *.wav *.wma) | All files (*.*)
+dialog-extensions=41
+picker: ExistingFile, AcceptOpen, 41 extensions
+shortcut-exe=D:/a/mss-player/mss-player/dist/portable/mss-player.exe
+shortcut-path=C:\Users\runneradmin\Desktop\MSS Player.lnk
+shortcut-created=1
+shortcut-exists=1
+shortcut-error=
+lnk: C:\Users\runneradmin\Desktop\MSS Player.lnk
+lnk bytes: 927
+target: D:\a\mss-player\mss-player\dist\portable\mss-player.exe
+working dir: D:/a/mss-player/mss-player/dist/portable
+icon: D:/a/mss-player/mss-player/dist/portable/mss-player.exe,0
+description: MSS Player - offline media player
+shortcut icon: 32x32
+**********************
+PowerShell transcript end
+End time: 20261226084425
+**********************
