@@ -589,8 +589,12 @@ void MpvEngine::seekBy(double deltaSeconds) {
 }
 
 void MpvEngine::stepFrame(int direction) {
-    impl_->command({"frame-step"});
-    (void)direction;
+    // mpv has two commands, not one with a sign: frame-step goes forward and
+    // frame-back-step goes back. This sent frame-step for both directions, so
+    // "previous frame" moved forward - a control that did the opposite of what
+    // it said, hidden behind a key he never presses. The controls proof caught
+    // it the first time the button was tapped.
+    impl_->command({direction < 0 ? "frame-back-step" : "frame-step"});
 }
 
 void MpvEngine::setVolume(double volume) {
