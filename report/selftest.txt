@@ -1,0 +1,1 @@
+SELFTEST ok platform=windows qt=6.8.0 window=1028x749 frame=1028x749 png=yes

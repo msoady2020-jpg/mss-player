@@ -1,0 +1,189 @@
+[0/2] Re-checking globbed directories...
+[1/114] Building CXX object CMakeFiles\mss_core.dir\src\adaptive\PerfMonitor.cpp.obj
+[2/114] Building CXX object CMakeFiles\mss_core.dir\src\core\I18nData.cpp.obj
+[3/114] Building CXX object CMakeFiles\mss_core.dir\src\core\I18n.cpp.obj
+[4/114] Building CXX object CMakeFiles\mss_core.dir\src\adaptive\AdaptiveEngine.cpp.obj
+[5/114] Building CXX object CMakeFiles\mss_core.dir\src\core\Json.cpp.obj
+[6/114] Building CXX object CMakeFiles\mss_core.dir\src\core\Log.cpp.obj
+[7/114] Building CXX object CMakeFiles\mss_core.dir\src\core\PlaybackModel.cpp.obj
+[8/114] Building CXX object CMakeFiles\mss_core.dir\src\adaptive\HardwareProbe.cpp.obj
+C:\Program Files\Microsoft Visual Studio\18\Enterprise\VC\Tools\MSVC\14.52.37025\include\xutility(5121): warning C4244: '=': conversion from 'WCHAR' to 'char', possible loss of data
+C:\Program Files\Microsoft Visual Studio\18\Enterprise\VC\Tools\MSVC\14.52.37025\include\xutility(5121): note: the template instantiation context (the oldest one first) is
+D:\a\mss-player\mss-player\src\adaptive\HardwareProbe.cpp(159): note: see reference to function template instantiation or specialization 'std::basic_string<char,std::char_traits<char>,std::allocator<char>>::basic_string<WCHAR*,0>(_Iter,_Iter,const _Alloc &)' being compiled
+        with
+        [
+            _Iter=WCHAR *,
+            _Alloc=std::allocator<char>
+        ]
+D:\a\mss-player\mss-player\src\adaptive\HardwareProbe.cpp(159): note: see the first reference to 'std::basic_string<char,std::char_traits<char>,std::allocator<char>>::basic_string' in 'mss::adaptive::HardwareProbe::probe'
+C:\Program Files\Microsoft Visual Studio\18\Enterprise\VC\Tools\MSVC\14.52.37025\include\xstring(862): note: see reference to function template instantiation or specialization 'void std::basic_string<char,std::char_traits<char>,std::allocator<char>>::_Construct_from_iter<WCHAR*,WCHAR*,_Size_type>(_Iter,const _Sent,_Size)' being compiled
+        with
+        [
+            _Size_type=unsigned __int64,
+            _Iter=WCHAR *,
+            _Sent=WCHAR *,
+            _Size=unsigned __int64
+        ]
+C:\Program Files\Microsoft Visual Studio\18\Enterprise\VC\Tools\MSVC\14.52.37025\include\xstring(1018): note: see reference to function template instantiation or specialization '_OutIt *std::_Copy_n_unchecked4<WCHAR*,_Size,char*>(_InIt,_SizeTy,_OutIt)' being compiled
+        with
+        [
+            _OutIt=char *,
+            _Size=unsigned __int64,
+            _InIt=WCHAR *,
+            _SizeTy=unsigned __int64
+        ]
+[9/114] Building CXX object CMakeFiles\mss_core.dir\src\core\Str.cpp.obj
+[10/114] Building CXX object CMakeFiles\mss_core.dir\src\core\Time.cpp.obj
+[11/114] Building CXX object CMakeFiles\mss_core.dir\src\core\Fs.cpp.obj
+[12/114] Building CXX object CMakeFiles\mss_core.dir\src\library\Bookmarks.cpp.obj
+[13/114] Building CXX object CMakeFiles\mss_core.dir\src\library\Database.cpp.obj
+[14/114] Building CXX object CMakeFiles\mss_core.dir\src\core\Process.cpp.obj
+[15/114] Building CXX object CMakeFiles\mss_core.dir\src\library\Dlna.cpp.obj
+[16/114] Building CXX object CMakeFiles\mss_core.dir\src\media\AudioChain.cpp.obj
+[17/114] Building CXX object CMakeFiles\mss_core.dir\src\library\FolderWatcher.cpp.obj
+[18/114] Building CXX object CMakeFiles\mss_core.dir\src\library\LibraryScanner.cpp.obj
+[19/114] Building CXX object CMakeFiles\mss_core.dir\src\library\Repository.cpp.obj
+[20/114] Building CXX object CMakeFiles\mss_core.dir\src\media\FrameFit.cpp.obj
+[21/114] Building CXX object CMakeFiles\mss_core.dir\src\media\HwDecPolicy.cpp.obj
+[22/114] Building CXX object CMakeFiles\mss_core.dir\src\library\Organizer.cpp.obj
+[23/114] Building CXX object CMakeFiles\mss_core.dir\src\media\PeImports.cpp.obj
+[24/114] Building CXX object CMakeFiles\mss_core.dir\src\media\PictureAuto.cpp.obj
+D:\a\mss-player\mss-player\src\media\PictureAuto.cpp(46): warning C4100: 'screenWidth': unreferenced parameter
+D:\a\mss-player\mss-player\src\media\PictureAuto.cpp(46): warning C4100: 'videoWidth': unreferenced parameter
+[25/114] Building CXX object CMakeFiles\mss_core.dir\src\media\MediaProbe.cpp.obj
+[26/114] Building CXX object CMakeFiles\mss_core.dir\src\media\MpvLibrary.cpp.obj
+[27/114] Building CXX object CMakeFiles\mss_core.dir\src\media\RenderGeometry.cpp.obj
+[28/114] Building CXX object CMakeFiles\mss_core.dir\src\media\MpvEngine.cpp.obj
+D:\a\mss-player\mss-player\src\media\MpvEngine.cpp(904): warning C4456: declaration of 'value' hides previous local declaration
+D:\a\mss-player\mss-player\src\media\MpvEngine.cpp(896): note: see declaration of 'value'
+[29/114] Building CXX object CMakeFiles\mss_core.dir\src\media\QualityPassport.cpp.obj
+[30/114] Building CXX object CMakeFiles\mss_core.dir\src\media\RescueMode.cpp.obj
+[31/114] Building CXX object CMakeFiles\mss_core.dir\src\media\SleepTimer.cpp.obj
+[32/114] Building CXX object CMakeFiles\mss_core.dir\src\net\RemoteControl.cpp.obj
+[33/114] Building CXX object CMakeFiles\mss_core.dir\src\media\SceneDetector.cpp.obj
+[34/114] Building CXX object CMakeFiles\mss_core.dir\src\media\SpectrumAnalyzer.cpp.obj
+[35/114] Building CXX object CMakeFiles\mss_core.dir\src\media\Thumbnailer.cpp.obj
+[36/114] Building CXX object CMakeFiles\mss_core.dir\src\media\Toolbox.cpp.obj
+[37/114] Building CXX object CMakeFiles\mss_core.dir\src\settings\PerFileState.cpp.obj
+[38/114] Building CXX object CMakeFiles\mss_core.dir\src\platform\DesktopShortcut.cpp.obj
+[39/114] Building CXX object CMakeFiles\mss_core.dir\src\subtitle\ArabicShaper.cpp.obj
+[40/114] Building CXX object CMakeFiles\mss_core.dir\src\platform\FileAssociations.cpp.obj
+[41/114] Building CXX object CMakeFiles\mss_core.dir\src\plugins\PluginManifest.cpp.obj
+[42/114] Building CXX object CMakeFiles\mss_core.dir\src\settings\Settings.cpp.obj
+D:\a\mss-player\mss-player\src\settings\Settings.cpp(152): warning C4458: declaration of 'language' hides class member
+D:\a\mss-player\mss-player\include\mss/settings/Settings.h(41): note: see declaration of 'mss::Settings::language'
+D:\a\mss-player\mss-player\src\settings\Settings.cpp(248): warning C4244: 'argument': conversion from 'int64_t' to 'double', possible loss of data
+D:\a\mss-player\mss-player\src\settings\Settings.cpp(248): warning C4244: '=': conversion from 'double' to 'int64_t', possible loss of data
+[43/114] Building CXX object CMakeFiles\mss_core.dir\src\subtitle\SubtitleParser.cpp.obj
+[44/114] Building C object CMakeFiles\mss_sqlite.dir\third_party\sqlite\sqlite3.c.obj
+[45/114] Linking C static library mss_sqlite.lib
+[46/114] Linking CXX static library mss_core.lib
+[47/114] Automatic MOC for target mss_media_tests
+[48/114] Automatic MOC for target mss_tests
+[49/114] Automatic MOC for target mss_playback_smoke
+[50/114] Building CXX object tests\CMakeFiles\mss_media_tests.dir\mss_media_tests_autogen\mocs_compilation.cpp.obj
+[51/114] Building CXX object tests\CMakeFiles\mss_tests.dir\mss_tests_autogen\mocs_compilation.cpp.obj
+[52/114] Building CXX object tests\CMakeFiles\mss_media_tests.dir\test_support.cpp.obj
+[53/114] Building CXX object tests\CMakeFiles\mss_tests.dir\test_main.cpp.obj
+[54/114] Building CXX object tests\CMakeFiles\mss_tests.dir\test_json.cpp.obj
+[55/114] Automatic MOC for target mss-player
+[56/114] Building CXX object tests\CMakeFiles\mss_tests.dir\test_str_time.cpp.obj
+[57/114] Building CXX object tests\CMakeFiles\mss_tests.dir\test_arabic.cpp.obj
+[58/114] Automatic RCC for resources/resources.qrc
+[59/114] Building CXX object tests\CMakeFiles\mss_tests.dir\test_subtitles.cpp.obj
+[60/114] Building CXX object tests\CMakeFiles\mss_media_tests.dir\test_media_integration.cpp.obj
+[61/114] Building CXX object tests\CMakeFiles\mss_tests.dir\test_organizer.cpp.obj
+[62/114] Building CXX object CMakeFiles\mss-player.dir\src\app\Diagnostics.cpp.obj
+[63/114] Building CXX object tests\CMakeFiles\mss_tests.dir\test_database.cpp.obj
+[64/114] Building CXX object tests\CMakeFiles\mss_tests.dir\test_settings.cpp.obj
+[65/114] Building CXX object CMakeFiles\mss-player.dir\mss-player_autogen\mocs_compilation.cpp.obj
+[66/114] Building CXX object CMakeFiles\mss-player.dir\src\app\MpvProbe.cpp.obj
+[67/114] Building CXX object CMakeFiles\mss-player.dir\src\app\ui\Theme.cpp.obj
+[68/114] Building CXX object CMakeFiles\mss-player.dir\src\app\main.cpp.obj
+[69/114] Building CXX object CMakeFiles\mss-player.dir\src\app\RenderCheck.cpp.obj
+[70/114] Building CXX object CMakeFiles\mss-player.dir\src\app\ui\Icons.cpp.obj
+[71/114] Building CXX object CMakeFiles\mss-player.dir\src\app\Application.cpp.obj
+[72/114] Building CXX object CMakeFiles\mss-player.dir\src\app\ui\Widgets.cpp.obj
+[73/114] Building CXX object CMakeFiles\mss-player.dir\src\app\ui\player\SeekBar.cpp.obj
+[74/114] Building CXX object CMakeFiles\mss-player.dir\src\app\ui\player\MpvVideoWidget.cpp.obj
+[75/114] Building CXX object CMakeFiles\mss-player.dir\src\app\ui\Pages.cpp.obj
+[76/114] Building CXX object CMakeFiles\mss-player.dir\src\app\ui\player\SubtitleOverlay.cpp.obj
+[77/114] Building CXX object CMakeFiles\mss-player.dir\src\app\ui\MainWindow.cpp.obj
+D:\a\mss-player\mss-player\src\app\ui\MainWindow.cpp(283): warning C4456: declaration of 'body' hides previous local declaration
+D:\a\mss-player\mss-player\src\app\ui\MainWindow.cpp(196): note: see declaration of 'body'
+[78/114] Building CXX object CMakeFiles\mss-player.dir\src\app\platform\FileAssociationWriter.cpp.obj
+[79/114] Building RC object CMakeFiles\mss-player.dir\generated\mss-player.rc.res
+[80/114] Building CXX object CMakeFiles\mss-player.dir\mss-player_autogen\3YJK5W5UP7\qrc_resources.cpp.obj
+[81/114] Building CXX object CMakeFiles\mss-player.dir\src\app\net\DlnaClient.cpp.obj
+[82/114] Building CXX object tests\CMakeFiles\mss_tests.dir\test_shortcut.cpp.obj
+[83/114] Building CXX object CMakeFiles\mss-player.dir\src\app\net\RemoteServer.cpp.obj
+[84/114] Building CXX object tests\CMakeFiles\mss_tests.dir\test_pe_imports.cpp.obj
+[85/114] Building CXX object tests\CMakeFiles\mss_tests.dir\test_render_geometry.cpp.obj
+[86/114] Building CXX object CMakeFiles\mss-player.dir\src\app\ui\player\PlayerPage.cpp.obj
+[87/114] Building CXX object CMakeFiles\mss-player.dir\src\app\platform\PlatformInfo.cpp.obj
+[88/114] Building CXX object tests\CMakeFiles\mss_tests.dir\test_hwdec.cpp.obj
+[89/114] Building CXX object tests\CMakeFiles\mss_tests.dir\test_adaptive.cpp.obj
+[90/114] Building CXX object tests\CMakeFiles\mss_tests.dir\test_probe.cpp.obj
+[91/114] Building CXX object tests\CMakeFiles\mss_tests.dir\test_dlna.cpp.obj
+[92/114] Building CXX object tests\CMakeFiles\mss_tests.dir\test_audio_chain.cpp.obj
+[93/114] Building CXX object tests\CMakeFiles\mss_tests.dir\test_picture_auto.cpp.obj
+[94/114] Building CXX object tests\CMakeFiles\mss_tests.dir\test_plugins.cpp.obj
+[95/114] Building CXX object tests\CMakeFiles\mss_tests.dir\test_scanner.cpp.obj
+[96/114] Building CXX object tests\CMakeFiles\mss_tests.dir\test_sleep_timer.cpp.obj
+[97/114] Building CXX object tests\CMakeFiles\mss_tests.dir\test_per_file_state.cpp.obj
+[98/114] Building CXX object tests\CMakeFiles\mss_tests.dir\test_quality_passport.cpp.obj
+[99/114] Building CXX object tests\CMakeFiles\mss_tests.dir\test_frame_fit.cpp.obj
+[100/114] Building CXX object tests\CMakeFiles\mss_tests.dir\test_toolbox.cpp.obj
+[101/114] Building CXX object tests\CMakeFiles\mss_tests.dir\test_bookmarks.cpp.obj
+[102/114] Building CXX object tests\CMakeFiles\mss_tests.dir\test_file_associations.cpp.obj
+[103/114] Building CXX object tests\CMakeFiles\mss_playback_smoke.dir\mss_playback_smoke_autogen\mocs_compilation.cpp.obj
+[104/114] Building CXX object tests\CMakeFiles\mss_tests.dir\test_rescue_remote.cpp.obj
+[105/114] Building CXX object tests\CMakeFiles\mss_tests.dir\test_i18n.cpp.obj
+[106/114] Building CXX object tests\CMakeFiles\mss_tests.dir\test_support.cpp.obj
+[107/114] Building CXX object tests\CMakeFiles\mss_tests.dir\test_engine_guard.cpp.obj
+[108/114] Linking CXX executable tests\mss_media_tests.exe
+[109/114] Building CXX object tests\CMakeFiles\mss_tests.dir\test_playback_model.cpp.obj
+[110/114] Linking CXX executable mss-player.exe; Deploying the Qt runtime next to mss-player.exe
+D:\a\mss-player\mss-player\build\mss-player.exe 64 bit, release executable
+Adding in plugin type generic for module: Qt6Gui
+Adding in plugin type iconengines for module: Qt6Gui
+Adding in plugin type imageformats for module: Qt6Gui
+Adding in plugin type networkinformation for module: Qt6Network
+Adding in plugin type platforms for module: Qt6Gui
+Adding in plugin type styles for module: Qt6Widgets
+Adding in plugin type tls for module: Qt6Network
+Skipping plugin qopensslbackend.dll. Use -force_openssl or specify -openssl-root if you want to use it.
+Direct dependencies: Qt6Core Qt6Gui Qt6Network Qt6OpenGL Qt6OpenGLWidgets Qt6Svg Qt6Widgets
+All dependencies   : Qt6Core Qt6Gui Qt6Network Qt6OpenGL Qt6OpenGLWidgets Qt6Svg Qt6Widgets
+To be deployed     : Qt6Core Qt6Gui Qt6Network Qt6OpenGL Qt6OpenGLWidgets Qt6Svg Qt6Widgets
+Updating Qt6Core.dll.
+Updating Qt6Gui.dll.
+Updating Qt6Network.dll.
+Updating Qt6OpenGL.dll.
+Updating Qt6OpenGLWidgets.dll.
+Updating Qt6Svg.dll.
+Updating Qt6Widgets.dll.
+Updating dxcompiler.dll.
+Updating dxil.dll.
+Updating vc_redist.x64.exe.
+Creating directory D:/a/mss-player/mss-player/build/generic.
+Updating qtuiotouchplugin.dll.
+Creating directory D:/a/mss-player/mss-player/build/iconengines.
+Updating qsvgicon.dll.
+Creating directory D:/a/mss-player/mss-player/build/imageformats.
+Updating qgif.dll.
+Updating qico.dll.
+Updating qjpeg.dll.
+Updating qsvg.dll.
+Creating directory D:/a/mss-player/mss-player/build/networkinformation.
+Updating qnetworklistmanager.dll.
+Creating directory D:/a/mss-player/mss-player/build/platforms.
+Updating qwindows.dll.
+Creating directory D:/a/mss-player/mss-player/build/styles.
+Updating qmodernwindowsstyle.dll.
+Creating directory D:/a/mss-player/mss-player/build/tls.
+Updating qcertonlybackend.dll.
+Updating qschannelbackend.dll.
+[111/114] Linking CXX executable tests\mss_tests.exe
+[112/114] Building CXX object tests\CMakeFiles\mss_playback_smoke.dir\integration\playback_smoke.cpp.obj
+[113/114] Linking CXX executable tests\mss_playback_smoke.exe

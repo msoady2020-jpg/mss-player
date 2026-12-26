@@ -1,0 +1,127 @@
+
+FullName                                                                                    Length
+--------                                                                                    ------
+D:\a\mss-player\mss-player\dist\portable                                                    
+D:\a\mss-player\mss-player\dist\screens                                                     
+D:\a\mss-player\mss-player\dist\smoke                                                       
+D:\a\mss-player\mss-player\dist\MSS-Player-2.4.1-portable.zip                               120771605
+D:\a\mss-player\mss-player\dist\portable\cache                                              
+D:\a\mss-player\mss-player\dist\portable\logs                                               
+D:\a\mss-player\mss-player\dist\portable\plugins                                            
+D:\a\mss-player\mss-player\dist\portable\screenshots                                        
+D:\a\mss-player\mss-player\dist\portable\shaders                                            
+D:\a\mss-player\mss-player\dist\portable\build-info.txt                                     313
+D:\a\mss-player\mss-player\dist\portable\concrt140.dll                                      368064
+D:\a\mss-player\mss-player\dist\portable\dxcompiler.dll                                     14261192
+D:\a\mss-player\mss-player\dist\portable\dxil.dll                                           1503656
+D:\a\mss-player\mss-player\dist\portable\ffmpeg.exe                                         110590976
+D:\a\mss-player\mss-player\dist\portable\libmpv-2.dll                                       121627648
+D:\a\mss-player\mss-player\dist\portable\library.db                                         69632
+D:\a\mss-player\mss-player\dist\portable\mss-player.exe                                     3121664
+D:\a\mss-player\mss-player\dist\portable\msvcp140_1.dll                                     35696
+D:\a\mss-player\mss-player\dist\portable\msvcp140_2.dll                                     271800
+D:\a\mss-player\mss-player\dist\portable\msvcp140_atomic_wait.dll                           58736
+D:\a\mss-player\mss-player\dist\portable\msvcp140_codecvt_ids.dll                           31080
+D:\a\mss-player\mss-player\dist\portable\msvcp140.dll                                       652136
+D:\a\mss-player\mss-player\dist\portable\opengl32sw.dll                                     20639888
+D:\a\mss-player\mss-player\dist\portable\portable.txt                                       0
+D:\a\mss-player\mss-player\dist\portable\qt.conf                                            58
+D:\a\mss-player\mss-player\dist\portable\Qt6Core.dll                                        6087832
+D:\a\mss-player\mss-player\dist\portable\Qt6Gui.dll                                         9233048
+D:\a\mss-player\mss-player\dist\portable\Qt6Network.dll                                     1772184
+D:\a\mss-player\mss-player\dist\portable\Qt6OpenGL.dll                                      1971352
+D:\a\mss-player\mss-player\dist\portable\Qt6OpenGLWidgets.dll                               64152
+D:\a\mss-player\mss-player\dist\portable\Qt6Svg.dll                                         515224
+D:\a\mss-player\mss-player\dist\portable\Qt6Widgets.dll                                     6502040
+D:\a\mss-player\mss-player\dist\portable\README.md                                          12935
+D:\a\mss-player\mss-player\dist\portable\settings.json                                      3898
+D:\a\mss-player\mss-player\dist\portable\vcruntime140_1.dll                                 50544
+D:\a\mss-player\mss-player\dist\portable\vcruntime140.dll                                   176488
+D:\a\mss-player\mss-player\dist\portable\vulkan-1.dll                                       1657784
+D:\a\mss-player\mss-player\dist\portable\VulkanRT-License.txt                               4008
+D:\a\mss-player\mss-player\dist\portable\logs\compare-frames.txt                            156
+D:\a\mss-player\mss-player\dist\portable\logs\mss-player-diag.log                           32802
+D:\a\mss-player\mss-player\dist\portable\logs\mss-player.log                                28218
+D:\a\mss-player\mss-player\dist\portable\logs\selftest.png                                  32820
+D:\a\mss-player\mss-player\dist\portable\logs\selftest.txt                                  78
+D:\a\mss-player\mss-player\dist\portable\logs\whats-new.txt                                 13
+D:\a\mss-player\mss-player\dist\portable\plugins\generic                                    
+D:\a\mss-player\mss-player\dist\portable\plugins\iconengines                                
+D:\a\mss-player\mss-player\dist\portable\plugins\imageformats                               
+D:\a\mss-player\mss-player\dist\portable\plugins\networkinformation                         
+D:\a\mss-player\mss-player\dist\portable\plugins\platforms                                  
+D:\a\mss-player\mss-player\dist\portable\plugins\styles                                     
+D:\a\mss-player\mss-player\dist\portable\plugins\tls                                        
+D:\a\mss-player\mss-player\dist\portable\plugins\generic\qtuiotouchplugin.dll               102040
+D:\a\mss-player\mss-player\dist\portable\plugins\iconengines\qsvgicon.dll                   77976
+D:\a\mss-player\mss-player\dist\portable\plugins\imageformats\qgif.dll                      47768
+D:\a\mss-player\mss-player\dist\portable\plugins\imageformats\qico.dll                      46232
+D:\a\mss-player\mss-player\dist\portable\plugins\imageformats\qjpeg.dll                     574104
+D:\a\mss-player\mss-player\dist\portable\plugins\imageformats\qsvg.dll                      39064
+D:\a\mss-player\mss-player\dist\portable\plugins\networkinformation\qnetworklistmanager.dll 71320
+D:\a\mss-player\mss-player\dist\portable\plugins\platforms\qwindows.dll                     911000
+D:\a\mss-player\mss-player\dist\portable\plugins\styles\qmodernwindowsstyle.dll             212120
+D:\a\mss-player\mss-player\dist\portable\plugins\tls\qcertonlybackend.dll                   102040
+D:\a\mss-player\mss-player\dist\portable\plugins\tls\qschannelbackend.dll                   254616
+D:\a\mss-player\mss-player\dist\portable\screenshots\compare-after-20261226-074941.png      623583
+D:\a\mss-player\mss-player\dist\portable\screenshots\compare-before-20261226-074941.png     664736
+D:\a\mss-player\mss-player\dist\portable\shaders\Anime4K_Clamp_Highlights.glsl              2884
+D:\a\mss-player\mss-player\dist\portable\shaders\Anime4K_Restore_CNN_M.glsl                 36191
+D:\a\mss-player\mss-player\dist\portable\shaders\Anime4K_Upscale_CNN_x2_M.glsl              37985
+D:\a\mss-player\mss-player\dist\portable\shaders\LICENSE-Anime4K.txt                        1084
+D:\a\mss-player\mss-player\dist\screens\01-home.png                                         27205
+D:\a\mss-player\mss-player\dist\screens\02-library.png                                      18798
+D:\a\mss-player\mss-player\dist\screens\03-settings.png                                     18809
+D:\a\mss-player\mss-player\dist\screens\04-settings-arabic-rtl.png                          17296
+D:\a\mss-player\mss-player\dist\screens\05-home-arabic-rtl.png                              27597
+D:\a\mss-player\mss-player\dist\screens\06-player.png                                       273363
+D:\a\mss-player\mss-player\dist\screens\06b-settings-default-apps.png                       50724
+D:\a\mss-player\mss-player\dist\screens\06c-lang-en.png                                     18809
+D:\a\mss-player\mss-player\dist\screens\06d-settings-shader-en.png                          51947
+D:\a\mss-player\mss-player\dist\screens\06e-lang-ar.png                                     17023
+D:\a\mss-player\mss-player\dist\screens\06f-settings-shader-ar.png                          54063
+D:\a\mss-player\mss-player\dist\screens\compare-frames.txt                                  156
+D:\a\mss-player\mss-player\dist\screens\compare.png                                         585624
+D:\a\mss-player\mss-player\dist\screens\compare.txt                                         94
+D:\a\mss-player\mss-player\dist\screens\controls.txt                                        797
+D:\a\mss-player\mss-player\dist\screens\enhance-after.png                                   598191
+D:\a\mss-player\mss-player\dist\screens\enhance-bar-after-one-move.png                      772799
+D:\a\mss-player\mss-player\dist\screens\enhance-before.png                                  598165
+D:\a\mss-player\mss-player\dist\screens\enhance-fullscreen.png                              777879
+D:\a\mss-player\mss-player\dist\screens\enhance-psnr.txt                                    227
+D:\a\mss-player\mss-player\dist\screens\enhance-vf.txt                                      1570
+D:\a\mss-player\mss-player\dist\screens\probe-stderr.txt                                    0
+D:\a\mss-player\mss-player\dist\screens\probe-stdout.txt                                    311
+D:\a\mss-player\mss-player\dist\screens\probe.json                                          309
+D:\a\mss-player\mss-player\dist\screens\reached-1-player                                    0
+D:\a\mss-player\mss-player\dist\screens\reached-2-ffmpeg                                    0
+D:\a\mss-player\mss-player\dist\screens\reached-3-probe                                     0
+D:\a\mss-player\mss-player\dist\screens\reached-4-end                                       0
+D:\a\mss-player\mss-player\dist\screens\render-check.txt                                    114
+D:\a\mss-player\mss-player\dist\screens\selftest-system32.json                              383
+D:\a\mss-player\mss-player\dist\screens\selftest.json                                       383
+D:\a\mss-player\mss-player\dist\screens\settings-after-run.json                             3734
+D:\a\mss-player\mss-player\dist\screens\step-controls.txt                                   2048
+D:\a\mss-player\mss-player\dist\screens\step-enhance.txt                                    2785
+D:\a\mss-player\mss-player\dist\screens\step-render.txt                                     1030
+D:\a\mss-player\mss-player\dist\screens\step-swap.txt                                       1568
+D:\a\mss-player\mss-player\dist\screens\swap-after.png                                      588881
+D:\a\mss-player\mss-player\dist\screens\swap-before.png                                     598411
+D:\a\mss-player\mss-player\dist\screens\swap-countdown.png                                  572084
+D:\a\mss-player\mss-player\dist\screens\swap-gated.png                                      559594
+D:\a\mss-player\mss-player\dist\screens\swap-log.txt                                        355
+D:\a\mss-player\mss-player\dist\screens\swap-psnr.txt                                       227
+D:\a\mss-player\mss-player\dist\screens\swap.txt                                            276
+D:\a\mss-player\mss-player\dist\screens\whats-new-count.txt                                 82
+D:\a\mss-player\mss-player\dist\screens\zoom-after.png                                      577939
+D:\a\mss-player\mss-player\dist\screens\zoom-before.png                                     429409
+D:\a\mss-player\mss-player\dist\screens\zoom-info.png                                       576820
+D:\a\mss-player\mss-player\dist\screens\zoom.txt                                            107
+D:\a\mss-player\mss-player\dist\smoke\mss-player-diag.log                                   1549
+D:\a\mss-player\mss-player\dist\smoke\mss-player.log                                        667
+D:\a\mss-player\mss-player\dist\smoke\selftest.png                                          32820
+D:\a\mss-player\mss-player\dist\smoke\selftest.txt                                          78
+D:\a\mss-player\mss-player\dist\smoke\summary.txt                                           78
+D:\a\mss-player\mss-player\dist\smoke\whats-new.txt                                         13
+
+

@@ -1,0 +1,323 @@
+2026-12-26 07:46 [INFO] i18n: loaded 432 english and 430 arabic strings
+2026-12-26 07:46 [INFO] db: opened D:/a/mss-player/mss-player/dist/portable/library.db
+2026-12-26 07:46 [INFO] db: schema migrated to version 1
+2026-12-26 07:46 [INFO] mpv: loaded libmpv 2.6 from D:\a\mss-player\mss-player\dist\portable\libmpv-2.dll
+2026-12-26 07:46 [INFO] mpv: engine initialized (libmpv 2.6)
+2026-12-26 07:46 [INFO] app: desktop shortcut created: C:\Users\runneradmin\Desktop\MSS Player.lnk
+2026-12-26 07:46 [WARN] app: file types: File associations are registered on Windows only.
+2026-12-26 07:46 [INFO] app: initialized: D:/a/mss-player/mss-player/dist/portable (portable)
+2026-12-26 07:46 [INFO] i18n: loaded 432 english and 430 arabic strings
+2026-12-26 07:46 [INFO] db: opened D:/a/mss-player/mss-player/dist/portable/library.db
+2026-12-26 07:46 [INFO] mpv: loaded libmpv 2.6 from D:\a\mss-player\mss-player\dist\portable\libmpv-2.dll
+2026-12-26 07:46 [INFO] mpv: engine initialized (libmpv 2.6)
+2026-12-26 07:46 [WARN] app: file types: File associations are registered on Windows only.
+2026-12-26 07:46 [INFO] app: initialized: D:/a/mss-player/mss-player/dist/portable (portable)
+2026-12-26 07:46 [INFO] library: scan C:\Users\RUNNER~1\AppData\Local\Temp\mss-media: 2 found, 2 added, 0 updated
+2026-12-26 07:47 [INFO] picture: vf requested 'lavfi=[unsharp=5:5:0.400]' applied 'lavfi=graph=%17%unsharp=5:5:0.400'
+2026-12-26 07:47 [INFO] picture: scaler requested 'ewa_lanczossharp' applied 'ewa_lanczossharp'
+2026-12-26 07:47 [INFO] picture: eq brightness 1.000 contrast 1.000 saturation 1.000 gamma 1.000
+2026-12-26 07:47 [INFO] picture: glsl-shaders requested '' applied ''
+2026-12-26 07:47 [WARN] mpv: Suspected software renderer or indirect context.
+2026-12-26 07:47 [WARN] mpv: Disabling HDR peak computation (one or more of the following is not supported: compute shaders=0, SSBO=0).
+2026-12-26 07:47 [INFO] video: mpv OpenGL render context ready (GL context already current)
+2026-12-26 07:47 [INFO] video: painted frame 1 into fbo 1 (1028x711)
+2026-12-26 07:47 [ERROR] mpv: Failed to allocate AVHWDeviceContext.
+2026-12-26 07:47 [INFO] mpv: event: file loaded
+2026-12-26 07:47 [INFO] video: video state: mpv=mpv v0.42.0-5-g55d3feb45 vo=libmpv current-vo=libmpv vo-configured=no gpu-api=auto hwdec=auto-safe hwdec-current=no video-format=h264 video-codec=H.264 / AVC / MPEG-4 AVC / MPEG-4 part 10 width=1280 height=720 render-api=yes
+2026-12-26 07:47 [INFO] video: painted frame 2 into fbo 1 (1028x711)
+2026-12-26 07:47 [WARN] mpv: decoder reported software decoding; keeping it (no crash, no retry loop)
+2026-12-26 07:47 [INFO] mpv: event: playback restart
+2026-12-26 07:47 [INFO] video: painted frame 3 into fbo 1 (1028x711)
+2026-12-26 07:47 [INFO] mpv: event: playback restart
+2026-12-26 07:47 [ERROR] mpv: AVHWFramesContext: Could not create the surfaces
+2026-12-26 07:47 [ERROR] mpv: AVHWFramesContext: Error creating an internal frame pool
+2026-12-26 07:47 [ERROR] mpv: h264: Failed setup for format dxva2_vld: hwaccel initialisation returned error.
+2026-12-26 07:47 [ERROR] mpv: h264: no frame!
+2026-12-26 07:47 [ERROR] mpv: AVHWFramesContext: Could not create the surfaces
+2026-12-26 07:47 [ERROR] mpv: AVHWFramesContext: Error creating an internal frame pool
+2026-12-26 07:47 [ERROR] mpv: h264: Failed setup for format dxva2_vld: hwaccel initialisation returned error.
+2026-12-26 07:47 [ERROR] mpv: h264: no frame!
+2026-12-26 07:47 [ERROR] mpv: CUDA: Cannot load nvcuda.dll
+2026-12-26 07:47 [ERROR] mpv: CUDA: Could not dynamically load CUDA
+2026-12-26 07:47 [ERROR] mpv: There are no playback devices available
+2026-12-26 07:47 [ERROR] mpv: could not open device
+2026-12-26 07:47 [ERROR] mpv: Failed to initialize audio driver 'openal'
+2026-12-26 07:47 [ERROR] mpv: Could not open/initialize audio device -> no sound.
+2026-12-26 07:47 [ERROR] mpv: after creating texture: OpenGL error INVALID_ENUM.
+2026-12-26 07:47 [ERROR] mpv: h264: mmco: unref short failure
+2026-12-26 07:47 [ERROR] mpv: after creating texture: OpenGL error INVALID_ENUM.
+2026-12-26 07:47 [INFO] i18n: loaded 432 english and 430 arabic strings
+2026-12-26 07:47 [INFO] db: opened D:/a/mss-player/mss-player/dist/portable/library.db
+2026-12-26 07:47 [INFO] app: engine: headless (vo=null, hwdec=no)
+2026-12-26 07:47 [INFO] i18n: loaded 432 english and 430 arabic strings
+2026-12-26 07:47 [INFO] db: opened D:/a/mss-player/mss-player/dist/portable/library.db
+2026-12-26 07:47 [INFO] app: engine: headless (vo=null, hwdec=no)
+2026-12-26 07:47 [INFO] mpv: loaded libmpv 2.6 from D:\a\mss-player\mss-player\dist\portable\libmpv-2.dll
+2026-12-26 07:47 [INFO] mpv: loaded libmpv 2.6 from D:\a\mss-player\mss-player\dist\portable\libmpv-2.dll
+2026-12-26 07:47 [INFO] mpv: engine initialized (libmpv 2.6)
+2026-12-26 07:47 [WARN] app: file types: File associations are registered on Windows only.
+2026-12-26 07:47 [INFO] app: initialized: D:/a/mss-player/mss-player/dist/portable (portable)
+2026-12-26 07:47 [INFO] mpv: engine initialized (libmpv 2.6)
+2026-12-26 07:47 [WARN] app: file types: File associations are registered on Windows only.
+2026-12-26 07:47 [INFO] app: initialized: D:/a/mss-player/mss-player/dist/portable (portable)
+2026-12-26 07:47 [INFO] picture: vf requested 'lavfi=[unsharp=5:5:0.400]' applied 'lavfi=graph=%17%unsharp=5:5:0.400'
+2026-12-26 07:47 [INFO] picture: scaler requested 'ewa_lanczossharp' applied 'ewa_lanczossharp'
+2026-12-26 07:47 [INFO] picture: eq brightness 1.000 contrast 1.000 saturation 1.000 gamma 1.000
+2026-12-26 07:47 [INFO] picture: glsl-shaders requested '' applied ''
+2026-12-26 07:47 [INFO] picture: vf requested 'lavfi=[unsharp=5:5:0.400]' applied 'lavfi=graph=%17%unsharp=5:5:0.400'
+2026-12-26 07:47 [INFO] picture: scaler requested 'ewa_lanczossharp' applied 'ewa_lanczossharp'
+2026-12-26 07:47 [INFO] picture: eq brightness 1.000 contrast 1.000 saturation 1.000 gamma 1.000
+2026-12-26 07:47 [INFO] picture: glsl-shaders requested '' applied ''
+2026-12-26 07:47 [ERROR] mpv: Failed to allocate AVHWDeviceContext.
+2026-12-26 07:47 [ERROR] mpv: Failed to allocate AVHWDeviceContext.
+2026-12-26 07:47 [INFO] mpv: event: file loaded
+2026-12-26 07:47 [INFO] mpv: event: file loaded
+2026-12-26 07:47 [INFO] video: video state: mpv=mpv v0.42.0-5-g55d3feb45 vo=null current-vo=null vo-configured=no gpu-api=auto hwdec=auto-safe hwdec-current=(unset) video-format=h264 video-codec=H.264 / AVC / MPEG-4 AVC / MPEG-4 part 10 width=1280 height=720 render-api=yes
+2026-12-26 07:47 [INFO] video: video state: mpv=mpv v0.42.0-5-g55d3feb45 vo=null current-vo=null vo-configured=no gpu-api=auto hwdec=auto-safe hwdec-current=(unset) video-format=h264 video-codec=H.264 / AVC / MPEG-4 AVC / MPEG-4 part 10 width=1280 height=720 render-api=yes
+2026-12-26 07:47 [WARN] mpv: decoder reported software decoding; keeping it (no crash, no retry loop)
+2026-12-26 07:47 [WARN] mpv: decoder reported software decoding; keeping it (no crash, no retry loop)
+2026-12-26 07:47 [INFO] mpv: event: playback restart
+2026-12-26 07:47 [INFO] mpv: event: playback restart
+2026-12-26 07:47 [WARN] spectrum: ffmpeg could not decode audio: 
+2026-12-26 07:47 [WARN] spectrum: ffmpeg could not decode audio: 
+2026-12-26 07:47 [WARN] spectrum: ffmpeg could not decode audio: 
+2026-12-26 07:47 [WARN] spectrum: ffmpeg could not decode audio: 
+2026-12-26 07:47 [WARN] spectrum: ffmpeg could not decode audio: 
+2026-12-26 07:47 [WARN] spectrum: ffmpeg could not decode audio: 
+2026-12-26 07:47 [INFO] i18n: loaded 432 english and 430 arabic strings
+2026-12-26 07:47 [INFO] db: opened D:/a/mss-player/mss-player/dist/portable/library.db
+2026-12-26 07:47 [INFO] app: engine: headless (vo=null, hwdec=no)
+2026-12-26 07:47 [INFO] mpv: loaded libmpv 2.6 from D:\a\mss-player\mss-player\dist\portable\libmpv-2.dll
+2026-12-26 07:47 [INFO] mpv: engine initialized (libmpv 2.6)
+2026-12-26 07:47 [WARN] app: file types: File associations are registered on Windows only.
+2026-12-26 07:47 [INFO] app: initialized: D:/a/mss-player/mss-player/dist/portable (portable)
+2026-12-26 07:47 [INFO] i18n: loaded 432 english and 430 arabic strings
+2026-12-26 07:47 [INFO] db: opened D:/a/mss-player/mss-player/dist/portable/library.db
+2026-12-26 07:47 [INFO] mpv: loaded libmpv 2.6 from D:\a\mss-player\mss-player\dist\portable\libmpv-2.dll
+2026-12-26 07:47 [INFO] mpv: engine initialized (libmpv 2.6)
+2026-12-26 07:47 [WARN] app: file types: File associations are registered on Windows only.
+2026-12-26 07:47 [INFO] app: initialized: D:/a/mss-player/mss-player/dist/portable (portable)
+2026-12-26 07:47 [INFO] render-check: gl 3.0 Mesa 11.2.2
+2026-12-26 07:47 [INFO] render-check: render-context-ready
+2026-12-26 07:47 [INFO] render-check: frames=1 lit=230400/230400
+2026-12-26 07:47 [INFO] render-check: result=picture
+2026-12-26 07:47 [INFO] i18n: loaded 432 english and 430 arabic strings
+2026-12-26 07:47 [INFO] db: opened D:/a/mss-player/mss-player/dist/portable/library.db
+2026-12-26 07:47 [INFO] mpv: loaded libmpv 2.6 from D:\a\mss-player\mss-player\dist\portable\libmpv-2.dll
+2026-12-26 07:47 [INFO] mpv: engine initialized (libmpv 2.6)
+2026-12-26 07:47 [WARN] app: file types: File associations are registered on Windows only.
+2026-12-26 07:47 [INFO] app: initialized: D:/a/mss-player/mss-player/dist/portable (portable)
+2026-12-26 07:47 [INFO] picture: vf requested 'lavfi=[unsharp=5:5:1.080]' applied 'lavfi=graph=%17%unsharp=5:5:1.080'
+2026-12-26 07:47 [INFO] picture: scaler requested 'ewa_lanczossharp' applied 'ewa_lanczossharp'
+2026-12-26 07:47 [INFO] picture: eq brightness 1.000 contrast 1.000 saturation 1.000 gamma 1.000
+2026-12-26 07:47 [INFO] picture: glsl-shaders requested '' applied ''
+2026-12-26 07:47 [WARN] mpv: Suspected software renderer or indirect context.
+2026-12-26 07:47 [WARN] mpv: Disabling HDR peak computation (one or more of the following is not supported: compute shaders=0, SSBO=0).
+2026-12-26 07:47 [INFO] video: mpv OpenGL render context ready (GL context already current)
+2026-12-26 07:47 [ERROR] mpv: Failed to allocate AVHWDeviceContext.
+2026-12-26 07:47 [INFO] mpv: event: file loaded
+2026-12-26 07:47 [INFO] video: painted frame 1 into fbo 1 (1028x711)
+2026-12-26 07:47 [INFO] video: video state: mpv=mpv v0.42.0-5-g55d3feb45 vo=libmpv current-vo=libmpv vo-configured=yes gpu-api=auto hwdec=auto-safe hwdec-current=no video-format=h264 video-codec=H.264 / AVC / MPEG-4 AVC / MPEG-4 part 10 width=640 height=360 render-api=yes
+2026-12-26 07:47 [INFO] video: painted frame 2 into fbo 1 (1028x711)
+2026-12-26 07:47 [WARN] mpv: decoder reported software decoding; keeping it (no crash, no retry loop)
+2026-12-26 07:47 [INFO] video: painted frame 3 into fbo 1 (1028x711)
+2026-12-26 07:47 [INFO] mpv: event: playback restart
+2026-12-26 07:47 [INFO] mpv: event: playback restart
+2026-12-26 07:47 [ERROR] mpv: AVHWFramesContext: Could not create the surfaces
+2026-12-26 07:47 [ERROR] mpv: AVHWFramesContext: Error creating an internal frame pool
+2026-12-26 07:47 [ERROR] mpv: h264: Failed setup for format dxva2_vld: hwaccel initialisation returned error.
+2026-12-26 07:47 [ERROR] mpv: h264: no frame!
+2026-12-26 07:47 [ERROR] mpv: AVHWFramesContext: Could not create the surfaces
+2026-12-26 07:47 [ERROR] mpv: AVHWFramesContext: Error creating an internal frame pool
+2026-12-26 07:47 [ERROR] mpv: h264: Failed setup for format dxva2_vld: hwaccel initialisation returned error.
+2026-12-26 07:47 [ERROR] mpv: h264: no frame!
+2026-12-26 07:47 [ERROR] mpv: CUDA: Cannot load nvcuda.dll
+2026-12-26 07:47 [ERROR] mpv: CUDA: Could not dynamically load CUDA
+2026-12-26 07:47 [ERROR] mpv: There are no playback devices available
+2026-12-26 07:47 [ERROR] mpv: could not open device
+2026-12-26 07:47 [ERROR] mpv: Failed to initialize audio driver 'openal'
+2026-12-26 07:47 [ERROR] mpv: Could not open/initialize audio device -> no sound.
+2026-12-26 07:47 [ERROR] mpv: after creating texture: OpenGL error INVALID_ENUM.
+2026-12-26 07:47 [ERROR] mpv: h264: mmco: unref short failure
+2026-12-26 07:47 [ERROR] mpv: after creating texture: OpenGL error INVALID_ENUM.
+2026-12-26 07:47 [INFO] mpv: event: playback restart
+2026-12-26 07:47 [INFO] picture: vf requested 'lavfi=[unsharp=5:5:1.080]' applied 'lavfi=graph=%17%unsharp=5:5:1.080'
+2026-12-26 07:47 [INFO] picture: scaler requested 'ewa_lanczossharp' applied 'ewa_lanczossharp'
+2026-12-26 07:47 [INFO] picture: eq brightness 1.000 contrast 1.000 saturation 1.000 gamma 1.000
+2026-12-26 07:48 [INFO] i18n: loaded 432 english and 430 arabic strings
+2026-12-26 07:48 [INFO] db: opened D:/a/mss-player/mss-player/dist/portable/library.db
+2026-12-26 07:48 [INFO] mpv: loaded libmpv 2.6 from D:\a\mss-player\mss-player\dist\portable\libmpv-2.dll
+2026-12-26 07:48 [INFO] mpv: engine initialized (libmpv 2.6)
+2026-12-26 07:48 [WARN] app: file types: File associations are registered on Windows only.
+2026-12-26 07:48 [INFO] app: initialized: D:/a/mss-player/mss-player/dist/portable (portable)
+2026-12-26 07:48 [INFO] i18n: loaded 432 english and 430 arabic strings
+2026-12-26 07:48 [INFO] db: opened D:/a/mss-player/mss-player/dist/portable/library.db
+2026-12-26 07:48 [INFO] mpv: loaded libmpv 2.6 from D:\a\mss-player\mss-player\dist\portable\libmpv-2.dll
+2026-12-26 07:48 [INFO] mpv: engine initialized (libmpv 2.6)
+2026-12-26 07:48 [WARN] app: file types: File associations are registered on Windows only.
+2026-12-26 07:48 [INFO] app: initialized: D:/a/mss-player/mss-player/dist/portable (portable)
+2026-12-26 07:49 [INFO] i18n: loaded 432 english and 430 arabic strings
+2026-12-26 07:49 [INFO] db: opened D:/a/mss-player/mss-player/dist/portable/library.db
+2026-12-26 07:49 [INFO] mpv: loaded libmpv 2.6 from D:\a\mss-player\mss-player\dist\portable\libmpv-2.dll
+2026-12-26 07:49 [INFO] mpv: engine initialized (libmpv 2.6)
+2026-12-26 07:49 [WARN] app: file types: File associations are registered on Windows only.
+2026-12-26 07:49 [INFO] app: initialized: D:/a/mss-player/mss-player/dist/portable (portable)
+2026-12-26 07:49 [INFO] picture: vf requested 'lavfi=[unsharp=5:5:1.080]' applied 'lavfi=graph=%17%unsharp=5:5:1.080'
+2026-12-26 07:49 [INFO] picture: scaler requested 'ewa_lanczossharp' applied 'ewa_lanczossharp'
+2026-12-26 07:49 [INFO] picture: eq brightness 1.000 contrast 1.000 saturation 1.000 gamma 1.000
+2026-12-26 07:49 [INFO] picture: glsl-shaders requested '' applied ''
+2026-12-26 07:49 [WARN] mpv: Suspected software renderer or indirect context.
+2026-12-26 07:49 [WARN] mpv: Disabling HDR peak computation (one or more of the following is not supported: compute shaders=0, SSBO=0).
+2026-12-26 07:49 [INFO] video: mpv OpenGL render context ready (GL context already current)
+2026-12-26 07:49 [ERROR] mpv: Failed to allocate AVHWDeviceContext.
+2026-12-26 07:49 [INFO] mpv: event: file loaded
+2026-12-26 07:49 [INFO] video: painted frame 1 into fbo 1 (1028x711)
+2026-12-26 07:49 [INFO] video: video state: mpv=mpv v0.42.0-5-g55d3feb45 vo=libmpv current-vo=libmpv vo-configured=yes gpu-api=auto hwdec=auto-safe hwdec-current=no video-format=h264 video-codec=H.264 / AVC / MPEG-4 AVC / MPEG-4 part 10 width=640 height=360 render-api=yes
+2026-12-26 07:49 [INFO] video: painted frame 2 into fbo 1 (1028x711)
+2026-12-26 07:49 [WARN] mpv: decoder reported software decoding; keeping it (no crash, no retry loop)
+2026-12-26 07:49 [INFO] video: painted frame 3 into fbo 1 (1028x711)
+2026-12-26 07:49 [INFO] mpv: event: playback restart
+2026-12-26 07:49 [ERROR] mpv: AVHWFramesContext: Could not create the surfaces
+2026-12-26 07:49 [ERROR] mpv: AVHWFramesContext: Error creating an internal frame pool
+2026-12-26 07:49 [ERROR] mpv: h264: Failed setup for format dxva2_vld: hwaccel initialisation returned error.
+2026-12-26 07:49 [ERROR] mpv: h264: no frame!
+2026-12-26 07:49 [ERROR] mpv: AVHWFramesContext: Could not create the surfaces
+2026-12-26 07:49 [ERROR] mpv: AVHWFramesContext: Error creating an internal frame pool
+2026-12-26 07:49 [ERROR] mpv: h264: Failed setup for format dxva2_vld: hwaccel initialisation returned error.
+2026-12-26 07:49 [ERROR] mpv: h264: no frame!
+2026-12-26 07:49 [ERROR] mpv: CUDA: Cannot load nvcuda.dll
+2026-12-26 07:49 [ERROR] mpv: CUDA: Could not dynamically load CUDA
+2026-12-26 07:49 [ERROR] mpv: There are no playback devices available
+2026-12-26 07:49 [ERROR] mpv: could not open device
+2026-12-26 07:49 [ERROR] mpv: Failed to initialize audio driver 'openal'
+2026-12-26 07:49 [ERROR] mpv: Could not open/initialize audio device -> no sound.
+2026-12-26 07:49 [ERROR] mpv: after creating texture: OpenGL error INVALID_ENUM.
+2026-12-26 07:49 [INFO] mpv: event: playback restart
+2026-12-26 07:49 [ERROR] mpv: after creating texture: OpenGL error INVALID_ENUM.
+2026-12-26 07:49 [INFO] mpv: event: playback restart
+2026-12-26 07:49 [INFO] i18n: loaded 432 english and 430 arabic strings
+2026-12-26 07:49 [INFO] db: opened D:/a/mss-player/mss-player/dist/portable/library.db
+2026-12-26 07:49 [INFO] mpv: loaded libmpv 2.6 from D:\a\mss-player\mss-player\dist\portable\libmpv-2.dll
+2026-12-26 07:49 [INFO] mpv: engine initialized (libmpv 2.6)
+2026-12-26 07:49 [WARN] app: file types: File associations are registered on Windows only.
+2026-12-26 07:49 [INFO] app: initialized: D:/a/mss-player/mss-player/dist/portable (portable)
+2026-12-26 07:49 [INFO] picture: vf requested 'lavfi=[unsharp=5:5:1.080]' applied 'lavfi=graph=%17%unsharp=5:5:1.080'
+2026-12-26 07:49 [INFO] picture: scaler requested 'ewa_lanczossharp' applied 'ewa_lanczossharp'
+2026-12-26 07:49 [INFO] picture: eq brightness 1.000 contrast 1.000 saturation 1.000 gamma 1.000
+2026-12-26 07:49 [INFO] picture: glsl-shaders requested '' applied ''
+2026-12-26 07:49 [WARN] mpv: Suspected software renderer or indirect context.
+2026-12-26 07:49 [WARN] mpv: Disabling HDR peak computation (one or more of the following is not supported: compute shaders=0, SSBO=0).
+2026-12-26 07:49 [INFO] video: mpv OpenGL render context ready (GL context already current)
+2026-12-26 07:49 [ERROR] mpv: Failed to allocate AVHWDeviceContext.
+2026-12-26 07:49 [INFO] mpv: event: file loaded
+2026-12-26 07:49 [INFO] video: painted frame 1 into fbo 1 (1028x711)
+2026-12-26 07:49 [INFO] video: video state: mpv=mpv v0.42.0-5-g55d3feb45 vo=libmpv current-vo=libmpv vo-configured=no gpu-api=auto hwdec=auto-safe hwdec-current=no video-format=h264 video-codec=H.264 / AVC / MPEG-4 AVC / MPEG-4 part 10 width=640 height=360 render-api=yes
+2026-12-26 07:49 [WARN] mpv: decoder reported software decoding; keeping it (no crash, no retry loop)
+2026-12-26 07:49 [INFO] mpv: event: playback restart
+2026-12-26 07:49 [ERROR] mpv: AVHWFramesContext: Could not create the surfaces
+2026-12-26 07:49 [ERROR] mpv: AVHWFramesContext: Error creating an internal frame pool
+2026-12-26 07:49 [ERROR] mpv: h264: Failed setup for format dxva2_vld: hwaccel initialisation returned error.
+2026-12-26 07:49 [ERROR] mpv: h264: no frame!
+2026-12-26 07:49 [ERROR] mpv: AVHWFramesContext: Could not create the surfaces
+2026-12-26 07:49 [ERROR] mpv: AVHWFramesContext: Error creating an internal frame pool
+2026-12-26 07:49 [ERROR] mpv: h264: Failed setup for format dxva2_vld: hwaccel initialisation returned error.
+2026-12-26 07:49 [ERROR] mpv: h264: no frame!
+2026-12-26 07:49 [ERROR] mpv: CUDA: Cannot load nvcuda.dll
+2026-12-26 07:49 [ERROR] mpv: CUDA: Could not dynamically load CUDA
+2026-12-26 07:49 [ERROR] mpv: h264: mmco: unref short failure
+2026-12-26 07:49 [ERROR] mpv: after creating texture: OpenGL error INVALID_ENUM.
+2026-12-26 07:49 [ERROR] mpv: There are no playback devices available
+2026-12-26 07:49 [ERROR] mpv: could not open device
+2026-12-26 07:49 [ERROR] mpv: Failed to initialize audio driver 'openal'
+2026-12-26 07:49 [ERROR] mpv: Could not open/initialize audio device -> no sound.
+2026-12-26 07:49 [INFO] video: painted frame 2 into fbo 1 (1028x711)
+2026-12-26 07:49 [INFO] video: painted frame 3 into fbo 1 (1028x711)
+2026-12-26 07:49 [INFO] picture: glsl-shaders requested 'C:/Users/runneradmin/AppData/Local/Temp/mss-shaders-anime/Anime4K_Clamp_Highlights.glsl;C:/Users/runneradmin/AppData/Local/Temp/mss-shaders-anime/Anime4K_Restore_CNN_M.glsl;C:/Users/runneradmin/AppData/Local/Temp/mss-shaders-anime/Anime4K_Upscale_CNN_x2_M.glsl' applied 'C:/Users/runneradmin/AppData/Local/Temp/mss-shaders-anime/Anime4K_Clamp_Highlights.glsl;C:/Users/runneradmin/AppData/Local/Temp/mss-shaders-anime/Anime4K_Restore_CNN_M.glsl;C:/Users/runneradmin/AppData/Local/Temp/mss-shaders-anime/Anime4K_Upscale_CNN_x2_M.glsl'
+2026-12-26 07:49 [ERROR] mpv: after creating texture: OpenGL error INVALID_ENUM.
+2026-12-26 07:49 [WARN] mpv: Disabling HDR peak computation (one or more of the following is not supported: compute shaders=0, SSBO=0).
+2026-12-26 07:49 [INFO] mpv: event: playback restart
+2026-12-26 07:49 [INFO] picture: glsl-shaders requested '' applied ''
+2026-12-26 07:49 [WARN] mpv: Disabling HDR peak computation (one or more of the following is not supported: compute shaders=0, SSBO=0).
+2026-12-26 07:49 [INFO] i18n: loaded 432 english and 430 arabic strings
+2026-12-26 07:49 [INFO] db: opened D:/a/mss-player/mss-player/dist/portable/library.db
+2026-12-26 07:49 [INFO] mpv: loaded libmpv 2.6 from D:\a\mss-player\mss-player\dist\portable\libmpv-2.dll
+2026-12-26 07:49 [INFO] mpv: engine initialized (libmpv 2.6)
+2026-12-26 07:49 [WARN] app: file types: File associations are registered on Windows only.
+2026-12-26 07:49 [INFO] app: initialized: D:/a/mss-player/mss-player/dist/portable (portable)
+2026-12-26 07:49 [INFO] picture: vf requested 'lavfi=[unsharp=5:5:1.080]' applied 'lavfi=graph=%17%unsharp=5:5:1.080'
+2026-12-26 07:49 [INFO] picture: scaler requested 'ewa_lanczossharp' applied 'ewa_lanczossharp'
+2026-12-26 07:49 [INFO] picture: eq brightness 1.000 contrast 1.000 saturation 1.000 gamma 1.000
+2026-12-26 07:49 [INFO] picture: glsl-shaders requested 'C:/Users/runneradmin/AppData/Local/Temp/mss-shaders-anime/Anime4K_Clamp_Highlights.glsl;C:/Users/runneradmin/AppData/Local/Temp/mss-shaders-anime/Anime4K_Restore_CNN_M.glsl;C:/Users/runneradmin/AppData/Local/Temp/mss-shaders-anime/Anime4K_Upscale_CNN_x2_M.glsl' applied 'C:/Users/runneradmin/AppData/Local/Temp/mss-shaders-anime/Anime4K_Clamp_Highlights.glsl;C:/Users/runneradmin/AppData/Local/Temp/mss-shaders-anime/Anime4K_Restore_CNN_M.glsl;C:/Users/runneradmin/AppData/Local/Temp/mss-shaders-anime/Anime4K_Upscale_CNN_x2_M.glsl'
+2026-12-26 07:49 [WARN] mpv: Suspected software renderer or indirect context.
+2026-12-26 07:49 [WARN] mpv: Disabling HDR peak computation (one or more of the following is not supported: compute shaders=0, SSBO=0).
+2026-12-26 07:49 [INFO] video: mpv OpenGL render context ready (GL context already current)
+2026-12-26 07:49 [ERROR] mpv: Failed to allocate AVHWDeviceContext.
+2026-12-26 07:49 [INFO] mpv: event: file loaded
+2026-12-26 07:49 [INFO] video: video state: mpv=mpv v0.42.0-5-g55d3feb45 vo=libmpv current-vo=libmpv vo-configured=no gpu-api=auto hwdec=auto-safe hwdec-current=(unset) video-format=h264 video-codec=H.264 / AVC / MPEG-4 AVC / MPEG-4 part 10 width=640 height=360 render-api=yes
+2026-12-26 07:49 [INFO] video: painted frame 1 into fbo 1 (1028x711)
+2026-12-26 07:49 [WARN] mpv: decoder reported software decoding; keeping it (no crash, no retry loop)
+2026-12-26 07:49 [INFO] mpv: event: playback restart
+2026-12-26 07:49 [ERROR] mpv: AVHWFramesContext: Could not create the surfaces
+2026-12-26 07:49 [ERROR] mpv: AVHWFramesContext: Error creating an internal frame pool
+2026-12-26 07:49 [ERROR] mpv: h264: Failed setup for format dxva2_vld: hwaccel initialisation returned error.
+2026-12-26 07:49 [ERROR] mpv: h264: no frame!
+2026-12-26 07:49 [ERROR] mpv: AVHWFramesContext: Could not create the surfaces
+2026-12-26 07:49 [ERROR] mpv: AVHWFramesContext: Error creating an internal frame pool
+2026-12-26 07:49 [ERROR] mpv: h264: Failed setup for format dxva2_vld: hwaccel initialisation returned error.
+2026-12-26 07:49 [ERROR] mpv: h264: no frame!
+2026-12-26 07:49 [ERROR] mpv: CUDA: Cannot load nvcuda.dll
+2026-12-26 07:49 [ERROR] mpv: CUDA: Could not dynamically load CUDA
+2026-12-26 07:49 [ERROR] mpv: h264: mmco: unref short failure
+2026-12-26 07:49 [ERROR] mpv: after creating texture: OpenGL error INVALID_ENUM.
+2026-12-26 07:49 [ERROR] mpv: There are no playback devices available
+2026-12-26 07:49 [ERROR] mpv: could not open device
+2026-12-26 07:49 [ERROR] mpv: Failed to initialize audio driver 'openal'
+2026-12-26 07:49 [ERROR] mpv: Could not open/initialize audio device -> no sound.
+2026-12-26 07:49 [INFO] video: painted frame 2 into fbo 1 (1028x711)
+2026-12-26 07:49 [INFO] mpv: event: playback restart
+2026-12-26 07:49 [INFO] video: painted frame 3 into fbo 1 (1028x711)
+2026-12-26 07:50 [INFO] i18n: loaded 432 english and 430 arabic strings
+2026-12-26 07:50 [INFO] db: opened D:/a/mss-player/mss-player/dist/portable/library.db
+2026-12-26 07:50 [INFO] mpv: loaded libmpv 2.6 from D:\a\mss-player\mss-player\dist\portable\libmpv-2.dll
+2026-12-26 07:50 [INFO] mpv: engine initialized (libmpv 2.6)
+2026-12-26 07:50 [WARN] app: file types: File associations are registered on Windows only.
+2026-12-26 07:50 [INFO] app: initialized: D:/a/mss-player/mss-player/dist/portable (portable)
+2026-12-26 07:50 [INFO] picture: vf requested 'lavfi=[unsharp=5:5:1.080]' applied 'lavfi=graph=%17%unsharp=5:5:1.080'
+2026-12-26 07:50 [INFO] picture: scaler requested 'ewa_lanczossharp' applied 'ewa_lanczossharp'
+2026-12-26 07:50 [INFO] picture: eq brightness 1.000 contrast 1.000 saturation 1.000 gamma 1.000
+2026-12-26 07:50 [INFO] picture: glsl-shaders requested '' applied ''
+2026-12-26 07:50 [WARN] mpv: Suspected software renderer or indirect context.
+2026-12-26 07:50 [WARN] mpv: Disabling HDR peak computation (one or more of the following is not supported: compute shaders=0, SSBO=0).
+2026-12-26 07:50 [INFO] video: mpv OpenGL render context ready (GL context already current)
+2026-12-26 07:50 [ERROR] mpv: Failed to allocate AVHWDeviceContext.
+2026-12-26 07:50 [INFO] mpv: event: file loaded
+2026-12-26 07:50 [INFO] video: painted frame 1 into fbo 1 (1028x711)
+2026-12-26 07:50 [INFO] video: video state: mpv=mpv v0.42.0-5-g55d3feb45 vo=libmpv current-vo=libmpv vo-configured=yes gpu-api=auto hwdec=auto-safe hwdec-current=no video-format=h264 video-codec=H.264 / AVC / MPEG-4 AVC / MPEG-4 part 10 width=640 height=360 render-api=yes
+2026-12-26 07:50 [INFO] video: painted frame 2 into fbo 1 (1028x711)
+2026-12-26 07:50 [WARN] mpv: decoder reported software decoding; keeping it (no crash, no retry loop)
+2026-12-26 07:50 [INFO] video: painted frame 3 into fbo 1 (1028x711)
+2026-12-26 07:50 [INFO] mpv: event: playback restart
+2026-12-26 07:50 [INFO] mpv: event: playback restart
+2026-12-26 07:50 [ERROR] mpv: AVHWFramesContext: Could not create the surfaces
+2026-12-26 07:50 [ERROR] mpv: AVHWFramesContext: Error creating an internal frame pool
+2026-12-26 07:50 [ERROR] mpv: h264: Failed setup for format dxva2_vld: hwaccel initialisation returned error.
+2026-12-26 07:50 [ERROR] mpv: h264: no frame!
+2026-12-26 07:50 [ERROR] mpv: AVHWFramesContext: Could not create the surfaces
+2026-12-26 07:50 [ERROR] mpv: AVHWFramesContext: Error creating an internal frame pool
+2026-12-26 07:50 [ERROR] mpv: h264: Failed setup for format dxva2_vld: hwaccel initialisation returned error.
+2026-12-26 07:50 [ERROR] mpv: h264: no frame!
+2026-12-26 07:50 [ERROR] mpv: CUDA: Cannot load nvcuda.dll
+2026-12-26 07:50 [ERROR] mpv: CUDA: Could not dynamically load CUDA
+2026-12-26 07:50 [ERROR] mpv: There are no playback devices available
+2026-12-26 07:50 [ERROR] mpv: could not open device
+2026-12-26 07:50 [ERROR] mpv: Failed to initialize audio driver 'openal'
+2026-12-26 07:50 [ERROR] mpv: Could not open/initialize audio device -> no sound.
+2026-12-26 07:50 [ERROR] mpv: after creating texture: OpenGL error INVALID_ENUM.
+2026-12-26 07:50 [ERROR] mpv: after creating texture: OpenGL error INVALID_ENUM.
+2026-12-26 07:50 [INFO] mpv: event: playback restart
+2026-12-26 07:50 [INFO] mpv: event: playback restart
+2026-12-26 07:50 [INFO] mpv: event: playback restart
+2026-12-26 07:50 [INFO] mpv: event: playback restart
+2026-12-26 07:50 [INFO] mpv: event: playback restart
+2026-12-26 07:50 [INFO] mpv: event: playback restart
+2026-12-26 07:50 [INFO] mpv: event: end-file reason=2 error=0

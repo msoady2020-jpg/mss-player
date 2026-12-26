@@ -1,0 +1,470 @@
+--- MSS Player 2.4.1 starting 2026-12-26 07:46:31
+  exe dir: D:\a\mss-player\mss-player\dist\portable
+  log dir: D:\a\mss-player\mss-player\dist\portable/logs
+  working dir: C:\Users\RUNNER~1\AppData\Local\Temp
+  module msvcp_win.dll <- C:\Windows\System32\msvcp_win.dll
+  module Qt6Svg.dll <- D:\a\mss-player\mss-player\dist\portable\Qt6Svg.dll
+  module Qt6OpenGLWidgets.dll <- D:\a\mss-player\mss-player\dist\portable\Qt6OpenGLWidgets.dll
+  module Qt6Network.dll <- D:\a\mss-player\mss-player\dist\portable\Qt6Network.dll
+  module Qt6Core.dll <- D:\a\mss-player\mss-player\dist\portable\Qt6Core.dll
+  module Qt6Widgets.dll <- D:\a\mss-player\mss-player\dist\portable\Qt6Widgets.dll
+  module Qt6OpenGL.dll <- D:\a\mss-player\mss-player\dist\portable\Qt6OpenGL.dll
+  module Qt6Gui.dll <- D:\a\mss-player\mss-player\dist\portable\Qt6Gui.dll
+2026-12-26 07:46:31 qt: exe dir D:\a\mss-player\mss-player\dist\portable (plugins/ present)
+2026-12-26 07:46:31 qt: runtime 6.8.0 platform windows plugin path D:/a/mss-player/mss-player/dist/portable/plugins
+2026-12-26 07:46:31 app: working directory pinned to D:\a\mss-player\mss-player\dist\portable
+2026-12-26 07:46:31 probe: ffmpeg found next to the executable
+2026-12-26 07:46:32 shortcut: created C:\Users\runneradmin\Desktop\MSS Player.lnk
+2026-12-26 07:46:32 picture: machine budget sharpen<=60 extra=0
+2026-12-26 07:46:33 whats-new: shown for build 2026-12-25b
+2026-12-26 07:46:34 selftest: SELFTEST ok platform=windows qt=6.8.0 window=1028x749 frame=1028x749 png=yes
+2026-12-26 07:46:34 app: exit 0
+--- MSS Player 2.4.1 starting 2026-12-26 07:46:58
+  exe dir: D:\a\mss-player\mss-player\dist\portable
+  log dir: D:\a\mss-player\mss-player\dist\portable/logs
+  working dir: C:\Users\RUNNER~1\AppData\Local\Temp
+  module msvcp_win.dll <- C:\Windows\System32\msvcp_win.dll
+  module Qt6OpenGLWidgets.dll <- D:\a\mss-player\mss-player\dist\portable\Qt6OpenGLWidgets.dll
+  module Qt6Svg.dll <- D:\a\mss-player\mss-player\dist\portable\Qt6Svg.dll
+  module Qt6Network.dll <- D:\a\mss-player\mss-player\dist\portable\Qt6Network.dll
+  module Qt6Gui.dll <- D:\a\mss-player\mss-player\dist\portable\Qt6Gui.dll
+  module Qt6Widgets.dll <- D:\a\mss-player\mss-player\dist\portable\Qt6Widgets.dll
+  module Qt6Core.dll <- D:\a\mss-player\mss-player\dist\portable\Qt6Core.dll
+  module Qt6OpenGL.dll <- D:\a\mss-player\mss-player\dist\portable\Qt6OpenGL.dll
+2026-12-26 07:46:58 qt: exe dir D:\a\mss-player\mss-player\dist\portable (plugins/ present)
+2026-12-26 07:46:58 qt: runtime 6.8.0 platform windows plugin path D:/a/mss-player/mss-player/dist/portable/plugins
+2026-12-26 07:46:58 app: working directory pinned to D:\a\mss-player\mss-player\dist\portable
+2026-12-26 07:46:58 probe: ffprobe found next to the executable
+2026-12-26 07:46:58 picture: machine budget sharpen<=60 extra=0
+2026-12-26 07:46:58 capture: indexed C:\Users\RUNNER~1\AppData\Local\Temp\mss-media
+2026-12-26 07:47:00 capture: D:\a\mss-player\mss-player\shots/01-home.png ok
+2026-12-26 07:47:01 capture: D:\a\mss-player\mss-player\shots/02-library.png ok
+2026-12-26 07:47:02 capture: D:\a\mss-player\mss-player\shots/03-settings.png ok
+2026-12-26 07:47:05 capture: D:\a\mss-player\mss-player\shots/04-settings-arabic-rtl.png ok
+2026-12-26 07:47:06 capture: D:\a\mss-player\mss-player\shots/05-home-arabic-rtl.png ok
+2026-12-26 07:47:07 capture: D:\a\mss-player\mss-player\shots/06b-settings-default-apps.png ok
+2026-12-26 07:47:09 capture: D:\a\mss-player\mss-player\shots/06c-lang-en.png ok
+2026-12-26 07:47:11 capture: D:\a\mss-player\mss-player\shots/06d-settings-shader-en.png ok
+2026-12-26 07:47:12 capture: D:\a\mss-player\mss-player\shots/06e-lang-ar.png ok
+2026-12-26 07:47:14 capture: D:\a\mss-player\mss-player\shots/06f-settings-shader-ar.png ok
+2026-12-26 07:47:14 open: picked C:\Users\RUNNER~1\AppData\Local\Temp\mss-media\sample.mp4
+2026-12-26 07:47:14 open: requested C:\Users\RUNNER~1\AppData\Local\Temp\mss-media\sample.mp4
+2026-12-26 07:47:14 open: player path C:\Users\RUNNER~1\AppData\Local\Temp\mss-media\sample.mp4
+2026-12-26 07:47:14 picture: auto decision sharp-only
+2026-12-26 07:47:14 picture: applying
+2026-12-26 07:47:14 picture: applied
+2026-12-26 07:47:14 video: surface created
+2026-12-26 07:47:14 open: begin C:\Users\RUNNER~1\AppData\Local\Temp\mss-media\sample.mp4
+2026-12-26 07:47:14 open: ok
+2026-12-26 07:47:14 open: play sent
+2026-12-26 07:47:14 open: handed to the player: C:\Users\RUNNER~1\AppData\Local\Temp\mss-media\sample.mp4
+2026-12-26 07:47:15 hud: move reached the video surface
+2026-12-26 07:47:15 hud: move reached the video surface
+2026-12-26 07:47:17 capture: D:\a\mss-player\mss-player\shots/06-player.png ok
+2026-12-26 07:47:28 app: exit 0
+--- MSS Player 2.4.1 starting 2026-12-26 07:47:30
+  exe dir: D:\a\mss-player\mss-player\dist\portable
+  log dir: D:\a\mss-player\mss-player\dist\portable/logs
+  working dir: D:\a\mss-player\mss-player\dist\portable
+  module Qt6OpenGLWidgets.dll <- D:\a\mss-player\mss-player\dist\portable\Qt6OpenGLWidgets.dll
+  module msvcp_win.dll <- C:\Windows\System32\msvcp_win.dll
+  module Qt6Svg.dll <- D:\a\mss-player\mss-player\dist\portable\Qt6Svg.dll
+  module Qt6Network.dll <- D:\a\mss-player\mss-player\dist\portable\Qt6Network.dll
+  module Qt6Widgets.dll <- D:\a\mss-player\mss-player\dist\portable\Qt6Widgets.dll
+  module Qt6Gui.dll <- D:\a\mss-player\mss-player\dist\portable\Qt6Gui.dll
+  module Qt6Core.dll <- D:\a\mss-player\mss-player\dist\portable\Qt6Core.dll
+  module Qt6OpenGL.dll <- D:\a\mss-player\mss-player\dist\portable\Qt6OpenGL.dll
+2026-12-26 07:47:30 qt: exe dir D:\a\mss-player\mss-player\dist\portable (plugins/ present)
+2026-12-26 07:47:30 qt: software OpenGL requested (command line)
+--- MSS Player 2.4.1 starting 2026-12-26 07:47:30
+  exe dir: D:\a\mss-player\mss-player\dist\portable
+  log dir: D:\a\mss-player\mss-player\dist\portable/logs
+  working dir: C:\Windows\System32
+  module Qt6OpenGLWidgets.dll <- D:\a\mss-player\mss-player\dist\portable\Qt6OpenGLWidgets.dll
+  module msvcp_win.dll <- C:\Windows\System32\msvcp_win.dll
+  module Qt6Svg.dll <- D:\a\mss-player\mss-player\dist\portable\Qt6Svg.dll
+  module Qt6Network.dll <- D:\a\mss-player\mss-player\dist\portable\Qt6Network.dll
+  module Qt6Widgets.dll <- D:\a\mss-player\mss-player\dist\portable\Qt6Widgets.dll
+  module Qt6Gui.dll <- D:\a\mss-player\mss-player\dist\portable\Qt6Gui.dll
+  module Qt6Core.dll <- D:\a\mss-player\mss-player\dist\portable\Qt6Core.dll
+  module Qt6OpenGL.dll <- D:\a\mss-player\mss-player\dist\portable\Qt6OpenGL.dll
+2026-12-26 07:47:30 qt: exe dir D:\a\mss-player\mss-player\dist\portable (plugins/ present)
+2026-12-26 07:47:30 qt: software OpenGL requested (command line)
+2026-12-26 07:47:30 qt: runtime 6.8.0 platform windows plugin path D:/a/mss-player/mss-player/dist/portable/plugins
+2026-12-26 07:47:30 app: working directory pinned to D:\a\mss-player\mss-player\dist\portable
+2026-12-26 07:47:30 qt: runtime 6.8.0 platform windows plugin path D:/a/mss-player/mss-player/dist/portable/plugins
+2026-12-26 07:47:30 app: working directory forced to C:\\Windows\\System32
+2026-12-26 07:47:30 app: working directory pinned to D:\a\mss-player\mss-player\dist\portable
+2026-12-26 07:47:30 probe: ffprobe found next to the executable
+2026-12-26 07:47:30 probe: ffprobe found next to the executable
+2026-12-26 07:47:30 picture: machine budget sharpen<=60 extra=0
+2026-12-26 07:47:31 open: picked C:\Users\RUNNER~1\AppData\Local\Temp\mss-media\sample.mp4
+2026-12-26 07:47:31 open: requested C:\Users\RUNNER~1\AppData\Local\Temp\mss-media\sample.mp4
+2026-12-26 07:47:31 open: picked C:\Users\RUNNER~1\AppData\Local\Temp\mss-media\sample.mp4
+2026-12-26 07:47:31 open: requested C:\Users\RUNNER~1\AppData\Local\Temp\mss-media\sample.mp4
+2026-12-26 07:47:31 open: player path C:\Users\RUNNER~1\AppData\Local\Temp\mss-media\sample.mp4
+2026-12-26 07:47:31 picture: auto decision sharp-only
+2026-12-26 07:47:31 picture: applying
+C:\Users\RUNNER~1\AppData\Local\Temp\mss-media\sample.mp4
+2026-12-26 07:47:31 picture: auto decision sharp-only
+2026-12-26 07:47:31 picture: applying
+2026-12-26 07:47:31 picture: applied
+2026-12-26 07:47:31 open: begin C:\Users\RUNNER~1\AppData\Local\Temp\mss-media\sample.mp4
+2026-12-26 07:47:31 open: ok
+2026-12-26 07:47:31 picture: applied
+2026-12-26 07:47:31 open: begin C:\Users\RUNNER~1\AppData\Local\Temp\mss-media\sample.mp4
+2026-12-26 07:47:31 open: ok
+2026-12-26 07:47:31 open: play sent
+2026-12-26 07:47:31 open: handed to the player: C:\Users\RUNNER~1\AppData\Local\Temp\mss-media\sample.mp4
+2026-12-26 07:47:31 open: handed to the player: C:\Users\RUNNER~1\AppData\Local\Temp\mss-media\sample.mp4
+2026-12-26 07:47:44 selftest: passed
+2026-12-26 07:47:44 app: exit 0
+2026-12-26 07:47:44 selftest: passed
+2026-12-26 07:47:44 app: exit 0
+--- MSS Player 2.4.1 starting 2026-12-26 07:47:45
+  exe dir: D:\a\mss-player\mss-player\dist\portable
+  log dir: D:\a\mss-player\mss-player\dist\portable/logs
+  working dir: D:\a\mss-player\mss-player\dist\portable
+  module msvcp_win.dll <- C:\Windows\System32\msvcp_win.dll
+  module Qt6OpenGLWidgets.dll <- D:\a\mss-player\mss-player\dist\portable\Qt6OpenGLWidgets.dll
+  module Qt6Network.dll <- D:\a\mss-player\mss-player\dist\portable\Qt6Network.dll
+  module Qt6Svg.dll <- D:\a\mss-player\mss-player\dist\portable\Qt6Svg.dll
+  module Qt6Widgets.dll <- D:\a\mss-player\mss-player\dist\portable\Qt6Widgets.dll
+  module Qt6Gui.dll <- D:\a\mss-player\mss-player\dist\portable\Qt6Gui.dll
+  module Qt6OpenGL.dll <- D:\a\mss-player\mss-player\dist\portable\Qt6OpenGL.dll
+  module Qt6Core.dll <- D:\a\mss-player\mss-player\dist\portable\Qt6Core.dll
+2026-12-26 07:47:45 qt: exe dir D:\a\mss-player\mss-player\dist\portable (plugins/ present)
+2026-12-26 07:47:45 qt: runtime 6.8.0 platform windows plugin path D:/a/mss-player/mss-player/dist/portable/plugins
+2026-12-26 07:47:45 app: working directory pinned to D:\a\mss-player\mss-player\dist\portable
+2026-12-26 07:47:45 probe: ffmpeg found next to the executable
+2026-12-26 07:47:45 probe: ok tool=ffmpeg
+--- MSS Player 2.4.1 starting 2026-12-26 07:47:47
+  exe dir: D:\a\mss-player\mss-player\dist\portable
+  log dir: D:\a\mss-player\mss-player\dist\portable/logs
+  working dir: D:\a\mss-player\mss-player\dist\portable
+  module msvcp_win.dll <- C:\Windows\System32\msvcp_win.dll
+  module Qt6OpenGLWidgets.dll <- D:\a\mss-player\mss-player\dist\portable\Qt6OpenGLWidgets.dll
+  module Qt6Svg.dll <- D:\a\mss-player\mss-player\dist\portable\Qt6Svg.dll
+  module Qt6Network.dll <- D:\a\mss-player\mss-player\dist\portable\Qt6Network.dll
+  module Qt6Gui.dll <- D:\a\mss-player\mss-player\dist\portable\Qt6Gui.dll
+  module Qt6Widgets.dll <- D:\a\mss-player\mss-player\dist\portable\Qt6Widgets.dll
+  module Qt6Core.dll <- D:\a\mss-player\mss-player\dist\portable\Qt6Core.dll
+  module Qt6OpenGL.dll <- D:\a\mss-player\mss-player\dist\portable\Qt6OpenGL.dll
+2026-12-26 07:47:47 qt: exe dir D:\a\mss-player\mss-player\dist\portable (plugins/ present)
+2026-12-26 07:47:47 qt: runtime 6.8.0 platform windows plugin path D:/a/mss-player/mss-player/dist/portable/plugins
+2026-12-26 07:47:47 app: working directory pinned to D:\a\mss-player\mss-player\dist\portable
+2026-12-26 07:47:47 probe: ffprobe found next to the executable
+--- MSS Player 2.4.1 starting 2026-12-26 07:47:50
+  exe dir: D:\a\mss-player\mss-player\dist\portable
+  log dir: D:\a\mss-player\mss-player\dist\portable/logs
+  working dir: D:\a\mss-player\mss-player\dist\portable
+  module msvcp_win.dll <- C:\Windows\System32\msvcp_win.dll
+  module Qt6OpenGLWidgets.dll <- D:\a\mss-player\mss-player\dist\portable\Qt6OpenGLWidgets.dll
+  module Qt6Svg.dll <- D:\a\mss-player\mss-player\dist\portable\Qt6Svg.dll
+  module Qt6Network.dll <- D:\a\mss-player\mss-player\dist\portable\Qt6Network.dll
+  module Qt6Widgets.dll <- D:\a\mss-player\mss-player\dist\portable\Qt6Widgets.dll
+  module Qt6Core.dll <- D:\a\mss-player\mss-player\dist\portable\Qt6Core.dll
+  module Qt6Gui.dll <- D:\a\mss-player\mss-player\dist\portable\Qt6Gui.dll
+  module Qt6OpenGL.dll <- D:\a\mss-player\mss-player\dist\portable\Qt6OpenGL.dll
+2026-12-26 07:47:50 qt: exe dir D:\a\mss-player\mss-player\dist\portable (plugins/ present)
+2026-12-26 07:47:50 qt: software OpenGL requested (command line)
+2026-12-26 07:47:50 qt: runtime 6.8.0 platform windows plugin path D:/a/mss-player/mss-player/dist/portable/plugins
+2026-12-26 07:47:50 app: working directory pinned to D:\a\mss-player\mss-player\dist\portable
+2026-12-26 07:47:50 probe: ffprobe found next to the executable
+2026-12-26 07:47:50 picture: machine budget sharpen<=60 extra=0
+2026-12-26 07:47:50 open: picked D:\a\mss-player\mss-player\shots\enhance-360p.mp4
+2026-12-26 07:47:50 open: requested D:\a\mss-player\mss-player\shots\enhance-360p.mp4
+2026-12-26 07:47:50 open: player path D:\a\mss-player\mss-player\shots\enhance-360p.mp4
+2026-12-26 07:47:50 picture: auto decision low
+2026-12-26 07:47:50 picture: applying
+2026-12-26 07:47:50 picture: applied
+2026-12-26 07:47:51 video: surface created
+2026-12-26 07:47:51 open: begin D:\a\mss-player\mss-player\shots\enhance-360p.mp4
+2026-12-26 07:47:51 open: ok
+2026-12-26 07:47:51 open: play sent
+2026-12-26 07:47:51 open: handed to the player: D:\a\mss-player\mss-player\shots\enhance-360p.mp4
+2026-12-26 07:47:52 hud: move reached the video surface
+2026-12-26 07:47:52 hud: move reached the video surface
+2026-12-26 07:47:55 hud: move reached the video surface
+2026-12-26 07:47:55 hud: simulated move at 522,425 hud visible
+2026-12-26 07:47:56 enhance-proof: before 1 D:\a\mss-player\mss-player\shots\enhance/before.png
+2026-12-26 07:47:56 hud: move reached the video surface
+2026-12-26 07:47:57 hud: move reached the video surface
+2026-12-26 07:47:57 hud: simulated move at 522,425 hud visible
+2026-12-26 07:47:58 enhance-proof: after 1 D:\a\mss-player\mss-player\shots\enhance/after.png
+2026-12-26 07:47:59 video: fit cover (fullscreen)
+2026-12-26 07:48:02 enhance-proof: fullscreen 1 D:\a\mss-player\mss-player\shots\enhance/fullscreen.png hud visible
+2026-12-26 07:48:02 hud: move reached the video surface
+2026-12-26 07:48:02 hud: simulated move at 512,384 hud visible
+2026-12-26 07:48:02 enhance-proof: bar 1 D:\a\mss-player\mss-player\shots\enhance/bar-after-one-move.png hud visible
+2026-12-26 07:48:02 app: exit 0
+--- MSS Player 2.4.1 starting 2026-12-26 07:48:04
+  exe dir: D:\a\mss-player\mss-player\dist\portable
+  log dir: D:\a\mss-player\mss-player\dist\portable/logs
+  working dir: C:\Users\RUNNER~1\AppData\Local\Temp
+  module msvcp_win.dll <- C:\Windows\System32\msvcp_win.dll
+  module Qt6OpenGLWidgets.dll <- D:\a\mss-player\mss-player\dist\portable\Qt6OpenGLWidgets.dll
+  module Qt6Svg.dll <- D:\a\mss-player\mss-player\dist\portable\Qt6Svg.dll
+  module Qt6Network.dll <- D:\a\mss-player\mss-player\dist\portable\Qt6Network.dll
+  module Qt6Widgets.dll <- D:\a\mss-player\mss-player\dist\portable\Qt6Widgets.dll
+  module Qt6Gui.dll <- D:\a\mss-player\mss-player\dist\portable\Qt6Gui.dll
+  module Qt6Core.dll <- D:\a\mss-player\mss-player\dist\portable\Qt6Core.dll
+  module Qt6OpenGL.dll <- D:\a\mss-player\mss-player\dist\portable\Qt6OpenGL.dll
+2026-12-26 07:48:04 qt: exe dir D:\a\mss-player\mss-player\dist\portable (plugins/ present)
+2026-12-26 07:48:04 qt: runtime 6.8.0 platform windows plugin path D:/a/mss-player/mss-player/dist/portable/plugins
+2026-12-26 07:48:04 app: working directory pinned to D:\a\mss-player\mss-player\dist\portable
+2026-12-26 07:48:04 probe: ffprobe found next to the executable
+2026-12-26 07:48:04 picture: machine budget sharpen<=60 extra=0
+2026-12-26 07:48:06 capture: D:\a\mss-player\mss-player\shots\relaunch1/01-home.png ok
+2026-12-26 07:48:07 capture: D:\a\mss-player\mss-player\shots\relaunch1/02-library.png ok
+2026-12-26 07:48:08 capture: D:\a\mss-player\mss-player\shots\relaunch1/03-settings.png ok
+2026-12-26 07:48:10 capture: D:\a\mss-player\mss-player\shots\relaunch1/04-settings-arabic-rtl.png ok
+2026-12-26 07:48:11 capture: D:\a\mss-player\mss-player\shots\relaunch1/05-home-arabic-rtl.png ok
+2026-12-26 07:48:12 capture: D:\a\mss-player\mss-player\shots\relaunch1/06b-settings-default-apps.png ok
+2026-12-26 07:48:13 capture: D:\a\mss-player\mss-player\shots\relaunch1/06c-lang-en.png ok
+2026-12-26 07:48:15 capture: D:\a\mss-player\mss-player\shots\relaunch1/06d-settings-shader-en.png ok
+2026-12-26 07:48:17 capture: D:\a\mss-player\mss-player\shots\relaunch1/06e-lang-ar.png ok
+2026-12-26 07:48:18 capture: D:\a\mss-player\mss-player\shots\relaunch1/06f-settings-shader-ar.png ok
+2026-12-26 07:48:21 capture: D:\a\mss-player\mss-player\shots\relaunch1/06-player.png ok
+2026-12-26 07:48:34 app: exit 0
+--- MSS Player 2.4.1 starting 2026-12-26 07:48:34
+  exe dir: D:\a\mss-player\mss-player\dist\portable
+  log dir: D:\a\mss-player\mss-player\dist\portable/logs
+  working dir: C:\Users\RUNNER~1\AppData\Local\Temp
+  module Qt6OpenGLWidgets.dll <- D:\a\mss-player\mss-player\dist\portable\Qt6OpenGLWidgets.dll
+  module msvcp_win.dll <- C:\Windows\System32\msvcp_win.dll
+  module Qt6Network.dll <- D:\a\mss-player\mss-player\dist\portable\Qt6Network.dll
+  module Qt6Svg.dll <- D:\a\mss-player\mss-player\dist\portable\Qt6Svg.dll
+  module Qt6Widgets.dll <- D:\a\mss-player\mss-player\dist\portable\Qt6Widgets.dll
+  module Qt6Gui.dll <- D:\a\mss-player\mss-player\dist\portable\Qt6Gui.dll
+  module Qt6OpenGL.dll <- D:\a\mss-player\mss-player\dist\portable\Qt6OpenGL.dll
+  module Qt6Core.dll <- D:\a\mss-player\mss-player\dist\portable\Qt6Core.dll
+2026-12-26 07:48:34 qt: exe dir D:\a\mss-player\mss-player\dist\portable (plugins/ present)
+2026-12-26 07:48:34 qt: runtime 6.8.0 platform windows plugin path D:/a/mss-player/mss-player/dist/portable/plugins
+2026-12-26 07:48:34 app: working directory pinned to D:\a\mss-player\mss-player\dist\portable
+2026-12-26 07:48:34 probe: ffprobe found next to the executable
+2026-12-26 07:48:34 picture: machine budget sharpen<=60 extra=0
+2026-12-26 07:48:37 capture: D:\a\mss-player\mss-player\shots\relaunch2/01-home.png ok
+2026-12-26 07:48:38 capture: D:\a\mss-player\mss-player\shots\relaunch2/02-library.png ok
+2026-12-26 07:48:39 capture: D:\a\mss-player\mss-player\shots\relaunch2/03-settings.png ok
+2026-12-26 07:48:40 capture: D:\a\mss-player\mss-player\shots\relaunch2/04-settings-arabic-rtl.png ok
+2026-12-26 07:48:41 capture: D:\a\mss-player\mss-player\shots\relaunch2/05-home-arabic-rtl.png ok
+2026-12-26 07:48:42 capture: D:\a\mss-player\mss-player\shots\relaunch2/06b-settings-default-apps.png ok
+2026-12-26 07:48:44 capture: D:\a\mss-player\mss-player\shots\relaunch2/06c-lang-en.png ok
+2026-12-26 07:48:45 capture: D:\a\mss-player\mss-player\shots\relaunch2/06d-settings-shader-en.png ok
+2026-12-26 07:48:47 capture: D:\a\mss-player\mss-player\shots\relaunch2/06e-lang-ar.png ok
+2026-12-26 07:48:49 capture: D:\a\mss-player\mss-player\shots\relaunch2/06f-settings-shader-ar.png ok
+2026-12-26 07:48:51 capture: D:\a\mss-player\mss-player\shots\relaunch2/06-player.png ok
+2026-12-26 07:49:05 app: exit 0
+--- MSS Player 2.4.1 starting 2026-12-26 07:49:12
+  exe dir: D:\a\mss-player\mss-player\dist\portable
+  log dir: D:\a\mss-player\mss-player\dist\portable/logs
+  working dir: D:\a\mss-player\mss-player\dist\portable
+  module msvcp_win.dll <- C:\Windows\System32\msvcp_win.dll
+  module Qt6OpenGLWidgets.dll <- D:\a\mss-player\mss-player\dist\portable\Qt6OpenGLWidgets.dll
+  module Qt6Svg.dll <- D:\a\mss-player\mss-player\dist\portable\Qt6Svg.dll
+  module Qt6Network.dll <- D:\a\mss-player\mss-player\dist\portable\Qt6Network.dll
+  module Qt6Widgets.dll <- D:\a\mss-player\mss-player\dist\portable\Qt6Widgets.dll
+  module Qt6Gui.dll <- D:\a\mss-player\mss-player\dist\portable\Qt6Gui.dll
+  module Qt6Core.dll <- D:\a\mss-player\mss-player\dist\portable\Qt6Core.dll
+  module Qt6OpenGL.dll <- D:\a\mss-player\mss-player\dist\portable\Qt6OpenGL.dll
+2026-12-26 07:49:12 qt: exe dir D:\a\mss-player\mss-player\dist\portable (plugins/ present)
+2026-12-26 07:49:12 qt: software OpenGL requested (command line)
+2026-12-26 07:49:12 qt: runtime 6.8.0 platform windows plugin path D:/a/mss-player/mss-player/dist/portable/plugins
+2026-12-26 07:49:12 app: working directory pinned to D:\a\mss-player\mss-player\dist\portable
+2026-12-26 07:49:12 probe: ffprobe found next to the executable
+2026-12-26 07:49:12 picture: machine budget sharpen<=60 extra=0
+2026-12-26 07:49:12 open: picked D:\a\mss-player\mss-player\shots\swap-360p.mp4
+2026-12-26 07:49:12 open: requested D:\a\mss-player\mss-player\shots\swap-360p.mp4
+2026-12-26 07:49:12 open: player path D:\a\mss-player\mss-player\shots\swap-360p.mp4
+2026-12-26 07:49:12 picture: auto decision low
+2026-12-26 07:49:12 picture: applying
+2026-12-26 07:49:12 picture: applied
+2026-12-26 07:49:13 video: surface created
+2026-12-26 07:49:13 open: begin D:\a\mss-player\mss-player\shots\swap-360p.mp4
+2026-12-26 07:49:13 open: ok
+2026-12-26 07:49:13 open: play sent
+2026-12-26 07:49:13 open: handed to the player: D:\a\mss-player\mss-player\shots\swap-360p.mp4
+2026-12-26 07:49:14 hud: move reached the video surface
+2026-12-26 07:49:14 hud: move reached the video surface
+2026-12-26 07:49:15 swap-proof: playing at 0.560000 mode off
+2026-12-26 07:49:17 swap-proof: before 1 position 0.320000 glsl-shaders ''
+2026-12-26 07:49:17 swap-proof: pressing the enhancement button at 0.320000
+2026-12-26 07:49:18 swap-proof: countdown 1 visible 1 position 1.840000
+2026-12-26 07:49:27 shaders: countdown done, applying 'off' over 'off', glsl-shaders before ''
+2026-12-26 07:49:27 shaders: after apply, setting 'off', glsl-shaders ''
+2026-12-26 07:49:29 swap-proof: after 1 position 12.600000 mode off glsl-shaders ''
+2026-12-26 07:49:30 swap-proof: window shrunk below the source width
+2026-12-26 07:49:32 swap-proof: gated 1 glsl-shaders ''
+2026-12-26 07:49:32 app: exit 0
+--- MSS Player 2.4.1 starting 2026-12-26 07:49:33
+  exe dir: D:\a\mss-player\mss-player\dist\portable
+  log dir: D:\a\mss-player\mss-player\dist\portable/logs
+  working dir: D:\a\mss-player\mss-player\dist\portable
+  module Qt6OpenGLWidgets.dll <- D:\a\mss-player\mss-player\dist\portable\Qt6OpenGLWidgets.dll
+  module msvcp_win.dll <- C:\Windows\System32\msvcp_win.dll
+  module Qt6Svg.dll <- D:\a\mss-player\mss-player\dist\portable\Qt6Svg.dll
+  module Qt6Network.dll <- D:\a\mss-player\mss-player\dist\portable\Qt6Network.dll
+  module Qt6Widgets.dll <- D:\a\mss-player\mss-player\dist\portable\Qt6Widgets.dll
+  module Qt6Gui.dll <- D:\a\mss-player\mss-player\dist\portable\Qt6Gui.dll
+  module Qt6Core.dll <- D:\a\mss-player\mss-player\dist\portable\Qt6Core.dll
+  module Qt6OpenGL.dll <- D:\a\mss-player\mss-player\dist\portable\Qt6OpenGL.dll
+2026-12-26 07:49:33 qt: exe dir D:\a\mss-player\mss-player\dist\portable (plugins/ present)
+2026-12-26 07:49:33 qt: software OpenGL requested (command line)
+2026-12-26 07:49:33 qt: runtime 6.8.0 platform windows plugin path D:/a/mss-player/mss-player/dist/portable/plugins
+2026-12-26 07:49:33 app: working directory pinned to D:\a\mss-player\mss-player\dist\portable
+2026-12-26 07:49:33 probe: ffprobe found next to the executable
+2026-12-26 07:49:34 picture: machine budget sharpen<=60 extra=0
+2026-12-26 07:49:34 open: picked D:\a\mss-player\mss-player\shots\swap-360p.mp4
+2026-12-26 07:49:34 open: requested D:\a\mss-player\mss-player\shots\swap-360p.mp4
+2026-12-26 07:49:34 open: player path D:\a\mss-player\mss-player\shots\swap-360p.mp4
+2026-12-26 07:49:34 picture: auto decision low
+2026-12-26 07:49:34 picture: applying
+2026-12-26 07:49:34 picture: applied
+2026-12-26 07:49:34 video: surface created
+2026-12-26 07:49:34 open: begin D:\a\mss-player\mss-player\shots\swap-360p.mp4
+2026-12-26 07:49:34 open: ok
+2026-12-26 07:49:34 open: play sent
+2026-12-26 07:49:34 open: handed to the player: D:\a\mss-player\mss-player\shots\swap-360p.mp4
+2026-12-26 07:49:34 hud: move reached the video surface
+2026-12-26 07:49:34 hud: move reached the video surface
+2026-12-26 07:49:37 shaders: active, applied 'C:/Users/runneradmin/AppData/Local/Temp/mss-shaders-anime/Anime4K_Clamp_Highlights.glsl;C:/Users/runneradmin/AppData/Local/Temp/mss-shaders-anime/Anime4K_Restore_CNN_M.glsl;C:/Users/runneradmin/AppData/Local/Temp/mss-shaders-anime/Anime4K_Upscale_CNN_x2_M.glsl'
+2026-12-26 07:49:37 compare-proof: playing at 21.680000 mode anime
+2026-12-26 07:49:41 shaders: swap cost 'anime' mistimed=unreadable dropped=unreadable
+2026-12-26 07:49:41 shaders: 25.000000 fps
+2026-12-26 07:49:41 compare-proof: requesting the comparison at 2.000000
+2026-12-26 07:49:41 compare: verdict status=started position=2.000 mode=anime
+2026-12-26 07:49:43 compare: verdict status=ok position=5.640 mode=anime with_chain=141 without_chain=141
+2026-12-26 07:49:43 shaders: 25.000000 fps
+2026-12-26 07:49:44 compare-proof: captured 1 frame 174
+2026-12-26 07:49:44 app: exit 0
+--- MSS Player 2.4.1 starting 2026-12-26 07:49:45
+  exe dir: D:\a\mss-player\mss-player\dist\portable
+  log dir: D:\a\mss-player\mss-player\dist\portable/logs
+  working dir: D:\a\mss-player\mss-player\dist\portable
+  module msvcp_win.dll <- C:\Windows\System32\msvcp_win.dll
+  module Qt6OpenGLWidgets.dll <- D:\a\mss-player\mss-player\dist\portable\Qt6OpenGLWidgets.dll
+  module Qt6Svg.dll <- D:\a\mss-player\mss-player\dist\portable\Qt6Svg.dll
+  module Qt6Network.dll <- D:\a\mss-player\mss-player\dist\portable\Qt6Network.dll
+  module Qt6Widgets.dll <- D:\a\mss-player\mss-player\dist\portable\Qt6Widgets.dll
+  module Qt6Gui.dll <- D:\a\mss-player\mss-player\dist\portable\Qt6Gui.dll
+  module Qt6Core.dll <- D:\a\mss-player\mss-player\dist\portable\Qt6Core.dll
+  module Qt6OpenGL.dll <- D:\a\mss-player\mss-player\dist\portable\Qt6OpenGL.dll
+2026-12-26 07:49:45 qt: exe dir D:\a\mss-player\mss-player\dist\portable (plugins/ present)
+2026-12-26 07:49:45 qt: software OpenGL requested (command line)
+2026-12-26 07:49:45 qt: runtime 6.8.0 platform windows plugin path D:/a/mss-player/mss-player/dist/portable/plugins
+2026-12-26 07:49:45 app: working directory pinned to D:\a\mss-player\mss-player\dist\portable
+2026-12-26 07:49:45 probe: ffprobe found next to the executable
+2026-12-26 07:49:46 picture: machine budget sharpen<=60 extra=0
+2026-12-26 07:49:46 open: picked D:\a\mss-player\mss-player\shots\swap-360p.mp4
+2026-12-26 07:49:46 open: requested D:\a\mss-player\mss-player\shots\swap-360p.mp4
+2026-12-26 07:49:46 open: player path D:\a\mss-player\mss-player\shots\swap-360p.mp4
+2026-12-26 07:49:46 picture: auto decision low
+2026-12-26 07:49:46 picture: applying
+2026-12-26 07:49:46 shaders: active, applied 'C:/Users/runneradmin/AppData/Local/Temp/mss-shaders-anime/Anime4K_Clamp_Highlights.glsl;C:/Users/runneradmin/AppData/Local/Temp/mss-shaders-anime/Anime4K_Restore_CNN_M.glsl;C:/Users/runneradmin/AppData/Local/Temp/mss-shaders-anime/Anime4K_Upscale_CNN_x2_M.glsl'
+2026-12-26 07:49:46 picture: applied
+2026-12-26 07:49:46 video: surface created
+2026-12-26 07:49:46 open: begin D:\a\mss-player\mss-player\shots\swap-360p.mp4
+2026-12-26 07:49:46 open: ok
+2026-12-26 07:49:46 open: play sent
+2026-12-26 07:49:46 open: handed to the player: D:\a\mss-player\mss-player\shots\swap-360p.mp4
+2026-12-26 07:49:51 shaders: swap cost 'anime' mistimed=unreadable dropped=unreadable
+2026-12-26 07:49:51 shaders: 25.000000 fps
+2026-12-26 07:49:51 zoom-proof: playing at 0.000000 zoom 1.000000
+2026-12-26 07:49:51 zoom-proof: before 1 zoom 1.000000
+2026-12-26 07:49:51 hud: move reached the video surface
+2026-12-26 07:49:51 hud: move reached the video surface
+2026-12-26 07:49:53 shaders: 25.000000 fps
+2026-12-26 07:49:53 zoom-proof: after three taps 1 zoom 1.300000
+2026-12-26 07:49:54 shaders: 25.000000 fps
+2026-12-26 07:49:54 zoom-proof: info panel 1
+2026-12-26 07:49:54 app: exit 0
+--- MSS Player 2.4.1 starting 2026-12-26 07:50:00
+  exe dir: D:\a\mss-player\mss-player\dist\portable
+  log dir: D:\a\mss-player\mss-player\dist\portable/logs
+  working dir: D:\a\mss-player\mss-player\dist\portable
+  module Qt6OpenGLWidgets.dll <- D:\a\mss-player\mss-player\dist\portable\Qt6OpenGLWidgets.dll
+  module msvcp_win.dll <- C:\Windows\System32\msvcp_win.dll
+  module Qt6Svg.dll <- D:\a\mss-player\mss-player\dist\portable\Qt6Svg.dll
+  module Qt6Widgets.dll <- D:\a\mss-player\mss-player\dist\portable\Qt6Widgets.dll
+  module Qt6Gui.dll <- D:\a\mss-player\mss-player\dist\portable\Qt6Gui.dll
+  module Qt6Core.dll <- D:\a\mss-player\mss-player\dist\portable\Qt6Core.dll
+  module Qt6OpenGL.dll <- D:\a\mss-player\mss-player\dist\portable\Qt6OpenGL.dll
+  module Qt6Network.dll <- D:\a\mss-player\mss-player\dist\portable\Qt6Network.dll
+2026-12-26 07:50:00 qt: exe dir D:\a\mss-player\mss-player\dist\portable (plugins/ present)
+2026-12-26 07:50:00 qt: software OpenGL requested (command line)
+2026-12-26 07:50:00 qt: runtime 6.8.0 platform windows plugin path D:/a/mss-player/mss-player/dist/portable/plugins
+2026-12-26 07:50:00 app: working directory pinned to D:\a\mss-player\mss-player\dist\portable
+2026-12-26 07:50:00 probe: ffprobe found next to the executable
+2026-12-26 07:50:00 picture: machine budget sharpen<=60 extra=0
+2026-12-26 07:50:00 controls-proof: started=1
+2026-12-26 07:50:00 open: picked D:\a\mss-player\mss-player\shots\controls-40s.mp4
+2026-12-26 07:50:00 open: requested D:\a\mss-player\mss-player\shots\controls-40s.mp4
+2026-12-26 07:50:01 open: player path D:\a\mss-player\mss-player\shots\controls-40s.mp4
+2026-12-26 07:50:01 picture: auto decision low
+2026-12-26 07:50:01 picture: applying
+2026-12-26 07:50:01 picture: applied
+2026-12-26 07:50:01 video: surface created
+2026-12-26 07:50:01 open: begin D:\a\mss-player\mss-player\shots\controls-40s.mp4
+2026-12-26 07:50:01 open: ok
+2026-12-26 07:50:01 open: play sent
+2026-12-26 07:50:01 open: handed to the player: D:\a\mss-player\mss-player\shots\controls-40s.mp4
+2026-12-26 07:50:01 controls-proof: opened=1
+2026-12-26 07:50:02 hud: move reached the video surface
+2026-12-26 07:50:02 hud: move reached the video surface
+2026-12-26 07:50:05 controls-proof: step=0
+2026-12-26 07:50:05 controls-proof: playing_at_start=1
+2026-12-26 07:50:05 controls-proof: frame_row_playing=0
+2026-12-26 07:50:06 controls-proof: step=1
+2026-12-26 07:50:06 controls-proof: paused_state=0
+2026-12-26 07:50:06 controls-proof: frame_row_paused=1
+2026-12-26 07:50:07 controls-proof: step=2
+2026-12-26 07:50:07 controls-proof: step=3
+2026-12-26 07:50:07 controls-proof: baseline delta=0.000 at=2.480
+2026-12-26 07:50:08 controls-proof: step=4
+2026-12-26 07:50:09 controls-proof: step=5
+2026-12-26 07:50:09 controls-proof: frame_fwd delta=0.040 at=2.520
+2026-12-26 07:50:09 hud: move reached the video surface
+2026-12-26 07:50:09 hud: move reached the video surface
+2026-12-26 07:50:09 controls-proof: step=6
+2026-12-26 07:50:09 controls-proof: frame_fwd2 delta=0.040 at=2.560
+2026-12-26 07:50:09 hud: move reached the video surface
+2026-12-26 07:50:09 hud: move reached the video surface
+2026-12-26 07:50:10 controls-proof: step=7
+2026-12-26 07:50:10 controls-proof: frame_back delta=-0.040 at=2.520
+2026-12-26 07:50:11 controls-proof: capture controls-frame.png=1
+2026-12-26 07:50:11 controls-proof: step=8
+2026-12-26 07:50:11 hud: move reached the video surface
+2026-12-26 07:50:11 hud: move reached the video surface
+2026-12-26 07:50:12 controls-proof: step=9
+2026-12-26 07:50:12 controls-proof: jump_plus1 delta=37.480 at=40.000
+2026-12-26 07:50:13 controls-proof: step=10
+2026-12-26 07:50:13 controls-proof: jump_minus1 delta=-40.000 at=0.000
+2026-12-26 07:50:13 hud: move reached the video surface
+2026-12-26 07:50:13 hud: move reached the video surface
+2026-12-26 07:50:14 controls-proof: step=11
+2026-12-26 07:50:14 controls-proof: chapter_next delta=10.000 at=10.000
+2026-12-26 07:50:14 controls-proof: chapters=4
+2026-12-26 07:50:14 controls-proof: capture controls-seek.png=1
+2026-12-26 07:50:14 controls-proof: step=12
+2026-12-26 07:50:15 controls-proof: step=13
+2026-12-26 07:50:15 controls-proof: chapter_prev delta=-10.000 at=0.000
+2026-12-26 07:50:16 controls-proof: step=14
+2026-12-26 07:50:16 controls-proof: ab_after_first_tap=1
+2026-12-26 07:50:16 controls-proof: step=15
+2026-12-26 07:50:16 controls-proof: ab_seek_at=0.000
+2026-12-26 07:50:16 hud: move reached the video surface
+2026-12-26 07:50:16 hud: move reached the video surface
+2026-12-26 07:50:17 controls-proof: step=16
+2026-12-26 07:50:17 controls-proof: ab_after_second_tap=2
+2026-12-26 07:50:18 controls-proof: step=17
+2026-12-26 07:50:19 controls-proof: capture controls-ab.png=1
+2026-12-26 07:50:19 controls-proof: step=18
+2026-12-26 07:50:19 controls-proof: ab_after_third_tap=0
+2026-12-26 07:50:20 controls-proof: step=19
+2026-12-26 07:50:20 controls-proof: stop playing=0
+2026-12-26 07:50:21 controls-proof: step=20
+2026-12-26 07:50:21 controls-proof: capture controls-stop.png=1
+2026-12-26 07:50:21 controls-proof: step=21
+2026-12-26 07:50:21 controls-proof: done=1
+2026-12-26 07:50:21 app: exit 0
