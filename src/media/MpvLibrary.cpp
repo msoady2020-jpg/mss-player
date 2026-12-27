@@ -168,6 +168,9 @@ bool MpvLibrary::load(const std::string& explicitPath) {
     // Optional in older builds, but the engine frees node contents after every
     // node read: an unbound slot here was a null call at address 0.
     bind(freeNodeContents, "mpv_free_node_contents");
+    // Optional: without it the engine runs a frame step on the mpv thread
+    // instead of asking for it asynchronously from the UI thread.
+    bind(commandAsync, "mpv_command_async");
 
     // Optional render API; absence only downgrades the video output path.
     bind(renderContextCreate, "mpv_render_context_create");

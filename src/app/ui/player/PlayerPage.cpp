@@ -798,12 +798,14 @@ QWidget* PlayerPage::buildPicturePanel() {
     frameLayout->addWidget(frameTitle);
     frameLayout->addStretch(1);
     auto* frameBack = new Btn(QStringLiteral("−1"), Btn::Bare, frameRow_);
+    frameBack_ = frameBack;
     frameBack->setObjectName(QStringLiteral("frameBack"));
     frameBack->setFixedWidth(46);
     frameBack->setToolTip(app_.text("frameBack"));
     connect(frameBack, &QPushButton::clicked, this, [this] { stepFrame(-1); });
     frameLayout->addWidget(frameBack);
     auto* frameFwd = new Btn(QStringLiteral("+1"), Btn::Bare, frameRow_);
+    frameFwd_ = frameFwd;
     frameFwd->setObjectName(QStringLiteral("frameFwd"));
     frameFwd->setFixedWidth(46);
     frameFwd->setToolTip(app_.text("frameFwd"));
@@ -2592,7 +2594,20 @@ void PlayerPage::seekTo(double seconds) {
     pokeHud();
 }
 
-void PlayerPage::stepFrame(int direction) { app_.engine().stepFrame(direction); }
+void PlayerPage::stepFrame(int direction) {
+    app_.engine().stepFrame(direction);
+    // The step pauses the picture and then settles; both change what the row and
+    // its buttons should look like, and neither happens inside the click.
+    updateFrameRow();
+    updateFrameButtons();
+}
+
+void PlayerPage::updateFrameButtons() {
+    if (!frameBack_ && !frameFwd_) return;
+    const bool idle = !app_.engine().frameStepPending();
+    if (frameBack_) frameBack_->setEnabled(idle);
+    if (frameFwd_) frameFwd_->setEnabled(idle);
+}
 
 void PlayerPage::showInfoPanel() { showPanel(3); }
 
@@ -3008,8 +3023,9 @@ void PlayerPage::applySnapshot(const PlayerSnapshot& snapshot) {
     }
 
     // The frame row follows the play state: on screen while paused, gone while
-    // the picture is moving.
+    // the picture is moving. Its buttons come back when a step has landed.
     updateFrameRow();
+    updateFrameButtons();
 
     // No file loaded means no timecodes anywhere on the bar. It used to keep the
     // last numbers of a file that had been stopped, so the bar read "0:03 / 2:00"

@@ -12,6 +12,7 @@
 #include "mss/media/RescueMode.h"
 #include "mss/media/SleepTimer.h"
 
+class QAbstractButton;
 class QComboBox;
 class QListWidget;
 class QLabel;
@@ -108,9 +109,14 @@ public:
     // whether the frame row is on screen.
     [[nodiscard]] int abState() const { return abState_; }
     [[nodiscard]] bool frameRowVisible() const { return frameRow_ && frameRow_->isVisible(); }
+    [[nodiscard]] bool frameBackEnabled() const { return frameBack_ && frameBack_->isEnabled(); }
     void jumpBy(double seconds);
     void updateAbButton();
     void updateFrameRow();
+    // The two frame buttons are held so they can go dead while a step is in
+    // flight: the second tap of a double tap used to stack a second backward
+    // seek on the same frame, and that is what froze the player.
+    void updateFrameButtons();
     void showInfoPanel();
     void showSleepPanel();
     void showShortcutsPanel();
@@ -174,6 +180,8 @@ public:
     int abState_ = 0;   // 0 off, 1 A set, 2 A-B set
     double loopB_ = 0.0;
     QWidget* frameRow_ = nullptr;
+    QAbstractButton* frameBack_ = nullptr;
+    QAbstractButton* frameFwd_ = nullptr;
     double panX_ = 0.0;
     double panY_ = 0.0;
     QLabel* zoomLabel_ = nullptr;

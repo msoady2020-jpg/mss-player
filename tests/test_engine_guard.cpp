@@ -45,6 +45,11 @@ TEST(engine_without_libmpv_reports_unavailable_and_never_crashes) {
     engine.setSubtitleTrack(1);
     engine.stop();
     engine.stepFrame(1);
+    engine.stepFrame(-1);
+    // Nothing is loaded, so a frame step does nothing at all - and in particular
+    // it does not leave the button that asks for one dead waiting for a step that
+    // was never issued.
+    CHECK(!engine.frameStepPending());
 
     std::string error;
     const bool opened = engine.open("C:/does-not-matter.mp4", 0.0, error);

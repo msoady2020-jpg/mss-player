@@ -31,6 +31,9 @@ public:
     int (*getProperty)(mpv_handle*, const char*, int, void*) = nullptr;
     char* (*getPropertyString)(mpv_handle*, const char*) = nullptr;
     int (*command)(mpv_handle*, const char**) = nullptr;
+    // Optional: the only way to ask mpv for a frame step without blocking the
+    // thread that draws the window.
+    int (*commandAsync)(mpv_handle*, uint64_t, const char**) = nullptr;
     int (*observeProperty)(mpv_handle*, uint64_t, const char*, int) = nullptr;
     int (*unobserveProperty)(mpv_handle*, uint64_t) = nullptr;
     void* (*waitEvent)(mpv_handle*, double) = nullptr;

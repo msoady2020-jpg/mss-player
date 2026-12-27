@@ -53,6 +53,15 @@ const mpv_node* mapValue(const mpv_node& map, const char* key) {
     return nullptr;
 }
 
+double nowMs() {
+    return std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now().time_since_epoch()).count();
+}
+
+// mpv_command_async replies carry this userdata back, so a command the engine
+// does not care about can never be mistaken for a frame step's reply.
+constexpr uint64_t kStepReplyBase = 0x6d73730000000000ull;
+constexpr double kStepDeadlineMs = 700.0;
+
 }  // namespace
 
 struct MpvEngine::Impl {
@@ -73,6 +82,24 @@ struct MpvEngine::Impl {
     double lastEmitMs = 0.0;
     std::string lastError;
     bool softwareFallbackApplied = false;
+
+    // Frame stepping state. One step at a time, and every field below is atomic
+    // because the UI thread asks for the step while the mpv thread settles it.
+    // frame-back-step is a precise backward seek: mpv does not guarantee it
+    // while the picture is running, and two of them aimed at the same frame is
+    // exactly the state that froze the player. So a step is issued only when the
+    // previous one has settled, and a tap that arrives while one is pending is
+    // dropped instead of queued.
+    std::atomic<bool> stepPending{false};
+    std::atomic<double> stepFromPos{0.0};
+    std::atomic<double> stepFps{0.0};
+    std::atomic<double> stepIssuedMs{0.0};
+    std::atomic<int> stepDirection{0};
+    std::atomic<int> queuedStep{0};
+    std::atomic<uint64_t> stepReply{0};
+    // The argument array is kept alive until the next step replaces it: mpv
+    // copies the strings it is handed, and this makes that irrelevant either way.
+    std::vector<std::string> stepArgs;
 
     // Every read below goes through a pointer that is null when libmpv never
     // loaded: calling it is a jump to address 0, which is exactly how the app
@@ -117,6 +144,73 @@ struct MpvEngine::Impl {
             return false;
         }
         return true;
+    }
+
+    // Asynchronous command: returns without waiting for mpv to run it. The UI
+    // thread must never block inside mpv, because mpv can be waiting on the
+    // thread that draws the frame it is about to show.
+    bool commandAsync(const std::vector<std::string>& args, uint64_t replyUserdata) {
+        auto& lib = MpvLibrary::instance();
+        if (mpv == nullptr || args.empty() || lib.commandAsync == nullptr) return false;
+        std::vector<const char*> raw;
+        raw.reserve(args.size() + 1);
+        for (const auto& arg : args) raw.push_back(arg.c_str());
+        raw.push_back(nullptr);
+        const int rc = lib.commandAsync(mpv, replyUserdata, raw.data());
+        if (rc < 0) {
+            logWarn("mpv", "async command failed: " + args.front() + " (" + lib.errorString(rc) + ")");
+            return false;
+        }
+        return true;
+    }
+
+    void settleStep() {
+        stepPending.store(false);
+        stepDirection.store(0);
+        refresh(true);
+    }
+
+    // frame-back-step is not always available: it needs the frame in the demuxer
+    // cache, and on a short cache mpv refuses. One frame back by an exact seek is
+    // the same thing measured in time, and it is what a player without the
+    // command would have to do anyway.
+    void fallbackBackStep() {
+        const double fps = stepFps.load() > 0.5 ? stepFps.load() : 24.0;
+        const double target = std::max(0.0, stepFromPos.load() - 1.0 / fps);
+        char buffer[32];
+        std::snprintf(buffer, sizeof buffer, "%.3f", target);
+        logWarn("mpv", std::string("frame-back-step was refused; stepping back one frame with an exact seek to ") +
+                            buffer);
+        command({"seek", buffer, "absolute+exact"});
+        settleStep();
+    }
+
+    // Used only when this libmpv has no mpv_command_async: the step runs here, on
+    // the mpv thread, so the thread that draws the window still never blocks.
+    void runQueuedStep() {
+        const int direction = queuedStep.exchange(0);
+        if (direction == 0) return;
+        if (!command({direction < 0 ? "frame-back-step" : "frame-step"})) {
+            if (direction < 0) fallbackBackStep();
+            else settleStep();
+            return;
+        }
+        settleStep();
+    }
+
+    void handleCommandReply(const mpv_event* event) {
+        if (!event || event->reply_userdata < kStepReplyBase) return;
+        if (event->reply_userdata != stepReply.load()) return;
+        if (event->error < 0) {
+            const char* why = MpvLibrary::instance().errorString ? MpvLibrary::instance().errorString(event->error)
+                                                                 : "unknown";
+            logWarn("mpv", std::string("frame step refused: ") + (why ? why : "unknown"));
+            if (stepDirection.load() < 0) {
+                fallbackBackStep();
+                return;
+            }
+        }
+        settleStep();
     }
 
     bool setString(const char* name, const std::string& value) {
@@ -273,6 +367,20 @@ struct MpvEngine::Impl {
             next.state = PlaybackState::Playing;
         }
 
+        // A step is settled as soon as the playhead moves, or once it should have:
+        // a button left disabled because mpv said nothing is worse than the
+        // double tap this prevents.
+        bool stepSettled = false;
+        if (stepPending.load()) {
+            const bool moved = std::fabs(next.positionSec - stepFromPos.load()) > 0.001;
+            const bool late = nowMs() - stepIssuedMs.load() > kStepDeadlineMs;
+            if (moved || late) {
+                stepPending.store(false);
+                stepDirection.store(0);
+                stepSettled = true;
+            }
+        }
+
         bool changed = false;
         {
             std::lock_guard<std::mutex> lock(mutex);
@@ -284,12 +392,13 @@ struct MpvEngine::Impl {
                       previous.volume != next.volume || previous.muted != next.muted || previous.speed != next.speed ||
                       previous.hwdecActive != next.hwdecActive || previous.error != next.error;
         }
-        if ((changed || forceEmit) && observer) observer->onSnapshot(next);
+        if ((changed || forceEmit || stepSettled) && observer) observer->onSnapshot(next);
     }
 
     void handleEndFile(const mpv_event_end_file* end) {
         fileLoaded = false;
         opening = false;
+        stepPending.store(false);
         EndReason reason = EndReason::Eof;
         if (end) {
             if (end->reason == MPV_END_FILE_REASON_ERROR) {
@@ -376,7 +485,10 @@ struct MpvEngine::Impl {
         while (running.load()) {
             mpv_event* event = static_cast<mpv_event*>(lib.waitEvent(mpv, 0.05));
             if (!running.load()) break;
-            if (!event) continue;
+            if (!event) {
+                runQueuedStep();
+                continue;
+            }
             switch (event->event_id) {
                 case MPV_EVENT_NONE:
                     refresh(false);
@@ -397,6 +509,12 @@ struct MpvEngine::Impl {
                 }
                 case MPV_EVENT_PLAYBACK_RESTART:
                     logInfo("mpv", "event: playback restart");
+                    // A step that was waiting for the picture to settle has now
+                    // had its answer: the button can come back.
+                    if (stepPending.load()) settleStep();
+                    break;
+                case MPV_EVENT_COMMAND_REPLY:
+                    handleCommandReply(event);
                     break;
                 case MPV_EVENT_LOG_MESSAGE:
                     handleLogMessage(static_cast<mpv_event_log_message*>(event->data));
@@ -554,6 +672,7 @@ bool MpvEngine::open(const std::string& path, double startPositionSec, std::stri
     impl_->lastError.clear();
     impl_->opening = true;
     impl_->fileLoaded = false;
+    impl_->stepPending.store(false);
     if (!impl_->command({"loadfile", path, "replace"})) {
         error = "mpv rejected the file";
         impl_->opening = false;
@@ -573,6 +692,7 @@ void MpvEngine::togglePause() {
 
 void MpvEngine::stop() {
     impl_->fileLoaded = false;
+    impl_->stepPending.store(false);
     impl_->command({"stop"});
 }
 
@@ -588,14 +708,53 @@ void MpvEngine::seekBy(double deltaSeconds) {
     impl_->command({"seek", buffer, "relative+exact"});
 }
 
+// mpv has two commands, not one with a sign: frame-step goes forward and
+// frame-back-step goes back. This sent frame-step for both directions, so
+// "previous frame" moved forward - a control that did the opposite of what it
+// said, hidden behind a key he never presses.
+//
+// The second fault was worse: it froze the player. frame-back-step is a precise
+// backward seek, mpv does not guarantee it while the picture is running, and it
+// was asked for synchronously from the thread that draws the window, so mpv
+// could end up waiting for that thread while the thread waited for mpv. Three
+// taps in a row then stacked three of those seeks on one frame. Now: pause
+// first, ask asynchronously, one step at a time, and let the button stay
+// disabled until the step has landed.
 void MpvEngine::stepFrame(int direction) {
-    // mpv has two commands, not one with a sign: frame-step goes forward and
-    // frame-back-step goes back. This sent frame-step for both directions, so
-    // "previous frame" moved forward - a control that did the opposite of what
-    // it said, hidden behind a key he never presses. The controls proof caught
-    // it the first time the button was tapped.
-    impl_->command({direction < 0 ? "frame-back-step" : "frame-step"});
+    if (!impl_->ready() || direction == 0) return;
+    const PlayerSnapshot snap = snapshot();
+    // Nothing to step through: no file, no length, no path. A tap here used to
+    // reach mpv anyway and ask it to step a frame of nothing.
+    if (!impl_->fileLoaded || snap.durationSec <= 0.0 || snap.path.empty()) {
+        logDebug("mpv", "frame step ignored: nothing is loaded to step through");
+        return;
+    }
+    if (impl_->stepPending.load()) {
+        logDebug("mpv", "frame step ignored: the previous step has not landed yet");
+        return;
+    }
+
+    impl_->stepDirection.store(direction);
+    impl_->stepFromPos.store(snap.positionSec);
+    impl_->stepFps.store(snap.fps);
+    impl_->stepIssuedMs.store(nowMs());
+    impl_->stepPending.store(true);
+
+    // Pause before stepping back. frame-step pauses on its own; frame-back-step
+    // needs a still picture to seek in, and asking for it mid-playback is how
+    // the player locked up.
+    if (direction < 0 && !snap.paused) impl_->setString("pause", "yes");
+
+    impl_->stepArgs = {direction < 0 ? "frame-back-step" : "frame-step"};
+    const uint64_t reply = kStepReplyBase + static_cast<uint64_t>(nowMs());
+    impl_->stepReply.store(reply);
+    if (impl_->commandAsync(impl_->stepArgs, reply)) return;
+    // No mpv_command_async in this libmpv: the mpv thread runs it instead, so the
+    // UI thread still never blocks.
+    impl_->queuedStep.store(direction);
 }
+
+bool MpvEngine::frameStepPending() const { return impl_->stepPending.load(); }
 
 void MpvEngine::setVolume(double volume) {
     char buffer[32];

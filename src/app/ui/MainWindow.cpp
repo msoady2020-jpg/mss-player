@@ -975,12 +975,54 @@ void MainWindow::runControlsProof(const QString& dir, const QString& videoPath) 
         tap("abButton");
         note(std::string("ab_after_third_tap=") + std::to_string(player_ ? player_->abState() : -1));
     });
-    add(16500, [this, tap, note] {
+    // The fault he hit: the previous-frame button froze the player. The taps
+    // above prove which way it steps; these prove it does not take the app down.
+    // First with the picture running - the row is hidden then, so that click is
+    // programmatic, and what it tests is the engine's guard rather than a path he
+    // can reach. Then the case he actually hit: three taps in a row, paused.
+    add(17000, [this, note] {
+        app_.engine().play();
+        note("back_playing=1");
+    });
+    add(17400, [this, remember, tap, note] {
+        if (player_) {
+            note(std::string("frame_row_playing_back=") + std::to_string(player_->frameRowVisible() ? 1 : 0));
+        }
+        remember();
+        tap("frameBack");
+        note(std::string("back_pending_after_tap=") +
+             std::to_string(player_ && player_->frameBackEnabled() ? 0 : 1));
+    });
+    // Measured well after the tap: on a loaded runner a backward step is a real
+    // seek, and a number taken too early would call a slow step a broken one.
+    add(18300, [this, delta, note] {
+        delta("frame_back_playing");
+        note("alive_after_back_playing=1");
+        note(std::string("paused_after_back=") + std::to_string(player_ && player_->isPlaying() ? 0 : 1));
+        note(std::string("back_enabled_again=") + std::to_string(player_ && player_->frameBackEnabled() ? 1 : 0));
+    });
+    add(19000, [this, remember, note] {
+        remember();
+        if (auto* back = player_ ? player_->findChild<QAbstractButton*>(QStringLiteral("frameBack")) : nullptr) {
+            for (int i = 0; i < 3; ++i) back->click();
+        } else {
+            note("missing_button=frameBack");
+        }
+        note("rapid_taps=3");
+    });
+    add(19800, [note] { note("alive_after_rapid=1"); });
+    add(20800, [this, delta, note, capture] {
+        delta("frame_back_rapid");
+        note(std::string("back_enabled_after_rapid=") +
+             std::to_string(player_ && player_->frameBackEnabled() ? 1 : 0));
+        capture("controls-frame-back.png");
+    });
+    add(22000, [this, tap, note] {
         tap("stopButton");
         note(std::string("stop playing=") + std::to_string(player_ && player_->isPlaying() ? 1 : 0));
     });
-    add(17200, [capture] { capture("controls-stop.png"); });
-    add(17900, [note] { note("done=1"); QCoreApplication::exit(0); });
+    add(22700, [capture] { capture("controls-stop.png"); });
+    add(23400, [note] { note("done=1"); QCoreApplication::exit(0); });
 
     // One timer, not a pile of them: each tick runs whatever is due and writes
     // where it is, so a slow runner makes the proof slower instead of making it

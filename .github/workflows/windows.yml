@@ -817,6 +817,26 @@ jobs:
           $b = [double]$Matches[1]
           if ($b -ge -0.01 -or $b -lt -0.2) { throw "one tap on the backward frame button moved the playhead $b seconds" }
 
+          # The fault he reported on this button: it froze the player. These
+          # checks are what makes that impossible to ship again - the record has
+          # to show the app still answering after a back step with the picture
+          # running, and after three taps in a row on a paused picture.
+          if ($log -notmatch "frame_back_playing delta=([\-0-9.]+)") { throw "no previous-frame tap while the picture was playing: $log" }
+          $bp = [double]$Matches[1]
+          if ($bp -gt 0.01) { throw "the previous-frame button moved the picture forward by $bp seconds while it was playing" }
+          if ($log -notmatch "alive_after_back_playing=1") { throw "the app did not survive a previous-frame tap while the picture was playing - that is the fault he reported" }
+          if ($log -notmatch "paused_after_back=([01])") { throw "the record does not say whether the back step paused the picture" }
+          if ([int]$Matches[1] -ne 1) { throw "a back step left the picture running, which is the state that froze it" }
+          if ($log -notmatch "back_pending_after_tap=([01])") { throw "the record does not say whether the button went dead while the step was pending" }
+          if ([int]$Matches[1] -ne 1) { throw "the previous-frame button stayed live while a step was pending, so a double tap can stack two backward seeks" }
+          if ($log -notmatch "rapid_taps=([0-9]+)") { throw "the record does not say how many taps the rapid test made" }
+          if ($log -notmatch "frame_back_rapid delta=([\-0-9.]+)") { throw "no measurement after the rapid taps: $log" }
+          $br = [double]$Matches[1]
+          if ($br -gt 0.01) { throw "three taps on the previous-frame button moved the picture forward by $br seconds" }
+          if ($br -lt -0.3) { throw "three taps on the previous-frame button stacked $br seconds of backward seeks - the pending gate is not holding" }
+          if ($log -notmatch "alive_after_rapid=1") { throw "the app died on three taps of the previous-frame button - that is the fault he reported" }
+          if ($log -notmatch "back_enabled_after_rapid=1") { throw "the previous-frame button never came back after the step landed, so it is left dead" }
+
           if ($log -notmatch "jump_plus1 delta=([\-0-9.]+)") { throw "no +1 minute jump in the record" }
           $j = [double]$Matches[1]
           if ($j -lt 55 -or $j -gt 65) { throw "the +1 minute chip moved the playhead $j seconds" }

@@ -33,6 +33,11 @@ public:
     void seekTo(double seconds) override;
     void seekBy(double deltaSeconds) override;
     void stepFrame(int direction) override;
+    // True while a frame step has been asked for and has not landed yet. The
+    // button that asks for it stays disabled until this clears, so three taps in
+    // a row cannot put three backward seeks on the same frame - which is what
+    // froze the player.
+    [[nodiscard]] bool frameStepPending() const;
 
     void setVolume(double volume) override;
     void setMuted(bool muted) override;
