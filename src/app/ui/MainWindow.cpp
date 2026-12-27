@@ -9,6 +9,7 @@
 #include <QDir>
 #include <QElapsedTimer>
 #include <QScrollArea>
+#include <QSlider>
 #include <QTimer>
 #include <QDragEnterEvent>
 #include <QDropEvent>
@@ -1179,7 +1180,7 @@ void MainWindow::runOptionsProof(const QString& dir, const QString& videoPath) {
         action();
         const qint64 syncMs = timer->elapsed();
         QObject* loop = QCoreApplication::instance();
-        QTimer::singleShot(0, loop, [note, label, syncMs, timer] {
+        QTimer::singleShot(0, loop, [note, label, syncMs, timer, loop] {
             QTimer::singleShot(0, loop, [note, label, syncMs, timer] {
                 note(label + " sync_ms=" + std::to_string(syncMs) + " settled_ms=" + std::to_string(timer->elapsed()));
             });
@@ -1202,14 +1203,49 @@ void MainWindow::runOptionsProof(const QString& dir, const QString& videoPath) {
         if (player_) player_->showPanelForProof(0);
     });
     QTimer::singleShot(10000, this, [this, measure] {
-        (*measure)("panel_picture", [this] { if (player_) player_->showPanel(0); });
+        (*measure)("panel_picture", [this] { if (player_) player_->showPanelForProof(0); });
     });
     QTimer::singleShot(12000, this, [this, measure] {
         // Opening the same panel again is the second measurement: if the first
         // open is expensive and this one is not, the cost is a build.
         (*measure)("panel_picture_again", [this] { if (player_) player_->showPanelForProof(0); });
     });
-    QTimer::singleShot(14000, this, [note] {
+    // One drag across a picture knob: forty value changes, the way a thumb sends
+    // them. What matters is how many times the picture settings actually reached
+    // the engine - one per step is the stutter, one per drag is the fix.
+    // What the old drag cost, measured: one picture apply, then forty of them in a
+    // row. Before the coalescing, a forty-step drag did exactly this, one apply per
+    // step, on the thread that draws the picture.
+    QTimer::singleShot(12500, this, [this, measure] {
+        (*measure)("apply_once", [this] { if (player_) player_->pictureApplyForProof(); });
+    });
+    QTimer::singleShot(12800, this, [this, measure] {
+        (*measure)("apply_40x", [this] {
+            if (player_) {
+                for (int i = 0; i < 40; ++i) player_->pictureApplyForProof();
+            }
+        });
+    });
+    QTimer::singleShot(14000, this, [this, note, measure] {
+        if (!player_) {
+            note("knob_drag_40 skipped=1");
+            return;
+        }
+        QSlider* knob = player_->pictureKnobForProof();
+        if (!knob) {
+            note("knob_drag_40 skipped=1 reason=no_slider");
+            return;
+        }
+        const int before = player_->pictureApplyCount();
+        (*measure)("knob_drag_40", [knob] {
+            for (int i = 0; i < 40; ++i) knob->setValue(20 + (i % 20));
+        });
+        QTimer::singleShot(400, this, [this, note, before] {
+            note("knob_drag_40 applies=" + std::to_string(player_ ? player_->pictureApplyCount() - before : -1) +
+                 " steps=40");
+        });
+    });
+    QTimer::singleShot(16500, this, [note] {
         note("done=1");
         QCoreApplication::exit(0);
     });

@@ -735,10 +735,40 @@ QWidget* PlayerPage::buildQuickPanel() {
 
 QWidget* PlayerPage::buildPicturePanel() {
     auto* page = new QWidget(this);
+    picturePanel_ = page;
     auto* layout = new QVBoxLayout(page);
     layout->setContentsMargins(0, 0, 0, 0);
     layout->setSpacing(6);
     layout->addWidget(new SectionHead(app_.text("picture"), app_.text("enhancements")));
+
+    // The three quality modes, by name and one tap each. They existed only as a
+    // cycling button whose label was cut off to "hance: O" in a narrow window,
+    // which is why he said they were not in the app at all: a control he cannot
+    // read is not a control. The row says which one is on.
+    auto* qualityRow = new QHBoxLayout();
+    auto* qualityTitle = new QLabel(app_.text("shaderMode"), page);
+    qualityTitle->setFont(Theme::instance().uiFont(11));
+    qualityRow->addWidget(qualityTitle);
+    qualityRow->addStretch(1);
+    struct ModeChoice {
+        const char* key;
+        const char* object;
+        const char* text;
+    };
+    for (const ModeChoice& choice : {ModeChoice{"off", "modeOff", "shaderShortOff"},
+                                     ModeChoice{"light", "modeLight", "shaderShortLight"},
+                                     ModeChoice{"anime", "modeAnime", "shaderShortAnime"},
+                                     ModeChoice{"live", "modeLive", "shaderShortLive"}}) {
+        auto* button = new Btn(app_.text(choice.text), Btn::Bare, page);
+        button->setObjectName(QString::fromLatin1(choice.object));
+        button->setCursor(Qt::PointingHandCursor);
+        const std::string mode = choice.key;
+        connect(button, &QPushButton::clicked, this, [this, mode] { setEnhancementMode(mode); });
+        modeButtons_.push_back(button);
+        qualityRow->addWidget(button);
+    }
+    layout->addLayout(qualityRow);
+    updateQualityRow();
 
     auto addKnob = [&](const QString& label, double min, double max, double value, bool on,
                        std::function<void(double, bool)> apply) {
@@ -1562,7 +1592,26 @@ void PlayerPage::updatePictureLabel() {
     pictureLabel_->setVisible(!currentPath_.isEmpty() && reason != QStringLiteral("unknown"));
 }
 
+QSlider* PlayerPage::pictureKnobForProof() const {
+    return picturePanel_ ? picturePanel_->findChild<QSlider*>() : nullptr;
+}
+
 void PlayerPage::applyPicture() {
+    // A slider drag sends one value per pixel moved, and each one used to rebuild
+    // mpv's whole filter chain: dozens of rebuilds for a single drag, on the
+    // thread that draws the picture. The newest settings are applied once, a
+    // moment after the last change.
+    if (!pictureApplyTimer_) {
+        pictureApplyTimer_ = new QTimer(this);
+        pictureApplyTimer_->setSingleShot(true);
+        pictureApplyTimer_->setInterval(50);
+        connect(pictureApplyTimer_, &QTimer::timeout, this, [this] { applyPictureNow(); });
+    }
+    pictureApplyTimer_->start();
+}
+
+void PlayerPage::applyPictureNow() {
+    ++pictureApplies_;
     PictureSettings picture;
     const auto& effects = app_.settings().effects;
     // The automatic decision only fills in what the user has not set himself:
@@ -1779,6 +1828,10 @@ void PlayerPage::updateEnhancementButton() {
     const std::string mode = app_.settings().shaderMode;
     enhanceButton_->setText(QStringLiteral("%1: %2").arg(app_.text("enhanceShort"), enhancementModeLabel(mode)));
     enhanceButton_->setToolTip(QStringLiteral("%1 — %2").arg(app_.text("shaderMode"), enhancementModeLabel(mode)));
+    // Never squeezed to a fragment of itself: a label that reads "hance: O" tells
+    // nobody which mode is on.
+    enhanceButton_->setMinimumWidth(enhanceButton_->sizeHint().width());
+    updateQualityRow();
 }
 
 void PlayerPage::positionCountdown() {
@@ -1787,6 +1840,45 @@ void PlayerPage::positionCountdown() {
     const int w = enhanceCountdown_->width();
     const int h = enhanceCountdown_->height();
     enhanceCountdown_->move((width() - w) / 2, (height() - h) / 2 - 40);
+}
+
+void PlayerPage::setEnhancementMode(const std::string& mode) {
+    if (mode != "off" && mode != "light" && mode != "anime" && mode != "live") return;
+    if (mode == app_.settings().shaderMode) {
+        updateEnhancementButton();
+        return;
+    }
+    if (currentPath_.isEmpty()) {
+        // Nothing on screen to compare, so no countdown: it applies at once.
+        app_.settings().shaderMode = mode;
+        app_.saveSettings();
+        shaderSeenMode_ = mode;
+        updateEnhancementButton();
+        applyShaders(mode);
+        return;
+    }
+    startEnhancementCountdown(mode);
+}
+
+void PlayerPage::updateQualityRow() {
+    const auto& colors = Theme::instance().colors();
+    struct Pair {
+        const char* mode;
+        const char* object;
+    };
+    for (const Pair& pair : {Pair{"off", "modeOff"}, Pair{"light", "modeLight"}, Pair{"anime", "modeAnime"},
+                             Pair{"live", "modeLive"}}) {
+        const bool active = app_.settings().shaderMode == pair.mode;
+        for (QAbstractButton* button : modeButtons_) {
+            if (button->objectName() != QString::fromLatin1(pair.object)) continue;
+            button->setStyleSheet(
+                QStringLiteral("QPushButton { background: %1; color: %2; border: 1px solid %3; border-radius: 4px;"
+                               " padding: 2px 8px; }")
+                    .arg(active ? Theme::hex(colors.amber) : QStringLiteral("rgba(0,0,0,0.35)"),
+                         Theme::hex(active ? colors.ink : colors.mut),
+                         Theme::hex(active ? colors.amber : colors.mut2)));
+        }
+    }
 }
 
 void PlayerPage::cycleEnhancement() {
@@ -2942,7 +3034,10 @@ bool PlayerPage::eventFilter(QObject* watched, QEvent* event) {
     // surface and the bar itself instead.
     if (watched == video_ || watched == videoHost_) {
         if (event->type() == QEvent::MouseMove || event->type() == QEvent::Enter) {
-            mss::diag::note("hud: move reached the video surface");
+            // No note here: every note opens, writes and closes the log file, and
+            // this runs on every mouse move. One drag across the picture was
+            // hundreds of file writes on the thread that draws the video, which is
+            // the drag he could feel.
             pokeHud();
         }
         else if (event->type() == QEvent::Leave) hudTimer_->start();

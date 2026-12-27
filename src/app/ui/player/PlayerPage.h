@@ -110,9 +110,29 @@ public:
     [[nodiscard]] int abState() const { return abState_; }
     [[nodiscard]] bool frameRowVisible() const { return frameRow_ && frameRow_->isVisible(); }
     [[nodiscard]] bool frameBackEnabled() const { return frameBack_ && frameBack_->isEnabled(); }
+    // How many times the picture settings have actually been handed to the engine.
+    // A proof counts it across a drag: one per slider step is the fault, one per
+    // drag is the fix.
+    [[nodiscard]] int pictureApplyCount() const { return pictureApplies_; }
+    // One picture apply, synchronously, so a proof can cost the old behaviour
+    // (one apply per slider step) against the new one (one per drag).
+    void pictureApplyForProof() { applyPictureNow(); }
+    // The rectangle the picture actually occupies inside the video host: the whole
+    // host when the fit crops or stretches, the letterboxed frame when it fits
+    // inside. Subtitles are placed in this rectangle, not in the host, so they sit
+    // on the picture instead of in the black bar beside it.
+    [[nodiscard]] QRect pictureRect() const;
+    [[nodiscard]] QRect videoHostRect() const { return videoHost_ ? videoHost_->rect() : QRect(); }
+    [[nodiscard]] FitMode appliedFit() const { return appliedFit_; }
+    // The first knob on the picture panel, for the proof that counts how many
+    // times one drag reaches the engine.
+    [[nodiscard]] QSlider* pictureKnobForProof() const;
     void jumpBy(double seconds);
     void updateAbButton();
     void updateFrameRow();
+    // The quality modes by name, on the picture, one tap each.
+    void setEnhancementMode(const std::string& mode);
+    void updateQualityRow();
     // The two frame buttons are held so they can go dead while a step is in
     // flight: the second tap of a double tap used to stack a second backward
     // seek on the same frame, and that is what froze the player.
@@ -180,6 +200,10 @@ public:
     int abState_ = 0;   // 0 off, 1 A set, 2 A-B set
     double loopB_ = 0.0;
     FitMode appliedFit_ = FitMode::Contain;
+    QWidget* picturePanel_ = nullptr;
+    std::vector<QAbstractButton*> modeButtons_;
+    QTimer* pictureApplyTimer_ = nullptr;
+    int pictureApplies_ = 0;
     QWidget* frameRow_ = nullptr;
     QAbstractButton* frameBack_ = nullptr;
     QAbstractButton* frameFwd_ = nullptr;
@@ -260,6 +284,10 @@ private:
     void hidePanel();
     void pokeHud();
     void applyPicture();
+    void applyPictureNow();
+    // One place that tells the engine how to fit the picture, so the app always
+    // knows which fit is on screen instead of reading it back from the settings.
+    void applyFit(FitMode mode, double zoom);
     // Reads the file's resolution and decides whether to upscale or sharpen it.
     void refreshAutoPicture(const QString& path);
     void updatePictureLabel();
@@ -280,16 +308,6 @@ private:
     void queuePerFileSave();
     void applySubtitleStyle();
     void updateContentRect();
-    // The rectangle the picture actually occupies inside the video host: the
-    // whole host when the fit crops or stretches, the letterboxed frame when it
-    // fits inside. Subtitles are placed in this rectangle, not in the host, so
-    // they sit on the picture instead of in the black bar beside it.
-    [[nodiscard]] QRect pictureRect() const;
-    // One place that tells the engine how to fit the picture, so the app always
-    // knows which fit is on screen instead of reading it back from the settings.
-    void applyFit(FitMode mode, double zoom);
-    [[nodiscard]] FitMode appliedFit() const { return appliedFit_; }
-    [[nodiscard]] QRect videoHostRect() const { return videoHost_ ? videoHost_->rect() : QRect(); }
     // The video surface is created on demand: a QOpenGLWidget forces a graphics
     // context, and doing that while the window is first painted is what breaks
     // on machines with a broken or missing OpenGL driver.

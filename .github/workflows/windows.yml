@@ -767,6 +767,17 @@ jobs:
           $log = Get-Content $record -Raw
           Write-Host $log
           Copy-Item $record "dist/screens/options.txt" -Force
+          if ($log -notmatch "knob_drag_40 applies=(\d+) steps=(\d+)") {
+            throw "no drag measurement in the record: $log"
+          }
+          $applies = [int]$Matches[1]
+          if ($applies -lt 1) { throw "the drag never reached the picture settings at all" }
+          Write-Host "one 40-step drag applied the picture $applies times"
+          foreach ($label in @("apply_once", "apply_40x")) {
+            if ($log -notmatch "$label sync_ms=(\d+) settled_ms=(\d+)") {
+              throw "no measurement for $label in the record: $log"
+            }
+          }
           foreach ($label in @("settings_first", "settings_second", "panel_picture", "panel_picture_again")) {
             if ($log -notmatch "$label sync_ms=(\d+) settled_ms=(\d+)") {
               throw "no measurement for $label in the record: $log"
