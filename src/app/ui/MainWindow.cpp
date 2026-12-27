@@ -1113,6 +1113,9 @@ void MainWindow::runFullscreenProof(const QString& dir, const QString& videoPath
 
     openPath(videoPath);
     note("opened=1");
+    // One line early on, so a run that dies while the file is opening can be told
+    // apart from one that dies in a later step.
+    QTimer::singleShot(900, this, [note] { note("alive_after_open=1"); });
     QTimer::singleShot(2600, this, [this, note, state] {
         // Somewhere a subtitle is on screen, so the capture can show where it lands.
         if (player_) {

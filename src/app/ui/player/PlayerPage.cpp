@@ -3131,9 +3131,12 @@ void PlayerPage::loadSidecarSubtitles(const QString& mediaPath) {
 
 void PlayerPage::applySnapshot(const PlayerSnapshot& snapshot) {
     // A new picture size moves the letterbox, and the subtitles have to follow it.
+    // Only the subtitle rectangle is touched here: the rest of updateContentRect
+    // re-geometries the panels, and doing that from inside a snapshot handler put
+    // the app on the floor right after the file loaded.
     const bool pictureResized = snapshot.width != snapshot_.width || snapshot.height != snapshot_.height;
     snapshot_ = snapshot;
-    if (pictureResized) updateContentRect();
+    if (pictureResized && overlay_) overlay_->setContentRect(pictureRect());
     if (app_.remote().running()) {
         app_.remote().setState(title_, snapshot.state == PlaybackState::Playing, snapshot.positionSec,
                                snapshot.durationSec, snapshot.volume);
