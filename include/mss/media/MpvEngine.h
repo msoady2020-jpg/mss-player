@@ -38,6 +38,9 @@ public:
     // a row cannot put three backward seeks on the same frame - which is what
     // froze the player.
     [[nodiscard]] bool frameStepPending() const;
+    // How many property writes the picture has cost since the app started. A drag
+    // used to cost sixteen per slider step; a proof reads this to prove the fix.
+    [[nodiscard]] int picturePropertySetCount() const;
 
     void setVolume(double volume) override;
     void setMuted(bool muted) override;

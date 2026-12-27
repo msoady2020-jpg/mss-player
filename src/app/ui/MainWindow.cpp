@@ -1240,11 +1240,13 @@ void MainWindow::runOptionsProof(const QString& dir, const QString& videoPath) {
             return;
         }
         const int before = player_->pictureApplyCount();
+        const int setsBefore = player_->picturePropertySets();
         (*measure)("knob_drag_40", [knob] {
             for (int i = 0; i < 40; ++i) knob->setValue(20 + (i % 20));
         });
-        QTimer::singleShot(400, this, [this, note, before] {
+        QTimer::singleShot(400, this, [this, note, before, setsBefore] {
             note("knob_drag_40 applies=" + std::to_string(player_ ? player_->pictureApplyCount() - before : -1) +
+                 " property_sets=" + std::to_string(player_ ? player_->picturePropertySets() - setsBefore : -1) +
                  " steps=40");
         });
     });

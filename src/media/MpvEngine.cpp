@@ -96,6 +96,17 @@ struct MpvEngine::Impl {
     std::atomic<double> stepIssuedMs{0.0};
     std::atomic<int> stepDirection{0};
     std::atomic<int> queuedStep{0};
+    // What was last handed to mpv for the picture. A slider drag sends one value
+    // per pixel moved, and every one of those used to re-send all sixteen
+    // properties including the whole filter chain - which mpv answers by
+    // rebuilding the chain. Only what changed goes out now, and the chain only
+    // when the set of filters itself changed.
+    std::string appliedTone;
+    std::string appliedEq[5];
+    std::string appliedChain;
+    bool pictureApplied = false;
+    int picturePropertySets = 0;
+
     std::atomic<uint64_t> stepReply{0};
     // The argument array is kept alive until the next step replaces it: mpv
     // copies the strings it is handed, and this makes that irrelevant either way.
@@ -673,6 +684,8 @@ bool MpvEngine::open(const std::string& path, double startPositionSec, std::stri
     impl_->opening = true;
     impl_->fileLoaded = false;
     impl_->stepPending.store(false);
+    // A new file gets the whole picture again, whatever the last one ended with.
+    impl_->pictureApplied = false;
     if (!impl_->command({"loadfile", path, "replace"})) {
         error = "mpv rejected the file";
         impl_->opening = false;
@@ -830,14 +843,30 @@ void MpvEngine::setPicture(const PictureSettings& picture) {
         std::snprintf(buffer, sizeof buffer, "%.3f", value);
         return std::string(buffer);
     };
+    // One property write, counted, so a proof can say what a drag costs in mpv
+    // calls rather than in a stopwatch on a machine that is not his.
+    const auto send = [this](const char* name, const std::string& value) {
+        ++impl_->picturePropertySets;
+        impl_->setString(name, value);
+    };
 
-    impl_->setString("tone-mapping", picture.toneMapping.empty() ? std::string("auto") : picture.toneMapping);
-    impl_->setString("hdr-compute-peak", "yes");
-    impl_->setString("brightness", format(picture.brightness.enabled ? picture.brightness.value : 0.0));
-    impl_->setString("contrast", format(picture.contrast.enabled ? picture.contrast.value : 0.0));
-    impl_->setString("saturation", format(picture.saturation.enabled ? picture.saturation.value : 0.0));
-    impl_->setString("gamma", format(picture.gamma.enabled ? picture.gamma.value : 0.0));
-    impl_->setString("hue", format(picture.hue.enabled ? picture.hue.value : 0.0));
+    const std::string tone = picture.toneMapping.empty() ? std::string("auto") : picture.toneMapping;
+    if (!impl_->pictureApplied || tone != impl_->appliedTone) {
+        send("tone-mapping", tone);
+        send("hdr-compute-peak", "yes");
+        impl_->appliedTone = tone;
+    }
+    const std::string eq[5] = {format(picture.brightness.enabled ? picture.brightness.value : 0.0),
+                               format(picture.contrast.enabled ? picture.contrast.value : 0.0),
+                               format(picture.saturation.enabled ? picture.saturation.value : 0.0),
+                               format(picture.gamma.enabled ? picture.gamma.value : 0.0),
+                               format(picture.hue.enabled ? picture.hue.value : 0.0)};
+    const char* eqNames[5] = {"brightness", "contrast", "saturation", "gamma", "hue"};
+    for (int i = 0; i < 5; ++i) {
+        if (impl_->pictureApplied && eq[i] == impl_->appliedEq[i]) continue;
+        send(eqNames[i], eq[i]);
+        impl_->appliedEq[i] = eq[i];
+    }
 
     std::vector<std::string> filters;
     if (picture.sharpen.enabled && picture.sharpen.value > 0.0) {
@@ -866,46 +895,51 @@ void MpvEngine::setPicture(const PictureSettings& picture) {
         }
         chain = "lavfi=[" + graph + "]";
     }
-    impl_->setString("vf", chain);
-    // Read it back: a filter that was refused and a filter that is running look
-    // the same on screen, and this is the only way to tell them apart in a log.
-    const std::string applied = impl_->getString("vf");
-    // mpv rewrites the value into its own node form, so comparing the strings
-    // reports a refusal for a filter that was accepted. What matters is whether
-    // the filter names survived into what mpv kept.
-    bool refused = false;
-    for (const auto& filter : filters) {
-        const std::string name = filter.substr(0, filter.find('='));
-        if (applied.find(name) == std::string::npos) refused = true;
-    }
-    logInfo("picture", "vf requested '" + chain + "' applied '" + applied + "'" +
-                           (refused ? " (mpv kept its own list: a filter was refused)" : ""));
+    const bool chainChanged = !impl_->pictureApplied || chain != impl_->appliedChain;
+    if (chainChanged) {
+        send("vf", chain);
+        impl_->appliedChain = chain;
+        // Read it back: a filter that was refused and a filter that is running look
+        // the same on screen, and this is the only way to tell them apart in a log.
+        const std::string applied = impl_->getString("vf");
+        // mpv rewrites the value into its own node form, so comparing the strings
+        // reports a refusal for a filter that was accepted. What matters is whether
+        // the filter names survived into what mpv kept.
+        bool refused = false;
+        for (const auto& filter : filters) {
+            const std::string name = filter.substr(0, filter.find('='));
+            if (applied.find(name) == std::string::npos) refused = true;
+        }
+        logInfo("picture", "vf requested '" + chain + "' applied '" + applied + "'" +
+                               (refused ? " (mpv kept its own list: a filter was refused)" : ""));
 
-    // A 360p source shown on a 1080p screen is mostly the scaler's work, and the
-    // default bilinear-ish path is the cheapest one. When the enhancement is on,
-    // ask for a proper scaler; mpv applies these when the next file opens.
-    if (!filters.empty()) {
-        // ewa_lanczossharp is mpv's own sharpest scaler: a real step up from plain
-        // lanczos, no files beside the exe, and it cannot invent detail that is
-        // not in the frame. Read back what mpv kept - a scaler name this build
-        // does not know would be refused and the picture would look untouched,
-        // which is the exact failure this feature started as.
-        impl_->setString("scale", "ewa_lanczossharp");
-        impl_->setString("cscale", "lanczos");
-        impl_->setString("dscale", "mitchell");
-        impl_->setString("correct-downscaling", "yes");
-        impl_->setString("linear-downscaling", "yes");
-        impl_->setString("scale-antiring", "0.7");
-        const std::string scaleBack = impl_->getString("scale");
-        logInfo("picture", "scaler requested 'ewa_lanczossharp' applied '" +
-                               (scaleBack.empty() ? std::string("(no read-back)") : scaleBack) + "'");
+        // A 360p source shown on a 1080p screen is mostly the scaler's work, and the
+        // default bilinear-ish path is the cheapest one. When the enhancement is on,
+        // ask for a proper scaler; mpv applies these when the next file opens.
+        if (!filters.empty()) {
+            // ewa_lanczossharp is mpv's own sharpest scaler: a real step up from plain
+            // lanczos, no files beside the exe, and it cannot invent detail that is
+            // not in the frame. Read back what mpv kept - a scaler name this build
+            // does not know would be refused and the picture would look untouched,
+            // which is the exact failure this feature started as.
+            send("scale", "ewa_lanczossharp");
+            send("cscale", "lanczos");
+            send("dscale", "mitchell");
+            send("correct-downscaling", "yes");
+            send("linear-downscaling", "yes");
+            send("scale-antiring", "0.7");
+            const std::string scaleBack = impl_->getString("scale");
+            logInfo("picture", "scaler requested 'ewa_lanczossharp' applied '" +
+                                   (scaleBack.empty() ? std::string("(no read-back)") : scaleBack) + "'");
+        }
+        logInfo("picture", "eq brightness " + eq[0] + " contrast " + eq[1] + " saturation " + eq[2] + " gamma " +
+                               eq[3]);
     }
-    logInfo("picture", "eq brightness " + format(picture.brightness.enabled ? picture.brightness.value : 0.0) +
-                           " contrast " + format(picture.contrast.enabled ? picture.contrast.value : 0.0) +
-                           " saturation " + format(picture.saturation.enabled ? picture.saturation.value : 0.0) +
-                           " gamma " + format(picture.gamma.enabled ? picture.gamma.value : 0.0));
+    impl_->pictureApplied = true;
     logDebug("mpv", "setPicture end");
 }
+
+int MpvEngine::picturePropertySetCount() const { return impl_->picturePropertySets; }
 
 void MpvEngine::setAudioSettings(const AudioSettings& audio) {
     logDebug("mpv", "setAudioSettings begin");
