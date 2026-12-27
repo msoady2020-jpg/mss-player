@@ -57,6 +57,13 @@ public:
     // Taps the five controls he reaches for while watching - stop, frame step,
     // A/B, the jumps and the chapter chevrons - and records what each one did.
     void runControlsProof(const QString& dir, const QString& videoPath);
+    // Fullscreen, with a subtitle on screen: the picture must keep its whole
+    // frame (letterboxed, never cropped) and the subtitle must stay on the
+    // picture. Writes fullscreen.txt with the numbers behind the captures.
+    void runFullscreenProof(const QString& dir, const QString& videoPath);
+    // Time to open the options surface, first open against second: the number
+    // that says whether the cost is a one-off build or work done on every open.
+    void runOptionsProof(const QString& dir, const QString& videoPath);
     void runAvsyncProof(const QString& dir, const QString& videoPath, int seconds, const QString& phase);
     void runStageCost(const QString& dir, const QString& videoPath, int seconds);
     void toggleFullscreen();

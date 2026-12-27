@@ -201,6 +201,10 @@ PlayerPage::PlayerPage(app::Application& app, QWidget* parent) : QWidget(parent)
     mss::diag::note("picture: machine budget sharpen<=" + std::to_string(budget_.sharpenCeiling) +
                     " extra=" + (budget_.extraStages ? "1" : "0"));
     setObjectName(QStringLiteral("PlayerPage"));
+    // What the engine was told to do with the picture, before anything tells it
+    // otherwise: the settings carry the last choice, and the subtitle rectangle
+    // is computed from this.
+    appliedFit_ = app_.settings().fit;
     setAutoFillBackground(true);
     setMouseTracking(true);
     setFocusPolicy(Qt::StrongFocus);
@@ -1952,7 +1956,9 @@ MpvVideoWidget* PlayerPage::ensureVideoWidget() {
 void PlayerPage::updateContentRect() {
     if (!overlay_ || !videoHost_) return;
     overlay_->setGeometry(videoHost_->geometry());
-    overlay_->setContentRect(videoHost_->rect());
+    // The picture, not the host: a subtitle drawn against the host lands in the
+    // black bar in a letterboxed window and off the visible frame in fullscreen.
+    overlay_->setContentRect(pictureRect());
     if (panel_ && panel_->isVisible()) panel_->setGeometry(width() - 344, 54, 330, height() - 200);
     if (errorOverlay_) errorOverlay_->setGeometry(videoHost_->geometry());
     if (compareOverlay_) compareOverlay_->setGeometry(videoHost_->geometry());
@@ -2175,6 +2181,27 @@ void PlayerPage::setIntroEntryState(const std::string& series, int state) {
     app_.saveSettings();
 }
 
+void PlayerPage::applyFit(FitMode mode, double zoom) {
+    appliedFit_ = mode;
+    app_.engine().setFitMode(mode, zoom);
+}
+
+QRect PlayerPage::pictureRect() const {
+    if (!videoHost_) return {};
+    const QRect host = videoHost_->rect();
+    // Cover and Stretch put picture over the whole host; Contain and Original
+    // leave bars, and the picture is the letterboxed frame in the middle.
+    if (appliedFit_ == FitMode::Cover || appliedFit_ == FitMode::Stretch) return host;
+    const int sourceWidth = snapshot_.width;
+    const int sourceHeight = snapshot_.height;
+    if (sourceWidth <= 0 || sourceHeight <= 0 || host.width() <= 0 || host.height() <= 0) return host;
+    const double scale = std::min(static_cast<double>(host.width()) / sourceWidth,
+                                  static_cast<double>(host.height()) / sourceHeight);
+    const int width = std::max(1, static_cast<int>(std::lround(sourceWidth * scale)));
+    const int height = std::max(1, static_cast<int>(std::lround(sourceHeight * scale)));
+    return QRect(host.x() + (host.width() - width) / 2, host.y() + (host.height() - height) / 2, width, height);
+}
+
 void PlayerPage::setZoom(double factor) {
     const double clamped = std::max(0.5, std::min(4.0, factor));
     app_.settings().zoom = clamped;
@@ -2182,7 +2209,7 @@ void PlayerPage::setZoom(double factor) {
         panX_ = 0.0;
         panY_ = 0.0;
     }
-    app_.engine().setFitMode(app_.settings().fit, clamped);
+    applyFit(app_.settings().fit, clamped);
     app_.engine().setVideoPan(panX_, panY_);
     updateZoomControls();
     queuePerFileSave();
@@ -2215,7 +2242,7 @@ void PlayerPage::toggleQuickPanel() {
 
 void PlayerPage::setFitFromPanel(FitMode mode) {
     app_.settings().fit = mode;
-    app_.engine().setFitMode(mode, app_.settings().zoom);
+    applyFit(mode, app_.settings().zoom);
     queuePerFileSave();
     pokeHud();
 }
@@ -2243,7 +2270,7 @@ void PlayerPage::cycleFit() {
         default: next = FitMode::Contain; label = app_.text("fitScreen"); break;
     }
     app_.settings().fit = next;
-    app_.engine().setFitMode(next, app_.settings().zoom);
+    applyFit(next, app_.settings().zoom);
     queuePerFileSave();
     pokeHud();
     emit toastRequested(app_.text("scaling"), label, false);
@@ -2891,17 +2918,22 @@ void PlayerPage::toggleCinema() { setCinema(!cinema_); }
 void PlayerPage::setCinema(bool enabled) {
     cinema_ = enabled;
     if (hudTop_) hudTop_->setVisible(!enabled || hudVisible_);
-    // Cinema mode is the fullscreen case: cover the screen. Fitting inside it is
-    // what left black bars on a screen the user was promised would be filled.
+    // Fullscreen used to switch the fit to Cover, which is mpv's panscan: it
+    // scales the picture up and cuts the edges off to fill the screen. That is
+    // the "strange zoom" he saw, and it is also why the subtitles went missing -
+    // they are placed against the picture, and the picture no longer had a bottom
+    // edge on screen. Fullscreen now keeps the whole frame and letterboxes it,
+    // which is what every other player does.
     setFillScreen(enabled);
+    updateContentRect();
     emit cinemaChanged(enabled);
     pokeHud();
 }
 
 void PlayerPage::setFillScreen(bool fill) {
-    const FitMode mode = fill ? FitMode::Cover : app_.settings().fit;
-    app_.engine().setFitMode(mode, app_.settings().zoom);
-    mss::diag::note(std::string("video: fit ") + (fill ? "cover (fullscreen)" : "restored"));
+    const FitMode mode = fill ? FitMode::Contain : app_.settings().fit;
+    applyFit(mode, app_.settings().zoom);
+    mss::diag::note(std::string("video: fit ") + (fill ? "contain (fullscreen)" : "restored"));
 }
 
 bool PlayerPage::eventFilter(QObject* watched, QEvent* event) {
@@ -3007,7 +3039,10 @@ void PlayerPage::loadSidecarSubtitles(const QString& mediaPath) {
 }
 
 void PlayerPage::applySnapshot(const PlayerSnapshot& snapshot) {
+    // A new picture size moves the letterbox, and the subtitles have to follow it.
+    const bool pictureResized = snapshot.width != snapshot_.width || snapshot.height != snapshot_.height;
     snapshot_ = snapshot;
+    if (pictureResized) updateContentRect();
     if (app_.remote().running()) {
         app_.remote().setState(title_, snapshot.state == PlaybackState::Playing, snapshot.positionSec,
                                snapshot.durationSec, snapshot.volume);

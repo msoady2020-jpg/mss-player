@@ -178,6 +178,12 @@ int main(int argc, char** argv) {
     QCommandLineOption zoomProof(QStringLiteral("zoom-proof"),
                                   QStringLiteral("Tap the zoom buttons on the picture and capture before and after"),
                                   QStringLiteral("dir"));
+    QCommandLineOption optionsProof(QStringLiteral("options-proof"),
+                                    QStringLiteral("Time opening the settings page and the player panel, then exit"),
+                                    QStringLiteral("dir"));
+    QCommandLineOption fullscreenProof(QStringLiteral("fullscreen-proof"),
+                                       QStringLiteral("Go fullscreen with a subtitle on screen and capture it, then exit"),
+                                       QStringLiteral("dir"));
     QCommandLineOption controlsProof(QStringLiteral("controls-proof"),
                                       QStringLiteral("Tap stop, the frame steps, A/B, the jumps and the chapter buttons, and record what each one did"),
                                       QStringLiteral("dir"));
@@ -227,6 +233,8 @@ int main(int argc, char** argv) {
     parser.addOption(enhanceFpsProof);
     parser.addOption(compareProof);
     parser.addOption(zoomProof);
+    parser.addOption(optionsProof);
+    parser.addOption(fullscreenProof);
     parser.addOption(controlsProof);
     parser.addOption(avsyncProof);
     parser.addOption(avsyncSeconds);
@@ -400,6 +408,16 @@ int main(int argc, char** argv) {
     if (parser.isSet(zoomProof)) {
         window.runZoomProof(parser.value(zoomProof), parser.value(captureVideo));
         QTimer::singleShot(40000, &app, [&app] { app.exit(2); });
+    }
+
+    if (parser.isSet(optionsProof)) {
+        window.runOptionsProof(parser.value(optionsProof), parser.value(captureVideo));
+        QTimer::singleShot(45000, &app, [&app] { app.exit(2); });
+    }
+
+    if (parser.isSet(fullscreenProof)) {
+        window.runFullscreenProof(parser.value(fullscreenProof), parser.value(captureVideo));
+        QTimer::singleShot(45000, &app, [&app] { app.exit(2); });
     }
 
     if (parser.isSet(controlsProof)) {

@@ -179,6 +179,7 @@ public:
     QPushButton* abButton_ = nullptr;
     int abState_ = 0;   // 0 off, 1 A set, 2 A-B set
     double loopB_ = 0.0;
+    FitMode appliedFit_ = FitMode::Contain;
     QWidget* frameRow_ = nullptr;
     QAbstractButton* frameBack_ = nullptr;
     QAbstractButton* frameFwd_ = nullptr;
@@ -279,6 +280,16 @@ private:
     void queuePerFileSave();
     void applySubtitleStyle();
     void updateContentRect();
+    // The rectangle the picture actually occupies inside the video host: the
+    // whole host when the fit crops or stretches, the letterboxed frame when it
+    // fits inside. Subtitles are placed in this rectangle, not in the host, so
+    // they sit on the picture instead of in the black bar beside it.
+    [[nodiscard]] QRect pictureRect() const;
+    // One place that tells the engine how to fit the picture, so the app always
+    // knows which fit is on screen instead of reading it back from the settings.
+    void applyFit(FitMode mode, double zoom);
+    [[nodiscard]] FitMode appliedFit() const { return appliedFit_; }
+    [[nodiscard]] QRect videoHostRect() const { return videoHost_ ? videoHost_->rect() : QRect(); }
     // The video surface is created on demand: a QOpenGLWidget forces a graphics
     // context, and doing that while the window is first painted is what breaks
     // on machines with a broken or missing OpenGL driver.

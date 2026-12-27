@@ -7,6 +7,7 @@
 #include <QCloseEvent>
 #include <QComboBox>
 #include <QDir>
+#include <QElapsedTimer>
 #include <QScrollArea>
 #include <QTimer>
 #include <QDragEnterEvent>
@@ -28,6 +29,7 @@
 #include <QVector>
 
 #include "Application.h"
+#include "mss/core/Types.h"
 #include "mss/core/Fs.h"
 #include "ui/Icons.h"
 #include "ui/Pages.h"
@@ -1049,6 +1051,168 @@ void MainWindow::runControlsProof(const QString& dir, const QString& videoPath) 
         }
     });
     tick->start(250);
+}
+
+// Fullscreen, proved on the screen and not in a window. Two things went wrong
+// here for him: the picture was scaled up and cut at the edges (mpv panscan,
+// which is what FitMode::Cover asks for), and the subtitles disappeared because
+// they were placed against the video host rather than against the picture that
+// was actually on screen.
+void MainWindow::runFullscreenProof(const QString& dir, const QString& videoPath) {
+    QDir().mkpath(dir);
+    const auto note = [dir](const std::string& line) {
+        mss::diag::note("fullscreen-proof: " + line);
+        QFile file(dir + "/fullscreen.txt");
+        if (file.open(QIODevice::Append | QIODevice::Text)) {
+            file.write(QString::fromStdString(line + "\n").toUtf8());
+            file.close();
+        }
+    };
+    note("started=1");
+    if (videoPath.isEmpty()) {
+        note("failed reason=no_video");
+        QCoreApplication::exit(2);
+        return;
+    }
+    // The shader chain is not what this proves, and on a software renderer it only
+    // makes every frame slower.
+    app_.settings().shaderMode = "off";
+    app_.saveSettings();
+    app_.settings().fit = FitMode::Contain;
+    app_.settings().zoom = 1.0;
+    app_.saveSettings();
+
+    const auto fitName = [](FitMode mode) -> const char* {
+        switch (mode) {
+            case FitMode::Contain: return "contain";
+            case FitMode::Cover: return "cover";
+            case FitMode::Stretch: return "stretch";
+            case FitMode::Original: return "original";
+        }
+        return "unknown";
+    };
+    const auto state = [this, note, fitName](const std::string& label) {
+        if (!player_) {
+            note(label + " no_player=1");
+            return;
+        }
+        const QRect host = player_->videoHostRect();
+        const QRect picture = player_->pictureRect();
+        note(label + " window=" + std::to_string(width()) + "x" + std::to_string(height()) + " host=" +
+             std::to_string(host.width()) + "x" + std::to_string(host.height()) + " picture=" +
+             std::to_string(picture.width()) + "x" + std::to_string(picture.height()) + " fit=" +
+             fitName(player_->appliedFit()) + " cues=" + std::to_string(player_->subtitlesVisible() ? 1 : 0) +
+             " fullscreen=" + std::to_string(isFullScreen() ? 1 : 0));
+    };
+    const auto shoot = [this, dir, note](const char* name, bool wholeScreen) {
+        const QString path = dir + "/" + QString::fromLatin1(name);
+        const bool saved = wholeScreen && screen() ? screen()->grabWindow(0).save(path) : grab().save(path);
+        note(std::string("capture ") + name + "=" + std::to_string(saved ? 1 : 0));
+    };
+
+    openPath(videoPath);
+    note("opened=1");
+    QTimer::singleShot(2600, this, [this, note, state] {
+        // Somewhere a subtitle is on screen, so the capture can show where it lands.
+        if (player_) {
+            player_->seekTo(1.5);
+            if (!player_->isPlaying()) player_->togglePlayPause();
+        }
+        state("windowed");
+    });
+    QTimer::singleShot(3600, this, [shoot] { shoot("fullscreen-windowed.png", false); });
+    QTimer::singleShot(4400, this, [this, note] {
+        if (!isFullScreen()) toggleFullscreen();
+        note(std::string("entered fullscreen=") + std::to_string(isFullScreen() ? 1 : 0));
+    });
+    // Long enough for the window manager to settle and for the bar to put itself
+    // away, so the second capture is the picture alone.
+    QTimer::singleShot(7000, this, [state, shoot] {
+        state("fullscreen");
+        shoot("fullscreen-on.png", true);
+    });
+    QTimer::singleShot(10200, this, [state, shoot] {
+        state("fullscreen-clean");
+        shoot("fullscreen-clean.png", true);
+    });
+    QTimer::singleShot(11200, this, [this, note] {
+        if (isFullScreen()) toggleFullscreen();
+        note(std::string("exited=") + std::to_string(isFullScreen() ? 0 : 1));
+    });
+    QTimer::singleShot(13200, this, [state, shoot] {
+        state("exited");
+        shoot("fullscreen-exit.png", false);
+    });
+    QTimer::singleShot(14200, this, [note] {
+        note("done=1");
+        QCoreApplication::exit(0);
+    });
+}
+
+// Opening the options, timed. He said the app is heavy and slow when the options
+// open, which is either work done on every open (rebuilding widgets, reloading
+// files, re-initialising the player) or the same work done once and paid again.
+// The number decides which: a first open that costs far more than the second is a
+// build; two opens that cost the same is per-open work.
+void MainWindow::runOptionsProof(const QString& dir, const QString& videoPath) {
+    QDir().mkpath(dir);
+    const auto note = [dir](const std::string& line) {
+        mss::diag::note("options-proof: " + line);
+        QFile file(dir + "/options.txt");
+        if (file.open(QIODevice::Append | QIODevice::Text)) {
+            file.write(QString::fromStdString(line + "\n").toUtf8());
+            file.close();
+        }
+    };
+    note("started=1");
+    app_.settings().shaderMode = "off";
+    app_.saveSettings();
+    openPath(videoPath);
+    note("opened=1");
+
+    // Synchronous cost of the call itself, then the time until the event loop has
+    // come back round twice - which is when the page has been laid out and drawn.
+    auto measure = std::make_shared<std::function<void(const std::string&, std::function<void()>)>>();
+    *measure = [note](const std::string& label, std::function<void()> action) {
+        auto timer = std::make_shared<QElapsedTimer>();
+        timer->start();
+        action();
+        const qint64 syncMs = timer->elapsed();
+        QObject* loop = QCoreApplication::instance();
+        QTimer::singleShot(0, loop, [note, label, syncMs, timer] {
+            QTimer::singleShot(0, loop, [note, label, syncMs, timer] {
+                note(label + " sync_ms=" + std::to_string(syncMs) + " settled_ms=" + std::to_string(timer->elapsed()));
+            });
+        });
+    };
+
+    QTimer::singleShot(3000, this, [this, measure, note] {
+        if (player_ && !player_->isPlaying()) player_->togglePlayPause();
+        note("playing=" + std::to_string(player_ && player_->isPlaying() ? 1 : 0));
+        (*measure)("settings_first", [this] { setPage(3); });
+    });
+    QTimer::singleShot(5000, this, [this, measure] {
+        (*measure)("home_back", [this] { setPage(0); });
+    });
+    QTimer::singleShot(6500, this, [this, measure] {
+        (*measure)("settings_second", [this] { setPage(3); });
+    });
+    QTimer::singleShot(8500, this, [this, measure] {
+        setPage(0);
+        if (player_) player_->showPanelForProof(0);
+    });
+    QTimer::singleShot(10000, this, [this, measure] {
+        (*measure)("panel_picture", [this] { if (player_) player_->showPanel(0); });
+    });
+    QTimer::singleShot(12000, this, [this, measure] {
+        // Opening the same panel again is the second measurement: if the first
+        // open is expensive and this one is not, the cost is a build.
+        (*measure)("panel_picture_again", [this] { if (player_) player_->showPanelForProof(0); });
+    });
+    QTimer::singleShot(14000, this, [note] {
+        note("done=1");
+        QCoreApplication::exit(0);
+    });
 }
 
 // What each mode costs, measured on one clip in one run. The number that matters

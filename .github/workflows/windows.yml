@@ -746,6 +746,102 @@ jobs:
           Write-Host "zoom reached $final by tapping, and the picture changed"
           exit 0
 
+      - name: Measure what opening the options costs
+        continue-on-error: false
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = "Continue"
+          $dist = (Resolve-Path "dist/portable").Path
+          $exe = Join-Path $dist "mss-player.exe"
+          $shots = Join-Path $PWD "shots"
+          $clip = Join-Path $shots "swap-360p.mp4"
+          $proof = Join-Path $shots "options"
+          New-Item -ItemType Directory -Force -Path $proof | Out-Null
+          $env:QT_OPENGL = "software"
+          $proc = Start-Process -FilePath $exe -ArgumentList "--options-proof", $proof, "--capture-video", $clip, "--software-gl" `
+            -WorkingDirectory $dist -PassThru
+          if (-not $proc.WaitForExit(60000)) { Stop-Process -Id $proc.Id -Force -ErrorAction SilentlyContinue }
+          Remove-Item env:QT_OPENGL -ErrorAction SilentlyContinue
+          $record = Join-Path $proof "options.txt"
+          if (-not (Test-Path $record)) { throw "options.txt was not written - the proof did not run" }
+          $log = Get-Content $record -Raw
+          Write-Host $log
+          Copy-Item $record "dist/screens/options.txt" -Force
+          foreach ($label in @("settings_first", "settings_second", "panel_picture", "panel_picture_again")) {
+            if ($log -notmatch "$label sync_ms=(\d+) settled_ms=(\d+)") {
+              throw "no measurement for $label in the record: $log"
+            }
+          }
+          if ($log -notmatch "done=1") { throw "the options proof did not finish: $log" }
+          exit 0
+
+      - name: Prove fullscreen keeps the whole frame and the subtitles on it
+        continue-on-error: false
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = "Continue"
+          $dist = (Resolve-Path "dist/portable").Path
+          $exe = Join-Path $dist "mss-player.exe"
+          $shots = Join-Path $PWD "shots"
+          $clip = Join-Path $shots "fullscreen-360p.mp4"
+          $still = Join-Path $shots "fullscreen-still.png"
+          & ffmpeg -hide_banner -loglevel error -y -f lavfi -i "mandelbrot=size=1280x720:rate=25" -frames:v 1 $still
+          & ffmpeg -hide_banner -loglevel error -y -loop 1 -i $still -f lavfi -i "sine=frequency=440:duration=30" `
+            -t 30 -vf "scale=640:360" -c:v libx264 -crf 34 -pix_fmt yuv420p -c:a aac -shortest $clip
+          # A sidecar with the same base name, so the app loads it on its own and
+          # the capture has a subtitle to show the position of.
+          $srt = Join-Path $shots "fullscreen-360p.srt"
+          $lines = @("1", "00:00:00,200 --> 00:00:28,000",
+                     "مرحبا بكم في MSS Player - سطر ترجمة طويل للتأكد من مكانه على الصورة", "")
+          Set-Content -Path $srt -Value $lines -Encoding UTF8
+          $proof = Join-Path $shots "fullscreen"
+          New-Item -ItemType Directory -Force -Path $proof | Out-Null
+          $env:QT_OPENGL = "software"
+          $proc = Start-Process -FilePath $exe -ArgumentList "--fullscreen-proof", $proof, "--capture-video", $clip, "--software-gl" `
+            -WorkingDirectory $dist -PassThru
+          if (-not $proc.WaitForExit(60000)) { Stop-Process -Id $proc.Id -Force -ErrorAction SilentlyContinue }
+          Remove-Item env:QT_OPENGL -ErrorAction SilentlyContinue
+
+          $record = Join-Path $proof "fullscreen.txt"
+          if (-not (Test-Path $record)) { throw "fullscreen.txt was not written - the proof did not run" }
+          $log = Get-Content $record -Raw
+          Write-Host $log
+          Copy-Item $record "dist/screens/fullscreen.txt" -Force
+          foreach ($name in @("fullscreen-windowed.png", "fullscreen-on.png", "fullscreen-clean.png", "fullscreen-exit.png")) {
+            if (-not (Test-Path (Join-Path $proof $name))) { throw "$name was not captured" }
+            Copy-Item (Join-Path $proof $name) "dist/screens/$name" -Force
+          }
+
+          # One line per state, parsed, so the numbers can be compared instead of
+          # read. A picture of a full screen proves nothing on its own: the check
+          # is that the picture fits inside the screen instead of being cropped.
+          $state = @{}
+          foreach ($line in ($log -split "`n")) {
+            if ($line -match "^(windowed|fullscreen|fullscreen-clean|exited) window=(\d+)x(\d+) host=\d+x\d+ picture=(\d+)x(\d+) fit=(\w+) cues=(\d) fullscreen=(\d)") {
+              $state[$Matches[1]] = [pscustomobject]@{
+                WinW = [int]$Matches[2]; WinH = [int]$Matches[3]
+                PicW = [int]$Matches[4]; PicH = [int]$Matches[5]
+                Fit = $Matches[6]; Cues = [int]$Matches[7]; Full = [int]$Matches[8]
+              }
+            }
+          }
+          foreach ($key in @("windowed", "fullscreen", "exited")) {
+            if (-not $state.ContainsKey($key)) { throw "the record has no $key state: $log" }
+          }
+          $w = $state["windowed"]; $f = $state["fullscreen"]; $e = $state["exited"]
+          if ($f.Full -ne 1) { throw "the proof never reached fullscreen, so it proves nothing about it" }
+          if (($f.WinW * $f.WinH) -le ($w.WinW * $w.WinH)) { throw "the fullscreen window ($($f.WinW)x$($f.WinH)) is not bigger than the window ($($w.WinW)x$($w.WinH))" }
+          if ($f.PicW -gt $f.WinW -or $f.PicH -gt $f.WinH) { throw "the picture ($($f.PicW)x$($f.PicH)) is bigger than the screen ($($f.WinW)x$($f.WinH)) - that is the crop he saw, not a full frame" }
+          if ($f.Fit -ne "contain") { throw "fullscreen used the $($f.Fit) fit, not contain - anything else scales the picture up and cuts the edges" }
+          # 640x360 is 16:9. A whole frame keeps that ratio; a crop changes it.
+          $ratio = [math]::Round($f.PicW / $f.PicH, 2)
+          if ([math]::Abs($ratio - 1.78) -gt 0.02) { throw "the picture in fullscreen has the shape $ratio, not the file's 1.78 - part of the frame is missing" }
+          if ($f.Cues -ne 1) { throw "no subtitle was on screen in fullscreen, so the capture cannot show where it went" }
+          if ($e.Full -ne 0) { throw "the proof did not leave fullscreen" }
+          if ($e.WinW -ne $w.WinW -or $e.WinH -ne $w.WinH) { throw "the window came back at $($e.WinW)x$($e.WinH) instead of $($w.WinW)x$($w.WinH)" }
+          Write-Host "fullscreen: whole frame $($f.PicW)x$($f.PicH) inside $($f.WinW)x$($f.WinH), subtitle on screen, window restored on exit"
+          exit 0
+
       - name: Prove the five controls he reaches for work by tapping them
         continue-on-error: false
         shell: pwsh
