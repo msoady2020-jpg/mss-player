@@ -1079,9 +1079,6 @@ void MainWindow::runFullscreenProof(const QString& dir, const QString& videoPath
     // makes every frame slower.
     app_.settings().shaderMode = "off";
     app_.saveSettings();
-    app_.settings().fit = FitMode::Contain;
-    app_.settings().zoom = 1.0;
-    app_.saveSettings();
 
     const auto fitName = [](FitMode mode) -> const char* {
         switch (mode) {
@@ -1113,8 +1110,11 @@ void MainWindow::runFullscreenProof(const QString& dir, const QString& videoPath
 
     openPath(videoPath);
     note("opened=1");
-    // One line early on, so a run that dies while the file is opening can be told
-    // apart from one that dies in a later step.
+    // A breadcrumb trail through the first second: a run that dies in here has to
+    // say which part of it died, or every retry is a guess.
+    QTimer::singleShot(0, this, [note] { note("alive_next_turn=1"); });
+    QTimer::singleShot(150, this, [note] { note("alive_150ms=1"); });
+    QTimer::singleShot(400, this, [note] { note("alive_400ms=1"); });
     QTimer::singleShot(900, this, [note] { note("alive_after_open=1"); });
     QTimer::singleShot(2600, this, [this, note, state] {
         // Somewhere a subtitle is on screen, so the capture can show where it lands.

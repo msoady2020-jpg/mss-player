@@ -813,6 +813,9 @@ jobs:
             -WorkingDirectory $dist -PassThru
           if (-not $proc.WaitForExit(60000)) { Stop-Process -Id $proc.Id -Force -ErrorAction SilentlyContinue }
           Remove-Item env:QT_OPENGL -ErrorAction SilentlyContinue
+          # The exit code says how it ended: a number here is a crash, and which
+          # number says which kind.
+          Write-Host "fullscreen proof process exit code: $($proc.ExitCode)"
 
           $record = Join-Path $proof "fullscreen.txt"
           if (-not (Test-Path $record)) { throw "fullscreen.txt was not written - the proof did not run" }
