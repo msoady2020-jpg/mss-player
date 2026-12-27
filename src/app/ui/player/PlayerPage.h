@@ -1,5 +1,6 @@
 #pragma once
 
+#include <QAbstractButton>
 #include <QStringList>
 #include <QWidget>
 
@@ -12,7 +13,6 @@
 #include "mss/media/RescueMode.h"
 #include "mss/media/SleepTimer.h"
 
-class QAbstractButton;
 class QComboBox;
 class QListWidget;
 class QLabel;
