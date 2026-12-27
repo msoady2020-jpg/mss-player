@@ -997,6 +997,11 @@ void MainWindow::runControlsProof(const QString& dir, const QString& videoPath) 
     // seek, and a number taken too early would call a slow step a broken one.
     add(18300, [this, delta, note] {
         delta("frame_back_playing");
+        // Read as a direction this number would lie: the playhead runs until the
+        // pause lands, so the net is drift minus one frame. It is here to show the
+        // picture stopped and the app is still answering; the direction is proved
+        // by frame_back_rapid on the still picture below.
+        note("frame_back_playing_note=net includes playback before the pause");
         note("alive_after_back_playing=1");
         note(std::string("paused_after_back=") + std::to_string(player_ && player_->isPlaying() ? 0 : 1));
         note(std::string("back_enabled_again=") + std::to_string(player_ && player_->frameBackEnabled() ? 1 : 0));

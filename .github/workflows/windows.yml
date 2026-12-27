@@ -821,9 +821,12 @@ jobs:
           # checks are what makes that impossible to ship again - the record has
           # to show the app still answering after a back step with the picture
           # running, and after three taps in a row on a paused picture.
+          # A tap while the picture is running cannot be measured as a direction:
+          # the playhead keeps moving until the pause lands, so the net number is
+          # playback drift minus one frame and says nothing about the step. What it
+          # must show is that the app is still there and that the picture stopped -
+          # a backward step needs a still picture, and this is the tap that froze.
           if ($log -notmatch "frame_back_playing delta=([\-0-9.]+)") { throw "no previous-frame tap while the picture was playing: $log" }
-          $bp = [double]$Matches[1]
-          if ($bp -gt 0.01) { throw "the previous-frame button moved the picture forward by $bp seconds while it was playing" }
           if ($log -notmatch "alive_after_back_playing=1") { throw "the app did not survive a previous-frame tap while the picture was playing - that is the fault he reported" }
           if ($log -notmatch "paused_after_back=([01])") { throw "the record does not say whether the back step paused the picture" }
           if ([int]$Matches[1] -ne 1) { throw "a back step left the picture running, which is the state that froze it" }
@@ -832,8 +835,11 @@ jobs:
           if ($log -notmatch "rapid_taps=([0-9]+)") { throw "the record does not say how many taps the rapid test made" }
           if ($log -notmatch "frame_back_rapid delta=([\-0-9.]+)") { throw "no measurement after the rapid taps: $log" }
           $br = [double]$Matches[1]
-          if ($br -gt 0.01) { throw "three taps on the previous-frame button moved the picture forward by $br seconds" }
-          if ($br -lt -0.3) { throw "three taps on the previous-frame button stacked $br seconds of backward seeks - the pending gate is not holding" }
+          # On a still picture this is the real direction proof: exactly one frame
+          # back. Forward fails, and so does more than one frame - three taps must
+          # not become three seeks.
+          if ($br -ge -0.01) { throw "three taps on the previous-frame button moved the picture $br seconds, not one frame back" }
+          if ($br -lt -0.12) { throw "three taps on the previous-frame button stacked $br seconds of backward seeks - the pending gate is not holding" }
           if ($log -notmatch "alive_after_rapid=1") { throw "the app died on three taps of the previous-frame button - that is the fault he reported" }
           if ($log -notmatch "back_enabled_after_rapid=1") { throw "the previous-frame button never came back after the step landed, so it is left dead" }
 
@@ -1193,6 +1199,9 @@ jobs:
           Get-ChildItem "shots" -Filter *.png -ErrorAction SilentlyContinue |
             Select-Object -First 3 | Copy-Item -Destination "report/" -Force -ErrorAction SilentlyContinue
           Copy-Item "probe/*.txt" "report/" -Force -ErrorAction SilentlyContinue
+          # The proof records live in dist/screens, not in the logs folder, and a
+          # failed assertion is only readable from the record it was checking.
+          Copy-Item "dist/screens/*.txt" "report/" -Force -ErrorAction SilentlyContinue
           Get-ChildItem "probe" -Filter "*.dmp" -Recurse -ErrorAction SilentlyContinue |
             Select-Object -First 2 | Copy-Item -Destination "report/" -Force -ErrorAction SilentlyContinue
           Copy-Item "build.log" "report/build.log" -Force -ErrorAction SilentlyContinue
