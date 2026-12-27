@@ -2,7 +2,7 @@
 
 This file is the honest ledger. One row per feature, its state in the program, where the code is, and whether a CI run proves it. It replaces the older "code only" label, because "code only" hid the difference between a feature a person can reach, one that needs a key, one that exists only in the engine, and one that is not there.
 
-Last updated: 2026-12-26, against `f66aee9`.
+Last updated: 2026-12-27, against `ae655f6`.
 
 ## The five states
 
@@ -28,7 +28,7 @@ Two environments matter:
 | Play, pause, seek | tap | `PlayerPage::togglePlayPause`, `seekBy`; `MpvEngine` | Scripted playback check: position advances in `selftest.json` |
 | Stop | tap (play cluster) + key | `PlayerPage::stopPlayback`; `MpvEngine::stop` | controls proof: `stop playing=0`, and the bar clears to 0:00 |
 | Speed 0.5x - 2.0x | tap | `PlayerPage` speed menu, `nudgeSpeed` | none |
-| Frame stepping | tap (Picture panel, only while paused) + key | `PlayerPage::stepFrame`; `MpvEngine::stepFrame` | controls proof: +0.040 s forward, +0.040 s forward, -0.040 s back. Backward stepping was broken until this proof: `stepFrame` sent mpv's forward command for both directions |
+| Frame stepping | tap (Picture panel, only while paused) + key | `PlayerPage::stepFrame`; `MpvEngine::stepFrame`; `frameStepPending` | controls proof: +0.040 s forward, +0.040 s forward, -0.040 s back, then a back step with the picture running and three taps in a row, with the app still answering after both. Two faults lived here: backward stepping sent mpv's forward command until the proof caught it, and the button froze the player because it asked for a precise backward seek synchronously from the drawing thread, with no limit on how many could stack. It now pauses first, asks asynchronously, allows one step at a time, and the button stays dead until the step lands |
 | A-B loop | tap (seek row, shows A / A-B / off) + key | `PlayerPage::toggleAbLoop`; `SeekBar::setLoopRange` | controls proof: state 1, then 2, then 0 across three taps |
 | Chapters, marks and skip | tap (chevrons at the ends of the seek row, and the marks on the bar) + key (PgUp/PgDn) | `SeekBar::setChapters`; `PlayerPage::skipChapter` | controls proof: one chapter forward (to 30.000 s) and one back, against a file built with four chapters |
 | Jump ladder | tap (four chips in the seek row: -5m, -1m, +1m, +5m) + keys | `PlayerPage::jumpBy`; `MainWindow::installShortcuts` | controls proof: +60.000 s and -60.000 s inside a two-minute file |
