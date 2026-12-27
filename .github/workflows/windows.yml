@@ -867,10 +867,13 @@ jobs:
           if ($log -notmatch "stop playing=([01])") { throw "the stop button recorded nothing" }
           if ([int]$Matches[1] -ne 0) { throw "the stop button left the picture playing" }
 
-          foreach ($name in @("controls-frame.png", "controls-seek.png", "controls-ab.png", "controls-stop.png")) {
+          foreach ($name in @("controls-frame.png", "controls-seek.png", "controls-ab.png", "controls-frame-back.png", "controls-stop.png")) {
             if (-not (Test-Path (Join-Path $proof $name))) { throw "$name was not captured" }
-            Copy-Item (Join-Path $proof $name) "dist/screens/$name" -Force
           }
+          # Every capture the proof wrote, not a list of names: the named list is
+          # how the previous-frame capture stayed in the proof folder while the
+          # artifact carried four pictures and no evidence of the fix.
+          Get-ChildItem $proof -Filter *.png | Copy-Item -Destination "dist/screens" -Force
           Write-Host "five controls: stop, frame step, A/B, jumps and chapters all answered a tap"
           Stop-Transcript | Out-Null
           exit 0
