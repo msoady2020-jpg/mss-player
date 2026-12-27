@@ -202,7 +202,6 @@ public:
     FitMode appliedFit_ = FitMode::Contain;
     QWidget* picturePanel_ = nullptr;
     std::vector<QAbstractButton*> modeButtons_;
-    QTimer* pictureApplyTimer_ = nullptr;
     int pictureApplies_ = 0;
     QWidget* frameRow_ = nullptr;
     QAbstractButton* frameBack_ = nullptr;

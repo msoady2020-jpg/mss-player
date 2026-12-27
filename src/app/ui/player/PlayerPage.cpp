@@ -1597,17 +1597,13 @@ QSlider* PlayerPage::pictureKnobForProof() const {
 }
 
 void PlayerPage::applyPicture() {
-    // A slider drag sends one value per pixel moved, and each one used to rebuild
-    // mpv's whole filter chain: dozens of rebuilds for a single drag, on the
-    // thread that draws the picture. The newest settings are applied once, a
-    // moment after the last change.
-    if (!pictureApplyTimer_) {
-        pictureApplyTimer_ = new QTimer(this);
-        pictureApplyTimer_->setSingleShot(true);
-        pictureApplyTimer_->setInterval(50);
-        connect(pictureApplyTimer_, &QTimer::timeout, this, [this] { applyPictureNow(); });
-    }
-    pictureApplyTimer_->start();
+    // Deliberately still synchronous, and the reason is written down here because
+    // the obvious improvement is a trap: deferring this into a timer made the app
+    // deadlock on the first painted frame. mpv_set_property for the filter chain
+    // makes the core wait for the video output to reconfigure, and the video
+    // output is this same thread. The fix is to hand the picture to the engine on
+    // the mpv thread, which is the next change - not to move it to a timer.
+    applyPictureNow();
 }
 
 void PlayerPage::applyPictureNow() {
