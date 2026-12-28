@@ -71,11 +71,7 @@ public:
     QString enhancementStateForProof() const;
     bool shaderRunningForProof() const;
     // Applies a mode without the ten-second countdown, for a proof.
-    void setEnhancementModeForProof(const std::string& mode) {
-        app_.settings().shaderMode = mode;
-        updateEnhancementButton();
-        applyShaders(mode);
-    }
+    void setEnhancementModeForProof(const std::string& mode);
     void togglePlayPause();
     void seekBy(double deltaSeconds);
     void seekTo(double seconds);

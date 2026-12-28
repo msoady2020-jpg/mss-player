@@ -3251,6 +3251,12 @@ void PlayerPage::loadSidecarSubtitles(const QString& mediaPath) {
     emit toastRequested(app_.text("subFound"), QFileInfo(QString::fromStdString(chosen)).fileName(), false);
 }
 
+void PlayerPage::setEnhancementModeForProof(const std::string& mode) {
+    app_.settings().shaderMode = mode;
+    updateEnhancementButton();
+    applyShaders(mode);
+}
+
 QString PlayerPage::enhancementStateForProof() const {
     return enhanceButton_ ? enhanceButton_->text() : QString();
 }
