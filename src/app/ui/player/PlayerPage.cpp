@@ -3225,7 +3225,11 @@ void PlayerPage::applySnapshot(const PlayerSnapshot& snapshot) {
         // same load from a timer has always worked.
         sidecarLoadPending_ = true;
         const QString media = currentPath_;
-        QTimer::singleShot(0, this, [this, media] {
+        // A moment, not a turn: at the turn the file finishes loading the video
+        // output is still being configured, and touching mpv then is what hung.
+        // Four hundred milliseconds in, the picture is running and the load is
+        // the same one that has always worked from a timer.
+        QTimer::singleShot(400, this, [this, media] {
             sidecarLoadPending_ = false;
             loadSidecarSubtitles(media);
         });

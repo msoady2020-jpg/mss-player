@@ -111,6 +111,7 @@ struct MpvEngine::Impl {
     std::atomic<uint64_t> stepReply{0};
     std::atomic<uint64_t> subReply{0};
     std::vector<std::string> subtitleArgs;
+    std::vector<std::string> subtitleVisArgs;
     // The argument array is kept alive until the next step replaces it: mpv
     // copies the strings it is handed, and this makes that irrelevant either way.
     std::vector<std::string> stepArgs;
@@ -832,7 +833,12 @@ bool MpvEngine::addSubtitleFile(const std::string& path, const std::string& lang
     // styles. Ours is the one that knows where the picture is and what style the
     // user chose, so mpv's is switched off; a screenshot that asks for subtitles
     // switches it back on for the length of the capture.
-    impl_->setString("sub-visibility", "no");
+    //
+    // Asynchronously, like the add: switching subtitle visibility makes the video
+    // output reconfigure, and doing that from the drawing thread while a subtitle
+    // is being added is what still hung the app after the add itself was fixed.
+    impl_->subtitleVisArgs = {"set", "sub-visibility", "no"};
+    if (!impl_->commandAsync(impl_->subtitleVisArgs, 0)) impl_->setString("sub-visibility", "no");
     // With the asynchronous path the track id is not known yet; it is read on the
     // mpv thread when the command comes back, and the panel updates from there.
     if (MpvLibrary::instance().commandAsync != nullptr) {
