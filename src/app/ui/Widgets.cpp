@@ -448,6 +448,17 @@ void ToastHost::relayout() {
     if (!parentWidget()) return;
     const int width = std::min(kToastMaxWidth, std::max(kToastMinWidth, parentWidget()->width() - 40));
     setFixedWidth(width);
+    // A wrapped label has no height until it knows the width it wraps at, and the
+    // card was measured before it had one: a two-line message arrived in a
+    // one-line card and the second line was clipped - which is exactly what the
+    // "file it cannot play" message looked like on the first capture. Every card
+    // is now measured at the width it will actually be drawn at.
+    for (auto& item : items_) {
+        if (!item.widget) continue;
+        item.widget->setFixedWidth(width);
+        const int needed = item.widget->heightForWidth(width);
+        if (needed > 0) item.widget->setFixedHeight(needed);
+    }
     // The host is a strip at the bottom, above the bar, and it grows upward with
     // the cards in it: the newest card is the one nearest the bar.
     int wanted = layout_->sizeHint().height();
