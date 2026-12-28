@@ -1119,17 +1119,10 @@ void MainWindow::runFullscreenProof(const QString& dir, const QString& videoPath
     QTimer::singleShot(150, this, [note] { note("alive_150ms=1"); });
     QTimer::singleShot(400, this, [note] { note("alive_400ms=1"); });
     QTimer::singleShot(900, this, [note] { note("alive_after_open=1"); });
-    // The subtitle is loaded by hand, from a file whose name does not match the
-    // clip, so the app does not load it on its own during the open. Two runs died
-    // between opening and the first timer with a sidecar in the folder; this says
-    // whether loading a subtitle is what hangs.
-    QTimer::singleShot(1500, this, [this, note, videoPath] {
-        const QFileInfo info(videoPath);
-        const QString subs = info.dir().filePath(QStringLiteral("fullscreen-subs.srt"));
-        note("loading_sub=1 exists=" + std::to_string(QFile::exists(subs) ? 1 : 0));
-        const bool loaded = player_ && player_->loadSubtitleForProof(subs);
-        note(std::string("loaded_sub=") + std::to_string(loaded ? 1 : 0));
-    });
+    // No manual subtitle load here on purpose: the clip has a sidecar with its own
+    // name beside it, which is how a real file arrives, and the app has to survive
+    // loading it during the open. That path used to hang.
+    QTimer::singleShot(1500, this, [note] { note("alive_after_sidecar=1"); });
     QTimer::singleShot(2600, this, [this, note, state] {
         // Somewhere a subtitle is on screen, so the capture can show where it lands.
         if (player_) {

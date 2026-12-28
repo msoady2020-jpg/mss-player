@@ -60,6 +60,7 @@ double nowMs() {
 // mpv_command_async replies carry this userdata back, so a command the engine
 // does not care about can never be mistaken for a frame step's reply.
 constexpr uint64_t kStepReplyBase = 0x6d73730000000000ull;
+constexpr uint64_t kSubReplyBase = 0x6d73730001000000ull;
 constexpr double kStepDeadlineMs = 700.0;
 
 }  // namespace
@@ -108,6 +109,8 @@ struct MpvEngine::Impl {
     int picturePropertySets = 0;
 
     std::atomic<uint64_t> stepReply{0};
+    std::atomic<uint64_t> subReply{0};
+    std::vector<std::string> subtitleArgs;
     // The argument array is kept alive until the next step replaces it: mpv
     // copies the strings it is handed, and this makes that irrelevant either way.
     std::vector<std::string> stepArgs;
@@ -210,7 +213,20 @@ struct MpvEngine::Impl {
     }
 
     void handleCommandReply(const mpv_event* event) {
-        if (!event || event->reply_userdata < kStepReplyBase) return;
+        if (!event) return;
+        if (event->reply_userdata >= kSubReplyBase) {
+            if (event->reply_userdata != subReply.load()) return;
+            // The subtitle is in mpv now, so the track list changed. Read it here,
+            // on the mpv thread: the caller never waits for it.
+            if (event->error < 0) {
+                logWarn("mpv", "mpv refused the subtitle: " +
+                                   std::string(MpvLibrary::instance().errorString ? MpvLibrary::instance().errorString(event->error) : "unknown"));
+            } else {
+                readTracks();
+            }
+            return;
+        }
+        if (event->reply_userdata < kStepReplyBase) return;
         if (event->reply_userdata != stepReply.load()) return;
         if (event->error < 0) {
             const char* why = MpvLibrary::instance().errorString ? MpvLibrary::instance().errorString(event->error)
@@ -799,9 +815,17 @@ bool MpvEngine::addSubtitleFile(const std::string& path, const std::string& lang
     }
     std::vector<std::string> args{"sub-add", path, "select"};
     if (!language.empty()) args.push_back(language);
-    if (!impl_->command(args)) {
-        error = "mpv could not load the subtitle";
-        return false;
+    // Never synchronously from this thread: sub-add reconfigures the video output,
+    // and the video output runs on this thread, so the two wait for each other and
+    // the app hangs. That is what happened to a file with a sidecar beside it.
+    impl_->subtitleArgs = args;
+    const uint64_t reply = kSubReplyBase + static_cast<uint64_t>(nowMs());
+    impl_->subReply.store(reply);
+    if (!impl_->commandAsync(impl_->subtitleArgs, reply)) {
+        if (!impl_->command(args)) {
+            error = "mpv could not load the subtitle";
+            return false;
+        }
     }
     // mpv draws subtitles itself, and the player draws them too, from the cues it
     // parsed - so every subtitle appeared twice on screen, in two different
@@ -809,6 +833,12 @@ bool MpvEngine::addSubtitleFile(const std::string& path, const std::string& lang
     // user chose, so mpv's is switched off; a screenshot that asks for subtitles
     // switches it back on for the length of the capture.
     impl_->setString("sub-visibility", "no");
+    // With the asynchronous path the track id is not known yet; it is read on the
+    // mpv thread when the command comes back, and the panel updates from there.
+    if (MpvLibrary::instance().commandAsync != nullptr) {
+        trackId = -1;
+        return true;
+    }
     std::this_thread::sleep_for(std::chrono::milliseconds(60));
     for (const auto& track : tracks()) {
         if (track.type == TrackType::Subtitle && track.selected) {
