@@ -1776,10 +1776,26 @@ void PlayerPage::applyShaders(const std::string& modeOverride) {
         if (!shaderApplyPending_) {
             shaderApplyPending_ = true;
             const std::string later = mode;
-            QTimer::singleShot(400, this, [this, later] {
+            // Ask again every quarter second until the picture is up, for at most
+            // three seconds. A fixed delay guessed at how long a file takes to
+            // open, and a file that took longer got the chain applied into a video
+            // output that was still being configured.
+            auto* wait = new QTimer(this);
+            auto tries = std::make_shared<int>(0);
+            wait->setInterval(250);
+            connect(wait, &QTimer::timeout, this, [this, wait, tries, later] {
+                *tries += 1;
+                const bool ready = snapshot_.width > 0 && snapshot_.state != PlaybackState::Idle;
+                if (!ready && *tries < 12) return;
+                wait->stop();
+                wait->deleteLater();
                 shaderApplyPending_ = false;
+                mss::diag::note("shaders: applying after " + std::to_string(*tries * 250) + " ms, picture " +
+                                std::to_string(snapshot_.width) + " wide, state " +
+                                std::to_string(static_cast<int>(snapshot_.state)));
                 applyShaders(later);
             });
+            wait->start();
         }
         return;
     }
@@ -2646,6 +2662,15 @@ void PlayerPage::playPath(const QString& path, double startPosition) {
     emit titleChanged(title_);
     if (titleLabel_) titleLabel_->setText(title_);
     errorOverlay_->hide();
+    // A new file gets a new video output. The chain belongs to the old one until
+    // it is applied again, and applying it while mpv is configuring the new
+    // output is how "video output initialization failed" arrives: the player
+    // keeps a chain that the vo never took.
+    shaderActive_ = false;
+    shaderActiveMode_.clear();
+    shaderCleared_ = false;
+    shaderApplyPending_ = false;
+    shaderNotRunning_.clear();
     sidecarsLoaded_ = false;
     sidecarLoadPending_ = false;
     loopAActive_ = false;
