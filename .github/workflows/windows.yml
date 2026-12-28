@@ -767,7 +767,7 @@ jobs:
           # The bad path is passed the way Explorer passes it: as an argument.
           $args = '"{0}" --bad-file-proof "{1}" --capture-video "{2}" --software-gl' -f $bad, $proof, $clip
           $proc = Start-Process -FilePath $exe -ArgumentList $args -WorkingDirectory $dist -PassThru
-          if (-not $proc.WaitForExit(45000)) { Stop-Process -Id $proc.Id -Force -ErrorAction SilentlyContinue }
+          if (-not $proc.WaitForExit(70000)) { Stop-Process -Id $proc.Id -Force -ErrorAction SilentlyContinue }
           Remove-Item env:QT_OPENGL -ErrorAction SilentlyContinue
           $record = Join-Path $proof "bad-file.txt"
           if (-not (Test-Path $record)) { throw "bad-file.txt was not written - the app did not survive a file it cannot play, or never ran" }

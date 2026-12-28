@@ -1379,20 +1379,37 @@ void MainWindow::runBadFileProof(const QString& dir, const QString& goodClip) {
         note("error_text=" + text.simplified().toStdString());
         note(std::string("capture bad-file.png=") + std::to_string(capture("bad-file.png") ? 1 : 0));
     });
+    // A file takes as long as it takes to open - on this runner the picture
+    // sometimes starts a second or two after the load, and a fixed deadline
+    // called that a failure once. Wait for the state instead, with a deadline,
+    // and start waiting only once the good file has been asked for.
+    auto waited = std::make_shared<int>(0);
+    auto* poll = new QTimer(this);
+    poll->setInterval(250);
+    connect(poll, &QTimer::timeout, this, [this, note, capture, goodClip, waited, poll] {
+        *waited += 250;
+        const bool playing = player_ && player_->isPlaying();
+        if (playing || *waited >= 20000) {
+            poll->stop();
+            poll->deleteLater();
+            note(std::string("after_good_error_shown=") +
+                 std::to_string(player_ && player_->errorVisible() ? 1 : 0));
+            note(std::string("after_good_playing=") + std::to_string(playing ? 1 : 0));
+            note(std::string("after_good_waited_ms=") + std::to_string(*waited));
+            if (!goodClip.isEmpty()) note(std::string("capture bad-file-recovered.png=") + std::to_string(capture("bad-file-recovered.png") ? 1 : 0));
+            note("done=1");
+            QCoreApplication::exit(playing ? 0 : 2);
+        }
+    });
     if (!goodClip.isEmpty()) {
-        QTimer::singleShot(4500, this, [this, note, goodClip] {
+        QTimer::singleShot(4500, this, [this, note, goodClip, poll] {
             note("opening_good=1");
             openPath(goodClip);
+            poll->start();
         });
+    } else {
+        poll->start();
     }
-    QTimer::singleShot(9000, this, [this, note, capture, goodClip] {
-        note(std::string("after_good_error_shown=") +
-             std::to_string(player_ && player_->errorVisible() ? 1 : 0));
-        note(std::string("after_good_playing=") + std::to_string(player_ && player_->isPlaying() ? 1 : 0));
-        if (!goodClip.isEmpty()) note(std::string("capture bad-file-recovered.png=") + std::to_string(capture("bad-file-recovered.png") ? 1 : 0));
-        note("done=1");
-        QCoreApplication::exit(0);
-    });
 }
 
 // What each mode costs, measured on one clip in one run. The number that matters

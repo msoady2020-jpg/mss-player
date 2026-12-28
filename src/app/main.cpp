@@ -420,7 +420,7 @@ int main(int argc, char** argv) {
 
     if (parser.isSet(badFileProof)) {
         window.runBadFileProof(parser.value(badFileProof), parser.value(captureVideo));
-        QTimer::singleShot(30000, &app, [&app] { app.exit(2); });
+        QTimer::singleShot(45000, &app, [&app] { app.exit(2); });
     }
 
     if (parser.isSet(uiLatencyProof)) {
