@@ -1,0 +1,6 @@
+started=1
+opened=1
+playing=1
+turns=74 p50_ms=0 p90_ms=0 max_ms=0
+clicks=5 worst_click_ms=0
+done=1

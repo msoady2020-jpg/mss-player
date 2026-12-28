@@ -1,0 +1,186 @@
+{
+  "schemaVersion": 2,
+  "interface": {
+    "language": "en",
+    "uiMode": "advanced",
+    "theme": "graphite-amber",
+    "highContrast": false,
+    "reduceMotion": false,
+    "sections": {
+      "continueWatching": true,
+      "favorites": true,
+      "quick": true,
+      "recent": true,
+      "system": true
+    }
+  },
+  "playback": {
+    "perfMode": "balanced",
+    "hwdec": "auto-safe",
+    "allowSoftwareFallback": true,
+    "fit": "contain",
+    "zoom": 1,
+    "preset": "natural",
+    "effects": {
+      "sharpen": {
+        "on": false,
+        "v": 30
+      },
+      "edge": {
+        "on": false,
+        "v": 30
+      },
+      "denoise": {
+        "on": false,
+        "v": 25
+      },
+      "deband": {
+        "on": false,
+        "v": 30
+      },
+      "brightness": {
+        "on": true,
+        "v": 1
+      },
+      "contrast": {
+        "on": true,
+        "v": 1
+      },
+      "saturation": {
+        "on": true,
+        "v": 1
+      },
+      "gamma": {
+        "on": true,
+        "v": 1
+      },
+      "temperature": {
+        "on": true,
+        "v": 0
+      }
+    },
+    "volume": 1,
+    "muted": false,
+    "speed": 1,
+    "repeat": "off",
+    "autoplayNext": true,
+    "autoResume": true,
+    "restoreSession": true,
+    "demuxerCacheMb": 512,
+    "autoUpscale": "auto",
+    "shaderMode": "off",
+    "introWindows": "",
+    "lastSeenBuild": "2026-12-25b",
+    "keyHintShown": true
+  },
+  "audio": {
+    "eq": [
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0
+    ],
+    "bass": 0,
+    "treble": 0,
+    "normalize": false,
+    "dialogue": false,
+    "passthrough": false,
+    "toneMapping": "auto",
+    "delay": 0,
+    "boostQuiet": false,
+    "nightMode": false,
+    "rememberPerFile": true,
+    "alwaysOnTop": false,
+    "sleepTimerMinutes": 0,
+    "sleepAction": "stop",
+    "perFile": {
+      "C:\\Users\\RUNNER~1\\AppData\\Local\\Temp\\mss-media\\sample.mp4": {
+        "volume": 1,
+        "speed": 1,
+        "hasVolume": true,
+        "hasSpeed": true
+      }
+    },
+    "autoCropBars": false,
+    "seriesAudio": {},
+    "remoteEnabled": false,
+    "remotePort": 8099,
+    "rescueProfiles": {}
+  },
+  "subtitles": {
+    "size": 42,
+    "color": "#ffffff",
+    "outline": 2,
+    "shadow": true,
+    "bg": 0.35,
+    "offset": 64,
+    "delay": 0,
+    "dir": "auto",
+    "bold": false
+  },
+  "library": {
+    "folders": [
+      "C:\\Users\\RUNNER~1\\AppData\\Local\\Temp\\mss-media"
+    ],
+    "watchFolders": true,
+    "scanIntervalMinutes": 30,
+    "thumbCacheMb": 256,
+    "generateThumbnails": true,
+    "organizerLayout": "movies/{title} ({year})/{filename}",
+    "organizerDryRun": true
+  },
+  "advanced": {
+    "logging": true,
+    "adaptiveAsked": false,
+    "seen": false,
+    "screenshotFormat": "png",
+    "screenshotQuality": 92,
+    "screenshotProcessed": true,
+    "updateChannel": "stable",
+    "checkUpdates": false,
+    "lastFile": "",
+    "lastFolder": "",
+    "lastMediaDir": "",
+    "createDesktopShortcut": true,
+    "desktopShortcutCreated": true,
+    "registerFileTypes": true,
+    "fileTypesRegistered": false,
+    "lastView": "home"
+  },
+  "shortcuts": {
+    "ab": "A",
+    "alwaysOnTop": "Y",
+    "cinema": "C",
+    "compare": "B",
+    "cycleAudio": "U",
+    "cycleSubs": "V",
+    "frameBack": ",",
+    "frameFwd": ".",
+    "fullscreen": "F",
+    "info": "I",
+    "mini": "G",
+    "mute": "M",
+    "next": "]",
+    "nightMode": "N",
+    "open": "Ctrl+O",
+    "playPause": "Space",
+    "prev": "[",
+    "screenshot": "P",
+    "seekBack": "Left",
+    "seekFwd": "Right",
+    "shortcuts": "?",
+    "sleep": "Z",
+    "speedDown": "-",
+    "speedUp": "=",
+    "subs": "S",
+    "theatre": "T",
+    "volDown": "Down",
+    "volUp": "Up"
+  }
+}

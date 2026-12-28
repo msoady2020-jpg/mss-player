@@ -1,0 +1,5 @@
+2026-12-28 22:40 [INFO] picture: glsl-shaders requested '' applied ''
+2026-12-28 22:40 [INFO] picture: glsl-shaders requested '' applied ''
+2026-12-28 22:40 [INFO] picture: glsl-shaders requested '' applied ''
+2026-12-28 22:40 [INFO] picture: glsl-shaders requested '' applied ''
+2026-12-28 22:42 [INFO] picture: glsl-shaders requested '' applied ''

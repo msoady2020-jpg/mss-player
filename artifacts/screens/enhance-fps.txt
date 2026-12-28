@@ -1,0 +1,4 @@
+off=25.000000 fps
+light=25.000000 fps
+anime=25.000000 fps
+live=25.000000 fps

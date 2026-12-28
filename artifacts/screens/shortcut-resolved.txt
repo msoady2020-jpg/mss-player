@@ -1,0 +1,6 @@
+lnk: C:\Users\runneradmin\Desktop\MSS Player.lnk
+lnk bytes: 927
+target: D:\a\mss-player\mss-player\dist\portable\mss-player.exe
+working dir: D:/a/mss-player/mss-player/dist/portable
+icon: D:/a/mss-player/mss-player/dist/portable/mss-player.exe,0
+description: MSS Player - offline media player

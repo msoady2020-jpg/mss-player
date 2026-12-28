@@ -1,0 +1,15 @@
+started=1
+opened_wide=1
+wide_applied=1
+wide_window=1028
+wide_picture=1280x720 host=1028
+wide_running=0
+wide_label=Enhance: Anime (not running)
+capture enhance-state-gated.png=1
+opened_small=1
+small_applied=1
+small_picture=640 host=1028
+small_running=1
+small_label=Enhance: Anime
+capture enhance-state-running.png=1
+done=1

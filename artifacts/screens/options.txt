@@ -1,0 +1,13 @@
+started=1
+opened=1
+playing=1
+settings_first sync_ms=2 settled_ms=11
+home_back sync_ms=1 settled_ms=12
+settings_second sync_ms=0 settled_ms=7
+panel_picture sync_ms=0 settled_ms=0
+panel_picture_again sync_ms=0 settled_ms=0
+apply_once sync_ms=0 settled_ms=0
+apply_40x sync_ms=0 settled_ms=0
+knob_drag_40 sync_ms=0 settled_ms=0
+knob_drag_40 applies=1 property_sets=7 steps=40
+done=1

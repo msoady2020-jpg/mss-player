@@ -1,0 +1,1 @@
+  Stream #0:0 (png) -> psnr   Stream #1:0 (png) -> psnr   psnr:default -> Stream #0:0 (wrapped_avframe) [Parsed_psnr_0 @ 000002211a1e4100] PSNR r:46.219164 g:50.395887 b:32.565042 average:37.084879 min:37.084879 max:37.084879

@@ -1,0 +1,18 @@
+started=1
+opened=1
+alive_next_turn=1
+alive_150ms=1
+alive_400ms=1
+alive_after_open=1
+alive_after_sidecar=1
+windowed window=1028x749 host=1028x711 picture=1028x578 fit=contain cues=1 mpv_subs=no zoom=0.000000 fullscreen=0
+capture fullscreen-windowed.png=1
+entered fullscreen=1
+fullscreen window=1024x768 host=1024x768 picture=1024x576 fit=contain cues=1 mpv_subs=no zoom=0.000000 fullscreen=1
+capture fullscreen-on.png=1
+fullscreen-clean window=1024x768 host=1024x768 picture=1024x576 fit=contain cues=1 mpv_subs=no zoom=0.000000 fullscreen=1
+capture fullscreen-clean.png=1
+exited=1
+exited window=1028x749 host=1028x749 picture=1028x578 fit=contain cues=1 mpv_subs=no zoom=0.000000 fullscreen=0
+capture fullscreen-exit.png=1
+done=1

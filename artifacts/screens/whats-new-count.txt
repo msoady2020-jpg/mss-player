@@ -1,0 +1,1 @@
+whats-new shown before relaunch: 1, after two more launches of the same build: 1

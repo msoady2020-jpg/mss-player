@@ -1,0 +1,5 @@
+shortcut-exe=D:/a/mss-player/mss-player/dist/portable/mss-player.exe
+shortcut-path=C:\Users\runneradmin\Desktop\MSS Player.lnk
+shortcut-created=1
+shortcut-exists=1
+shortcut-error=

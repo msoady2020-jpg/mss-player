@@ -1,0 +1,8 @@
+sha256 package  3a31a42692a7bd38aab2c8d233d3200c41df4bb550fefe260fe5a57407b7010d  MSS-Player-2.4.1-portable.zip (120818107 bytes)
+sha256 part     c62f14c63ebccc0758ac6f1344f9e0f1735c97eb3408a2516601de801d4cb4be  MSS-Player-2.4.1-portable.zip.part00 (19922944 bytes)
+sha256 part     196cd855886511e6d16e206bfe7fbdad5636668bfcaad6622b2c82dac51522c6  MSS-Player-2.4.1-portable.zip.part01 (19922944 bytes)
+sha256 part     8ecd1df1cc3d88ab8e23f87d796489c574cc2cb851c9a6694d3a3e5142417f35  MSS-Player-2.4.1-portable.zip.part02 (19922944 bytes)
+sha256 part     388376ddd32fd38e639eed5f931708667b16203cf9897cf9b7ec19c704cc1bb6  MSS-Player-2.4.1-portable.zip.part03 (19922944 bytes)
+sha256 part     0949f2308049fc863bb719b957ddba8cbfb4d0d6eb20780d0e5442f1385f6669  MSS-Player-2.4.1-portable.zip.part04 (19922944 bytes)
+sha256 part     64d11e389b053feda4e43840824e2e99f87b3c5d1528fb026407ec45daaaa1d6  MSS-Player-2.4.1-portable.zip.part05 (19922944 bytes)
+sha256 part     e4eab4c0d7cb1836de1fcecadbd6042b1995c8425b9a39326adbbfafe80791af  MSS-Player-2.4.1-portable.zip.part06 (1280443 bytes)

@@ -1,0 +1,2 @@
+# written by PlayerPage::startCompare - the verdict and the frame index of each half
+status=ok position=5.040 mode=anime with_chain=126 without_chain=126

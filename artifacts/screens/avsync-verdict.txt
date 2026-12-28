@@ -1,0 +1,1 @@
+avsync NOT READABLE from this player build - no drift number, and no claim either way

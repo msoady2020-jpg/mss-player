@@ -1,0 +1,12 @@
+started=1
+cli_paths=7
+alive=1
+error_shown=1
+error_text=not-really-a-video.mp4 unrecognized file format
+capture bad-file.png=1
+opening_good=1
+after_good_error_shown=0
+after_good_playing=1
+after_good_waited_ms=500
+capture bad-file-recovered.png=1
+done=1
