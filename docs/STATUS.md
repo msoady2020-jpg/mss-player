@@ -2,7 +2,7 @@
 
 This file is the honest ledger. One row per feature, its state in the program, where the code is, and whether a CI run proves it. It replaces the older "code only" label, because "code only" hid the difference between a feature a person can reach, one that needs a key, one that exists only in the engine, and one that is not there.
 
-Last updated: 2026-12-28, against `e359453`.
+Last updated: 2026-12-29, against `5bd00e2`.
 
 ## The five states
 
@@ -180,6 +180,25 @@ bindings remain for anyone who wants them; they are no longer the only way in.
   at, so a two-line message arrived in a one-line card and lost its second line -
   which is what the bad-file message looked like in the first capture. Cards are
   measured at the width they are drawn at.
+- The upscaler could do nothing and say nothing, four ways over. It was applied
+  during the pass that opens the file, where there is no snapshot yet - so the
+  size gate compared against zero and could never run, and on a 720p file the
+  synchronous mpv reconfigure froze the player (CI hung two frames in). The
+  control said "Anime" whatever the truth was. mpv reads a shader list back even
+  when the driver will not compile it, so "accepted and dead" looked like
+  "running". And a machine without a hardware decoder was told "PLAYBACK FAILED"
+  over a film that was playing, because the software-decode fallback was reported
+  as an error. All four are fixed and proved by `--enhance-state-proof`:
+  `wide_picture=1280x720 host=1028` gives `wide_running=0` and
+  `wide_label=Enhance: Anime (not running)`, then `small_picture=640 host=1028`
+  gives `small_running=1` with the chain back on its own. What CI cannot answer is
+  whether his graphics driver compiles the chain at all; the log now records
+  which of the three states each file landed in.
+- Switching files made mpv end the old one with "video output initialization
+  failed" while the new one was being set up, and the panel stayed up over the new
+  episode. An error about a file that is no longer on screen is now only logged,
+  and a panel the picture disproves - playing, position moving - comes down by
+  itself.
 - The interface did work nobody asked for, twenty to fifty times a second: the
   play button re-rendered its icon from SVG on every snapshot, ten labels were
   set to the text they already had, the subtitle overlay (the widest widget on
