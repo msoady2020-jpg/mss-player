@@ -2,7 +2,7 @@
 
 This file is the honest ledger. One row per feature, its state in the program, where the code is, and whether a CI run proves it. It replaces the older "code only" label, because "code only" hid the difference between a feature a person can reach, one that needs a key, one that exists only in the engine, and one that is not there.
 
-Last updated: 2026-12-27, against `ae655f6`.
+Last updated: 2026-12-28, against `d8ae0e8`.
 
 ## The five states
 
@@ -32,16 +32,16 @@ Two environments matter:
 | A-B loop | tap (seek row, shows A / A-B / off) + key | `PlayerPage::toggleAbLoop`; `SeekBar::setLoopRange` | controls proof: state 1, then 2, then 0 across three taps |
 | Chapters, marks and skip | tap (chevrons at the ends of the seek row, and the marks on the bar) + key (PgUp/PgDn) | `SeekBar::setChapters`; `PlayerPage::skipChapter` | controls proof: one chapter forward (to 30.000 s) and one back, against a file built with four chapters |
 | Jump ladder | tap (four chips in the seek row: -5m, -1m, +1m, +5m) + keys | `PlayerPage::jumpBy`; `MainWindow::installShortcuts` | controls proof: +60.000 s and -60.000 s inside a two-minute file |
-| Theatre, mini, fullscreen, always on top | tap + key | `PlayerPage::setCinema`; `MainWindow::toggleMiniPlayer`, `toggleFullscreen`, `applyAlwaysOnTop` | fullscreen fill is in the enhancement step |
+| Theatre, mini, fullscreen, always on top | tap + key | `PlayerPage::setCinema`, `setFillScreen`; `MainWindow::toggleMiniPlayer`, `toggleFullscreen`, `applyAlwaysOnTop` | fullscreen proof: the whole frame, letterboxed at 1.00x, with the subtitle inside the picture - windowed 1028x578 in 1028x711, fullscreen 1024x576 in 1024x768, and the step reads the pixels: the top band of the capture must be black. It was broken twice over: the fit was Cover (mpv panscan, which crops), and the zoom was sent to mpv as a power of two, so "1.00x" asked for 2x |
 | Sleep timer: stop playback, sleep or shut down | tap | `PlayerPage::startSleepTimer`; `media::SleepTimer` | none |
 | Seek bar thumbnails | tap (passive) | `media::Thumbnailer`; `SeekBar` | none |
-| Enhancement modes: Off / Light / Anime / Live | tap (bar button and Settings) + key `E` | `PlayerPage::cycleEnhancement`, `materializeShaders`, `applyShaders` | swap proof; settings captures in both languages |
+| Enhancement modes: Off / Light / Anime / Live | tap (four named buttons at the top of the picture panel, the cycling bar button, and Settings) + key `E` | `PlayerPage::setEnhancementMode`, `cycleEnhancement`, `updateQualityRow`, `materializeShaders`, `applyShaders` | swap proof; settings captures in both languages. The cycling button's label used to be squeezed to "hance: O" in a narrow window, which is why the modes looked absent; the four names are now on the picture, and the label cannot be clipped |
 | Ten-second countdown before the swap | tap (automatic once a mode is chosen) | `PlayerPage::startEnhancementCountdown` | `swap-countdown.png` |
 | Self-check and revert when a mode is too slow | automatic | `PlayerPage::startEnhancementSelfCheck` | none: the software renderer keeps up with every mode, so the revert never fires there |
 | Upscale gate: no chain when the picture is not wider than the file | automatic | `PlayerPage::applyShaders` gate branch | swap proof, which from `f492b84` sets Off first and shrinks the window; runs before that fix proved nothing |
 | Automatic picture decision (sharpen, deband, denoise by machine budget) | automatic | `media::decidePicture`, `budgetFor`; `PlayerPage::refreshAutoPicture` | none |
-| Manual picture knobs: sharpen, denoise, deband, brightness, contrast, saturation, gamma | tap (quick panel, `Q`) | `PlayerPage::buildQuickPanel` | none |
-| Zoom by tapping + and - in the picture panel | tap | `PlayerPage::setZoom`, `nudgeZoom` | zoom proof: three taps take `zoom.txt` from 1.000000 to 1.300000, the readout on the bar reads 1.30x, and the capture shows the picture zoomed while the window and the bar stay put |
+| Manual picture knobs: sharpen, denoise, deband, brightness, contrast, saturation, gamma | tap (picture panel) | `PlayerPage::buildPicturePanel`, `applyPicture`; `MpvEngine::setPicture` | options proof counts what a 40-step drag costs: 40 applies, 280 mpv property writes (7 per step for a filter knob, 1 for an equaliser knob, against 16 for every step before the cache) |
+| Zoom by tapping + and - in the picture panel | tap | `PlayerPage::setZoom`, `nudgeZoom`; `MpvEngine::setFitMode` | zoom proof: three taps take `zoom.txt` from 1.000000 to 1.300000, the readout on the bar reads 1.30x, and the capture shows the picture zoomed while the window and the bar stay put. The factor is sent to mpv as log2(zoom), because mpv's `video-zoom` is a power of two: sending the factor straight through made every 1.00x a 2x zoom |
 | Pan the zoomed picture | tap (panel) + keys | `PlayerPage::panBy` | none |
 | Fit / fill / stretch / original | tap (panel) | `PlayerPage::cycleFit` | none |
 | Tone mapping choice for HDR | tap (Settings) | `Pages.cpp` tone combo; `MpvEngine::setPicture` (`tone-mapping`, `hdr-compute-peak`) | none: no HDR file is played in CI |
@@ -146,6 +146,29 @@ None of the controls a person reaches for while watching is key-only any more.
 Stop, frame stepping, the A-B loop, the jump ladder and the chapter steps all
 have a tap, and each one is proved by the controls proof tapping it. The key
 bindings remain for anyone who wants them; they are no longer the only way in.
+
+## What the last night fixed, and how each one is proved
+
+- Fullscreen letterboxes the whole frame at 1.00x and the subtitle sits on the
+  picture, once. Two faults: the fit was Cover (mpv's panscan crops to fill), and
+  the zoom was sent as a factor where mpv expects log2, so "1.00x" was 2x. Proved
+  by `--fullscreen-proof`, which also reads the pixels: the top band of the
+  capture has to be black, and the record has to show mpv's own subtitles off.
+- mpv was drawing every subtitle a second time on top of the player's, in its own
+  style. mpv's are off; a screenshot that asks for subtitles turns them on for
+  the length of the capture.
+- A video with a .srt of the same name beside it hung the app. The subtitle was
+  added from the snapshot handler, on the turn where the video output is being
+  configured on that same thread, with synchronous mpv calls. It is now added
+  400 ms after the picture starts, through mpv_command_async, and the visibility
+  switch is asynchronous too. Proved by the fullscreen proof opening a clip that
+  carries a real sidecar: `alive_after_open=1`, `alive_after_sidecar=1`, cues on
+  screen in the window, in fullscreen and after coming back.
+- Every mouse move over the picture wrote a line to the log file - open, write,
+  close, on the drawing thread. Gone.
+- A slider drag re-sent all sixteen picture properties, filter chain included,
+  once per pixel moved. Only what changed goes to mpv now, and the chain only
+  when the set of filters changes.
 
 ## Limits of the evidence
 
