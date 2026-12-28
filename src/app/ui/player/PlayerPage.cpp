@@ -1606,6 +1606,8 @@ void PlayerPage::applyPicture() {
     applyPictureNow();
 }
 
+int PlayerPage::picturePropertySets() const { return app_.engine().picturePropertySetCount(); }
+
 void PlayerPage::applyPictureNow() {
     ++pictureApplies_;
     PictureSettings picture;

@@ -118,7 +118,7 @@ public:
     // (one apply per slider step) against the new one (one per drag).
     void pictureApplyForProof() { applyPictureNow(); }
     // What the picture has cost mpv in property writes so far.
-    [[nodiscard]] int picturePropertySets() const { return app_.engine().picturePropertySetCount(); }
+    [[nodiscard]] int picturePropertySets() const;
     // The rectangle the picture actually occupies inside the video host: the whole
     // host when the fit crops or stretches, the letterboxed frame when it fits
     // inside. Subtitles are placed in this rectangle, not in the host, so they sit
