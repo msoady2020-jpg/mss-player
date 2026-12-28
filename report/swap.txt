@@ -1,0 +1,7 @@
+playing at 1.440000 mode off
+before 1 position 0.280000 glsl-shaders ''
+pressing the enhancement button at 0.280000
+countdown 1 visible 1 position 2.040000
+after 1 position 12.520000 mode off glsl-shaders ''
+window shrunk below the source width
+gated 1 glsl-shaders ''

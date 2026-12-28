@@ -1,0 +1,15 @@
+{
+  "passed": true,
+  "file": "C:\\Users\\RUNNER~1\\AppData\\Local\\Temp\\mss-media\\sample.mp4",
+  "durationSec": 5.00,
+  "firstPosition": 0.50,
+  "lastPosition": 5.00,
+  "positionAdvanced": true,
+  "samples": 22,
+  "subtitlesVisible": true,
+  "volumeAt150": 1.50,
+  "volumeBackTo100": 1.00,
+  "settingsPageVisited": true,
+  "playbackState": 5,
+  "hwdecActive": "no"
+}

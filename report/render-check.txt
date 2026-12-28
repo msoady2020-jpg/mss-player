@@ -1,0 +1,4 @@
+RENDER gl 3.0 Mesa 11.2.2
+RENDER render-context-ready
+RENDER frames=1 lit=230400/230400
+RENDER result=picture

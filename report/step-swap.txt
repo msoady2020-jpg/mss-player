@@ -1,0 +1,37 @@
+**********************
+PowerShell transcript start
+Start time: 20261228191558
+Username: runnervm8z2it\runneradmin
+RunAs User: runnervm8z2it\runneradmin
+Configuration Name: 
+Machine: runnervm8z2it (Microsoft Windows NT 10.0.26100.0)
+Host Application: C:\Program Files\PowerShell\7\pwsh.dll -command . 'D:\a\_temp\6fc8374b-31bd-4249-ab48-4a0976c211b5.ps1'
+Process ID: 6252
+PSVersion: 7.6.11
+PSEdition: Core
+GitCommitId: 7.6.11
+OS: Microsoft Windows 10.0.26100
+Platform: Win32NT
+PSCompatibleVersions: 1.0, 2.0, 3.0, 4.0, 5.0, 5.1, 6.0, 7.0
+PSRemotingProtocolVersion: 2.4
+SerializationVersion: 1.1.0.1
+WSManStackVersion: 3.0
+**********************
+
+
+swap sample: 427771 bytes
+saved swap-before.png (598332 bytes)
+saved swap-countdown.png (572067 bytes)
+saved swap-after.png (588881 bytes)
+saved swap-gated.png (559594 bytes)
+saved swap.txt (276 bytes)
+2026-12-28 19:14 [INFO] picture: glsl-shaders requested '' applied ''
+2026-12-28 19:14 [INFO] picture: glsl-shaders requested '' applied ''
+2026-12-28 19:14 [INFO] picture: glsl-shaders requested '' applied ''
+2026-12-28 19:14 [INFO] picture: glsl-shaders requested '' applied ''
+2026-12-28 19:16 [INFO] picture: glsl-shaders requested '' applied ''
+swap PSNR   Stream #0:0 (png) -> psnr   Stream #1:0 (png) -> psnr   psnr:default -> Stream #0:0 (wrapped_avframe) [Parsed_psnr_0 @ 0000022e05780940] PSNR r:24.927218 g:26.486330 b:28.033338 average:26.299021 min:26.299021 max:26.299021
+**********************
+PowerShell transcript end
+End time: 20261228191627
+**********************
