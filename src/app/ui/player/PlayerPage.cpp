@@ -3438,6 +3438,16 @@ void PlayerPage::applySnapshot(const PlayerSnapshot& snapshot) {
             loadSidecarSubtitles(media);
         });
     }
+    // An error the picture itself disproves. mpv reports "video output
+    // initialization failed" while it is tearing down one video output and making
+    // the next, then plays the file anyway - and the panel stayed up over a
+    // working episode. If the file on screen is playing and the picture is
+    // moving, the panel is wrong and comes down.
+    if (errorOverlay_ && errorOverlay_->isVisible() && !currentPath_.isEmpty() &&
+        snapshot.state == PlaybackState::Playing && snapshot.positionSec > 0.0) {
+        errorOverlay_->hide();
+        mss::diag::note("error panel cleared, the picture is playing: " + currentPath_.toStdString());
+    }
     if (snapshot.state == PlaybackState::Ended) hudTimer_->stop();
 }
 
