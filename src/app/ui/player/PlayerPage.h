@@ -195,6 +195,9 @@ public:
     bool shaderCleared_ = false;
     bool shaderGated_ = false;
 
+    // The chain is waiting for the picture before it is applied; see applyShaders.
+    bool shaderApplyPending_ = false;
+
     // Empty when the chain is running; otherwise why it is not. Shown on screen.
     std::string shaderNotRunning_;
     int shaderGateOutput_ = 0;

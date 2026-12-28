@@ -1753,6 +1753,25 @@ void PlayerPage::applyShaders(const std::string& modeOverride) {
         shaderNotRunning_.clear();
         return;
     }
+    // Never apply the chain from the pass that opens the file. Two things go
+    // wrong there: mpv reconfigures the video output for a new shader list and
+    // waits for the thread that asked - the thread drawing the picture, which is
+    // what hung the player on a 720p file in CI - and there is no snapshot yet,
+    // so the source size below is zero and the size gate cannot work at all.
+    // Four hundred milliseconds later the picture is up and both are right.
+    if (currentPath_.isEmpty()) return;
+    if (snapshot_.width <= 0 || snapshot_.state == PlaybackState::Idle) {
+        if (!shaderApplyPending_) {
+            shaderApplyPending_ = true;
+            const std::string later = mode;
+            QTimer::singleShot(400, this, [this, later] {
+                shaderApplyPending_ = false;
+                applyShaders(later);
+            });
+        }
+        return;
+    }
+
     // Only upscale when the picture is actually drawn bigger than the file. At the
     // same size the chain invents pixels that are then thrown away: it costs
     // frames and adds artefacts, which is the opposite of what it is for.
