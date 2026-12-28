@@ -66,6 +66,16 @@ public:
     // "a file it cannot play explains itself" needs to read both.
     QString errorText() const;
     bool errorVisible() const;
+    // What the enhancement control says, and whether the chain is actually
+    // running: the proof for "it says so when it is not running" reads both.
+    QString enhancementStateForProof() const;
+    bool shaderRunningForProof() const;
+    // Applies a mode without the ten-second countdown, for a proof.
+    void setEnhancementModeForProof(const std::string& mode) {
+        app_.settings().shaderMode = mode;
+        updateEnhancementButton();
+        applyShaders(mode);
+    }
     void togglePlayPause();
     void seekBy(double deltaSeconds);
     void seekTo(double seconds);
@@ -183,6 +193,11 @@ public:
     bool shaderActive_ = false;
     bool shaderCleared_ = false;
     bool shaderGated_ = false;
+
+    // Empty when the chain is running; otherwise why it is not. Shown on screen.
+    std::string shaderNotRunning_;
+    int shaderGateOutput_ = 0;
+    int shaderGateSource_ = 0;
     QTimer* shaderFpsTimer_ = nullptr;
     QTimer* shaderWatch_ = nullptr;
     // The mode the setting had when we last looked, so a change made on the

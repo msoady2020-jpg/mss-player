@@ -178,6 +178,9 @@ int main(int argc, char** argv) {
     QCommandLineOption zoomProof(QStringLiteral("zoom-proof"),
                                   QStringLiteral("Tap the zoom buttons on the picture and capture before and after"),
                                   QStringLiteral("dir"));
+    QCommandLineOption enhanceStateProof(QStringLiteral("enhance-state-proof"),
+                                         QStringLiteral("Prove the enhancement control says when the chain is not running"),
+                                         QStringLiteral("dir"));
     QCommandLineOption badFileProof(QStringLiteral("bad-file-proof"),
                                     QStringLiteral("Open a file the player cannot read and record what it says, then exit"),
                                     QStringLiteral("dir"));
@@ -239,6 +242,7 @@ int main(int argc, char** argv) {
     parser.addOption(enhanceFpsProof);
     parser.addOption(compareProof);
     parser.addOption(zoomProof);
+    parser.addOption(enhanceStateProof);
     parser.addOption(badFileProof);
     parser.addOption(uiLatencyProof);
     parser.addOption(optionsProof);
@@ -416,6 +420,11 @@ int main(int argc, char** argv) {
     if (parser.isSet(zoomProof)) {
         window.runZoomProof(parser.value(zoomProof), parser.value(captureVideo));
         QTimer::singleShot(40000, &app, [&app] { app.exit(2); });
+    }
+
+    if (parser.isSet(enhanceStateProof)) {
+        window.runEnhanceStateProof(parser.value(enhanceStateProof), parser.value(captureVideo));
+        QTimer::singleShot(30000, &app, [&app] { app.exit(2); });
     }
 
     if (parser.isSet(badFileProof)) {

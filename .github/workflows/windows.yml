@@ -746,6 +746,33 @@ jobs:
           Write-Host "zoom reached $final by tapping, and the picture changed"
           exit 0
 
+      - name: Prove the enhancement says when it is not running
+        continue-on-error: false
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = "Continue"
+          $dist = (Resolve-Path "dist/portable").Path
+          $exe = Join-Path $dist "mss-player.exe"
+          $shots = Join-Path $PWD "shots"
+          $clip = Join-Path $shots "swap-360p.mp4"
+          $proof = Join-Path $shots "enhance-state"
+          New-Item -ItemType Directory -Force -Path $proof | Out-Null
+          $env:QT_OPENGL = "software"
+          $args = '--enhance-state-proof "{0}" --capture-video "{1}" --software-gl' -f $proof, $clip
+          $proc = Start-Process -FilePath $exe -ArgumentList $args -WorkingDirectory $dist -PassThru
+          if (-not $proc.WaitForExit(45000)) { Stop-Process -Id $proc.Id -Force -ErrorAction SilentlyContinue }
+          Remove-Item env:QT_OPENGL -ErrorAction SilentlyContinue
+          $record = Join-Path $proof "enhance-state.txt"
+          if (-not (Test-Path $record)) { throw "enhance-state.txt was not written - the proof did not run" }
+          $log = Get-Content $record -Raw
+          Write-Host $log
+          Copy-Item (Join-Path $proof "*") "dist/screens/" -Force -ErrorAction SilentlyContinue
+          if ($log -notmatch "small_running=0") { throw "a window narrower than the file still claimed the chain was running: $log" }
+          if ($log -notmatch "small_label=[^\r\n]*not running") { throw "the control did not say it was not running in the narrow window: $log" }
+          if ($log -notmatch "big_running=1") { throw "the chain did not come back when the window got bigger: $log" }
+          if ($log -notmatch "done=1") { throw "the enhancement-state proof did not finish: $log" }
+          exit 0
+
       - name: Prove a file it cannot play explains itself
         continue-on-error: false
         shell: pwsh

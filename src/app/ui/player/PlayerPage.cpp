@@ -1750,6 +1750,7 @@ void PlayerPage::applyShaders(const std::string& modeOverride) {
         shaderActive_ = false;
         shaderActiveMode_.clear();
         shaderCleared_ = true;
+        shaderNotRunning_.clear();
         return;
     }
     // Only upscale when the picture is actually drawn bigger than the file. At the
@@ -1765,8 +1766,18 @@ void PlayerPage::applyShaders(const std::string& modeOverride) {
             shaderActiveMode_.clear();
             shaderCleared_ = true;
             shaderGated_ = true;
+            shaderGateOutput_ = outputWidth;
+            shaderGateSource_ = sourceWidth;
+            shaderNotRunning_ = "gated";
             mss::diag::note("shaders: held off, output " + std::to_string(outputWidth) +
                             " is not bigger than source " + std::to_string(sourceWidth));
+            // The log is not where he looks. A mode that says "Anime" while the
+            // chain is not running is a claim he cannot check, and the honest
+            // reason is a sentence he can act on: make the window bigger.
+            emit toastRequested(app_.text("animeShaders"),
+                                app_.text("enhanceGated").arg(outputWidth).arg(sourceWidth), true);
+            updateEnhancementButton();
+            updateQualityRow();
         }
         return;
     }
@@ -1774,7 +1785,10 @@ void PlayerPage::applyShaders(const std::string& modeOverride) {
     const QStringList paths = materializeShaders(mode);
     if (paths.isEmpty()) {
         shaderActive_ = false;
+        shaderNotRunning_ = "files";
         emit toastRequested(app_.text("animeShaders"), app_.text("animeShadersFailed"), true);
+        updateEnhancementButton();
+        updateQualityRow();
         return;
     }
     const QString joined = paths.join(';');
@@ -1794,10 +1808,18 @@ void PlayerPage::applyShaders(const std::string& modeOverride) {
         // The switch has to say what it did: a shader list mpv refused looks
         // exactly like a shader that is running and doing nothing.
         mss::diag::note("shaders: refused, applied '" + applied + "'");
+        shaderNotRunning_ = "refused";
         emit toastRequested(app_.text("animeShaders"), app_.text("animeShadersRefused"), true);
+        updateEnhancementButton();
+        updateQualityRow();
         return;
     }
     mss::diag::note("shaders: active, applied '" + applied + "'");
+    if (!shaderNotRunning_.empty()) {
+        shaderNotRunning_.clear();
+        updateEnhancementButton();
+        updateQualityRow();
+    }
     shaderCleared_ = false;
     startShaderFpsWatch();
     // What the swap cost, in frames the player itself counted. His machine is the
@@ -1868,8 +1890,29 @@ bool PlayerPage::enhancementCountdownVisible() const {
 void PlayerPage::updateEnhancementButton() {
     if (!enhanceButton_) return;
     const std::string mode = app_.settings().shaderMode;
-    enhanceButton_->setText(QStringLiteral("%1: %2").arg(app_.text("enhanceShort"), enhancementModeLabel(mode)));
-    enhanceButton_->setToolTip(QStringLiteral("%1 — %2").arg(app_.text("shaderMode"), enhancementModeLabel(mode)));
+    // The button carries the setting, so it has to carry the truth about it as
+    // well: a chain that is held off or refused reads as the mode he picked and
+    // looks like a feature that does nothing.
+    QString label = QStringLiteral("%1: %2").arg(app_.text("enhanceShort"), enhancementModeLabel(mode));
+    QString reason;
+    if (!shaderNotRunning_.empty() && mode != "off") {
+        label += QStringLiteral(" (%1)").arg(app_.text("enhanceNotRunning"));
+        if (shaderNotRunning_ == "gated") {
+            reason = app_.text("enhanceGated").arg(shaderGateOutput_).arg(shaderGateSource_);
+        } else if (shaderNotRunning_ == "refused") {
+            reason = app_.text("enhanceRefused");
+        } else {
+            reason = app_.text("animeShadersFailed");
+        }
+    }
+    enhanceButton_->setText(label);
+    const bool warned = !reason.isEmpty();
+    enhanceButton_->setStyleSheet(warned ? QStringLiteral("QPushButton { color: %1; }")
+                                               .arg(Theme::hex(Theme::instance().colors().danger))
+                                         : QString());
+    enhanceButton_->setToolTip(reason.isEmpty()
+                                   ? QStringLiteral("%1 — %2").arg(app_.text("shaderMode"), enhancementModeLabel(mode))
+                                   : reason);
     // Never squeezed to a fragment of itself: a label that reads "hance: O" tells
     // nobody which mode is on.
     enhanceButton_->setMinimumWidth(enhanceButton_->sizeHint().width());
@@ -1910,7 +1953,9 @@ void PlayerPage::updateQualityRow() {
     };
     for (const Pair& pair : {Pair{"off", "modeOff"}, Pair{"light", "modeLight"}, Pair{"anime", "modeAnime"},
                              Pair{"live", "modeLive"}}) {
-        const bool active = app_.settings().shaderMode == pair.mode;
+        const bool picked = app_.settings().shaderMode == pair.mode;
+        const bool running = picked && shaderNotRunning_.empty();
+        const bool active = picked;
         for (QAbstractButton* button : modeButtons_) {
             if (button->objectName() != QString::fromLatin1(pair.object)) continue;
             button->setStyleSheet(
@@ -1918,7 +1963,7 @@ void PlayerPage::updateQualityRow() {
                                " padding: 2px 8px; }")
                     .arg(active ? Theme::hex(colors.amber) : QStringLiteral("rgba(0,0,0,0.35)"),
                          Theme::hex(active ? colors.ink : colors.mut),
-                         Theme::hex(active ? colors.amber : colors.mut2)));
+                         Theme::hex(active ? (running ? colors.amber : colors.danger) : colors.mut2)));
         }
     }
 }
@@ -3186,6 +3231,14 @@ void PlayerPage::loadSidecarSubtitles(const QString& mediaPath) {
     std::string error;
     app_.engine().addSubtitleFile(chosen, {}, trackId, error);
     emit toastRequested(app_.text("subFound"), QFileInfo(QString::fromStdString(chosen)).fileName(), false);
+}
+
+QString PlayerPage::enhancementStateForProof() const {
+    return enhanceButton_ ? enhanceButton_->text() : QString();
+}
+
+bool PlayerPage::shaderRunningForProof() const {
+    return shaderActive_ && shaderNotRunning_.empty();
 }
 
 QString PlayerPage::errorText() const {

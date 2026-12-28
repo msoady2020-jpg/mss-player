@@ -1412,6 +1412,66 @@ void MainWindow::runBadFileProof(const QString& dir, const QString& goodClip) {
     }
 }
 
+// The enhancement control has to carry the truth, not the setting. Two states, in
+// one run: a window too small for the chain to have any work to do, and the same
+// window made big enough. In the first the control must say it is not running,
+// and in the second it must come back to life on its own.
+void MainWindow::runEnhanceStateProof(const QString& dir, const QString& videoPath) {
+    QDir().mkpath(dir);
+    const auto note = [dir](const std::string& line) {
+        mss::diag::note("enhance-state-proof: " + line);
+        QFile file(dir + "/enhance-state.txt");
+        if (file.open(QIODevice::Append | QIODevice::Text)) {
+            file.write(QString::fromStdString(line + "\n").toUtf8());
+            file.close();
+        }
+    };
+    const auto capture = [this, dir](const char* name) {
+        return grab().save(dir + "/" + QString::fromLatin1(name));
+    };
+    note("started=1");
+    if (videoPath.isEmpty()) {
+        note("failed reason=no_video");
+        QCoreApplication::exit(2);
+        return;
+    }
+    // Narrower than the file, so upscaling has nothing to do.
+    resize(600, 420);
+    openPath(videoPath);
+    note("opened=1");
+
+    QTimer::singleShot(3000, this, [this, note] {
+        if (!player_) return;
+        player_->setEnhancementModeForProof("anime");
+        note("small_applied=1");
+    });
+    QTimer::singleShot(4300, this, [this, note, capture] {
+        if (!player_) return;
+        note("small_window=" + std::to_string(width()));
+        note(std::string("small_running=") + std::to_string(player_->shaderRunningForProof() ? 1 : 0));
+        note("small_label=" + player_->enhancementStateForProof().toStdString());
+        note(std::string("capture enhance-state-gated.png=") + std::to_string(capture("enhance-state-gated.png") ? 1 : 0));
+    });
+    QTimer::singleShot(4600, this, [this, note] {
+        resize(1000, 740);
+        note("resized=1");
+    });
+    QTimer::singleShot(6500, this, [this, note] {
+        if (!player_) return;
+        player_->setEnhancementModeForProof("anime");
+        note("big_applied=1");
+    });
+    QTimer::singleShot(8200, this, [this, note, capture] {
+        if (!player_) return;
+        note("big_window=" + std::to_string(width()));
+        note(std::string("big_running=") + std::to_string(player_->shaderRunningForProof() ? 1 : 0));
+        note("big_label=" + player_->enhancementStateForProof().toStdString());
+        note(std::string("capture enhance-state-running.png=") + std::to_string(capture("enhance-state-running.png") ? 1 : 0));
+        note("done=1");
+        QCoreApplication::exit(0);
+    });
+}
+
 // What each mode costs, measured on one clip in one run. The number that matters
 // is the one from his machine, but a number from any machine beats an opinion, and
 // this one also proves the modes are actually reaching the video output.
