@@ -183,7 +183,9 @@ void EngineBridge::onTracksChanged(const std::vector<TrackInfo>&) {
 void EngineBridge::onError(const EngineError& error) {
     const QString message = QString::fromStdString(error.message);
     const bool fatal = error.fatal;
-    QMetaObject::invokeMethod(this, [this, message, fatal] { emit engineError(message, fatal); }, Qt::QueuedConnection);
+    const bool notice = error.notice;
+    QMetaObject::invokeMethod(this, [this, message, fatal, notice] { emit engineError(message, fatal, notice); },
+                               Qt::QueuedConnection);
 }
 
 void EngineBridge::onEnded(EndReason reason) {
@@ -260,7 +262,17 @@ PlayerPage::PlayerPage(app::Application& app, QWidget* parent) : QWidget(parent)
 
     connect(bridge_, &EngineBridge::snapshotReady, this, &PlayerPage::applySnapshot);
     connect(bridge_, &EngineBridge::tracksChanged, this, &PlayerPage::refreshTracks);
-    connect(bridge_, &EngineBridge::engineError, this, [this](const QString& message, bool fatal) {
+    connect(bridge_, &EngineBridge::engineError, this, [this](const QString& message, bool fatal, bool notice) {
+        if (notice) {
+            // Told, not failed: the picture is playing. A red panel over a working
+            // film is how "hardware decoding unavailable" used to arrive. Once per
+            // session, not once per file: the header already says "software (CPU)".
+            if (!decodeNoticeShown_) {
+                decodeNoticeShown_ = true;
+                emit toastRequested(QString(), message, false);
+            }
+            return;
+        }
         // "Loading failed." on its own says nothing a person can act on. The file
         // that failed goes first, then mpv's sentence, so a first attempt at a
         // file the player cannot read explains itself instead of looking like a

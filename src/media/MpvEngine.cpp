@@ -494,6 +494,7 @@ struct MpvEngine::Impl {
             error.message = "Hardware decoding unavailable - playing with software decoding";
             error.detail = text;
             error.fatal = false;
+            error.notice = true;
             if (observer) observer->onError(error);
         }
     }

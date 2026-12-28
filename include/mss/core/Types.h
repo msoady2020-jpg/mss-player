@@ -117,6 +117,11 @@ struct EngineError {
     std::string message;
     std::string detail;
     bool fatal = false;
+    // Something the viewer should be told, not something that went wrong: the
+    // picture is fine. "Playing with software decoding" is the one that matters -
+    // shown as a failure it puts a red PLAYBACK FAILED panel over a working film,
+    // which is what every machine without a hardware decoder used to get.
+    bool notice = false;
 };
 
 struct EngineConfig {

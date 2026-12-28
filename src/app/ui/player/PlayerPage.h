@@ -51,7 +51,7 @@ public:
 signals:
     void snapshotReady(PlayerSnapshot snapshot);
     void tracksChanged();
-    void engineError(QString message, bool fatal);
+    void engineError(QString message, bool fatal, bool notice);
     void playbackEnded(int reason);
 };
 
@@ -396,6 +396,9 @@ private:
     bool compact_ = false;
     // Which picture the play button is showing, so a snapshot does not redraw it.
     int playIconState_ = -1;
+
+    // The software-decoding notice is a once-per-session line, not a per-file one.
+    bool decodeNoticeShown_ = false;
 
     QTimer* pictureCoalesce_ = nullptr;
     bool hudVisible_ = true;
