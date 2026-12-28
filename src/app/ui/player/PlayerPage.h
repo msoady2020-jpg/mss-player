@@ -51,7 +51,7 @@ public:
 signals:
     void snapshotReady(PlayerSnapshot snapshot);
     void tracksChanged();
-    void engineError(QString message, bool fatal, bool notice);
+    void engineError(QString message, bool fatal, bool notice, QString path);
     void playbackEnded(int reason);
 };
 

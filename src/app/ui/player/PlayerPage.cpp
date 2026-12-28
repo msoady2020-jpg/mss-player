@@ -184,7 +184,9 @@ void EngineBridge::onError(const EngineError& error) {
     const QString message = QString::fromStdString(error.message);
     const bool fatal = error.fatal;
     const bool notice = error.notice;
-    QMetaObject::invokeMethod(this, [this, message, fatal, notice] { emit engineError(message, fatal, notice); },
+    const QString path = QString::fromStdString(error.detail);
+    QMetaObject::invokeMethod(this,
+                               [this, message, fatal, notice, path] { emit engineError(message, fatal, notice, path); },
                                Qt::QueuedConnection);
 }
 
@@ -262,7 +264,15 @@ PlayerPage::PlayerPage(app::Application& app, QWidget* parent) : QWidget(parent)
 
     connect(bridge_, &EngineBridge::snapshotReady, this, &PlayerPage::applySnapshot);
     connect(bridge_, &EngineBridge::tracksChanged, this, &PlayerPage::refreshTracks);
-    connect(bridge_, &EngineBridge::engineError, this, [this](const QString& message, bool fatal, bool notice) {
+    connect(bridge_, &EngineBridge::engineError, this,
+            [this](const QString& message, bool fatal, bool notice, const QString& path) {
+        // An error about a file that is no longer the one on screen: mpv ends the
+        // old file with "video output initialization failed" while the new one is
+        // being set up, and that used to put PLAYBACK FAILED over the new episode.
+        if (!path.isEmpty() && !currentPath_.isEmpty() && path != currentPath_) {
+            mss::diag::note("error ignored, it is about " + path.toStdString() + ": " + message.toStdString());
+            return;
+        }
         if (notice) {
             // Told, not failed: the picture is playing. A red panel over a working
             // film is how "hardware decoding unavailable" used to arrive. Once per
