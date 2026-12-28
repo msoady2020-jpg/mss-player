@@ -371,6 +371,7 @@ private:
     bool compact_ = false;
     bool hudVisible_ = true;
     bool sidecarsLoaded_ = false;
+    bool sidecarLoadPending_ = false;
     bool loopAActive_ = false;
     bool subtitlesVisible_ = true;
     double loopA_ = 0.0;

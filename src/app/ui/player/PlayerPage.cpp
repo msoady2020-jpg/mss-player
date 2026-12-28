@@ -2521,6 +2521,7 @@ void PlayerPage::playPath(const QString& path, double startPosition) {
     if (titleLabel_) titleLabel_->setText(title_);
     errorOverlay_->hide();
     sidecarsLoaded_ = false;
+    sidecarLoadPending_ = false;
     loopAActive_ = false;
     loopA_ = 0.0;
     loopB_ = 0.0;
@@ -3214,16 +3215,20 @@ void PlayerPage::applySnapshot(const PlayerSnapshot& snapshot) {
         app_.recordProgress(currentMediaId_, snapshot.positionSec, snapshot.durationSec);
     }
 
-    if (!sidecarsLoaded_ && snapshot.state != PlaybackState::Idle && !currentPath_.isEmpty()) {
+    if (!sidecarsLoaded_ && !sidecarLoadPending_ && snapshot.state != PlaybackState::Idle &&
+        !currentPath_.isEmpty()) {
         // Not here. This runs inside the snapshot handler, on the turn the file
         // finished loading, and loading a subtitle from here hung the app: the
         // video is being configured on this thread at that moment, and anything
         // that touches mpv or repaints the window in the middle of it waits for a
         // thread that is waiting for this one. One turn later it is safe - the
         // same load from a timer has always worked.
-        sidecarsLoaded_ = true;
+        sidecarLoadPending_ = true;
         const QString media = currentPath_;
-        QTimer::singleShot(0, this, [this, media] { loadSidecarSubtitles(media); });
+        QTimer::singleShot(0, this, [this, media] {
+            sidecarLoadPending_ = false;
+            loadSidecarSubtitles(media);
+        });
     }
     if (snapshot.state == PlaybackState::Ended) hudTimer_->stop();
 }
