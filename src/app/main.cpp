@@ -178,6 +178,9 @@ int main(int argc, char** argv) {
     QCommandLineOption zoomProof(QStringLiteral("zoom-proof"),
                                   QStringLiteral("Tap the zoom buttons on the picture and capture before and after"),
                                   QStringLiteral("dir"));
+    QCommandLineOption uiLatencyProof(QStringLiteral("ui-latency-proof"),
+                                      QStringLiteral("Measure how long the interface thread stalls while a video plays, then exit"),
+                                      QStringLiteral("dir"));
     QCommandLineOption optionsProof(QStringLiteral("options-proof"),
                                     QStringLiteral("Time opening the settings page and the player panel, then exit"),
                                     QStringLiteral("dir"));
@@ -233,6 +236,7 @@ int main(int argc, char** argv) {
     parser.addOption(enhanceFpsProof);
     parser.addOption(compareProof);
     parser.addOption(zoomProof);
+    parser.addOption(uiLatencyProof);
     parser.addOption(optionsProof);
     parser.addOption(fullscreenProof);
     parser.addOption(controlsProof);
@@ -408,6 +412,11 @@ int main(int argc, char** argv) {
     if (parser.isSet(zoomProof)) {
         window.runZoomProof(parser.value(zoomProof), parser.value(captureVideo));
         QTimer::singleShot(40000, &app, [&app] { app.exit(2); });
+    }
+
+    if (parser.isSet(uiLatencyProof)) {
+        window.runUiLatencyProof(parser.value(uiLatencyProof), parser.value(captureVideo));
+        QTimer::singleShot(30000, &app, [&app] { app.exit(2); });
     }
 
     if (parser.isSet(optionsProof)) {

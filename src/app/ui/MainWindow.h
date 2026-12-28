@@ -64,6 +64,10 @@ public:
     // Time to open the options surface, first open against second: the number
     // that says whether the cost is a one-off build or work done on every open.
     void runOptionsProof(const QString& dir, const QString& videoPath);
+    // How long the interface thread is unavailable while a video plays: the delay
+    // between asking for a turn and getting one. This is the number behind "you
+    // click and it feels like the click did not register".
+    void runUiLatencyProof(const QString& dir, const QString& videoPath);
     void runAvsyncProof(const QString& dir, const QString& videoPath, int seconds, const QString& phase);
     void runStageCost(const QString& dir, const QString& videoPath, int seconds);
     void toggleFullscreen();

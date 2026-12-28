@@ -1270,6 +1270,84 @@ void MainWindow::runOptionsProof(const QString& dir, const QString& videoPath) {
     });
 }
 
+// The interface thread, measured. "You click and it feels like the click did not
+// register" is a queue: the click waits behind whatever the thread is doing. This
+// asks for an event-loop turn every 50 ms and records how long each one took to
+// arrive, so the worst stall and the typical one are numbers instead of a feeling.
+void MainWindow::runUiLatencyProof(const QString& dir, const QString& videoPath) {
+    QDir().mkpath(dir);
+    const auto note = [dir](const std::string& line) {
+        mss::diag::note("ui-latency-proof: " + line);
+        QFile file(dir + "/ui-latency.txt");
+        if (file.open(QIODevice::Append | QIODevice::Text)) {
+            file.write(QString::fromStdString(line + "\n").toUtf8());
+            file.close();
+        }
+    };
+    note("started=1");
+    if (videoPath.isEmpty()) {
+        note("failed reason=no_video");
+        QCoreApplication::exit(2);
+        return;
+    }
+    app_.settings().shaderMode = "off";
+    app_.saveSettings();
+    openPath(videoPath);
+    note("opened=1");
+
+    auto samples = std::make_shared<std::vector<qint64>>();
+    auto clicks = std::make_shared<std::vector<qint64>>();
+
+    QTimer::singleShot(2500, this, [this, note] {
+        if (player_ && !player_->isPlaying()) player_->togglePlayPause();
+        note(std::string("playing=") + std::to_string(player_ && player_->isPlaying() ? 1 : 0));
+    });
+    // A turn requested every 50 ms for five seconds: each one is a click that has
+    // to wait for whatever the thread is already doing.
+    QTimer::singleShot(3000, this, [this, samples] {
+        auto* tick = new QTimer(this);
+        tick->setInterval(50);
+        connect(tick, &QTimer::timeout, this, [this, tick, samples] {
+            auto timer = std::make_shared<QElapsedTimer>();
+            timer->start();
+            QTimer::singleShot(0, this, [timer, samples] { samples->push_back(timer->elapsed()); });
+            if (static_cast<int>(samples->size()) >= 100) {
+                tick->stop();
+                tick->deleteLater();
+            }
+        });
+        tick->start();
+    });
+    // And a real click, five times: the handler runs on this thread, so its cost is
+    // the part of the click the user waits for before anything moves.
+    QTimer::singleShot(4000, this, [this, clicks] {
+        if (!player_) return;
+        for (int i = 0; i < 5; ++i) {
+            auto timer = std::make_shared<QElapsedTimer>();
+            timer->start();
+            player_->togglePlayPause();
+            clicks->push_back(timer->elapsed());
+        }
+        if (player_ && !player_->isPlaying()) player_->togglePlayPause();
+    });
+    QTimer::singleShot(9000, this, [this, note, samples, clicks] {
+        auto sorted = *samples;
+        std::sort(sorted.begin(), sorted.end());
+        const auto at = [&sorted](double fraction) -> qint64 {
+            if (sorted.empty()) return -1;
+            const size_t index = std::min(sorted.size() - 1, static_cast<size_t>(fraction * sorted.size()));
+            return sorted[index];
+        };
+        note("turns=" + std::to_string(sorted.size()) + " p50_ms=" + std::to_string(at(0.50)) +
+             " p90_ms=" + std::to_string(at(0.90)) + " max_ms=" + std::to_string(sorted.empty() ? -1 : sorted.back()));
+        qint64 worstClick = -1;
+        for (const qint64 value : *clicks) worstClick = std::max(worstClick, value);
+        note("clicks=" + std::to_string(clicks->size()) + " worst_click_ms=" + std::to_string(worstClick));
+        note("done=1");
+        QCoreApplication::exit(0);
+    });
+}
+
 // What each mode costs, measured on one clip in one run. The number that matters
 // is the one from his machine, but a number from any machine beats an opinion, and
 // this one also proves the modes are actually reaching the video output.

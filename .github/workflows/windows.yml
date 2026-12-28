@@ -746,6 +746,34 @@ jobs:
           Write-Host "zoom reached $final by tapping, and the picture changed"
           exit 0
 
+      - name: Measure how long the interface stalls while a video plays
+        continue-on-error: false
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = "Continue"
+          $dist = (Resolve-Path "dist/portable").Path
+          $exe = Join-Path $dist "mss-player.exe"
+          $shots = Join-Path $PWD "shots"
+          $clip = Join-Path $shots "swap-360p.mp4"
+          $proof = Join-Path $shots "ui-latency"
+          New-Item -ItemType Directory -Force -Path $proof | Out-Null
+          $env:QT_OPENGL = "software"
+          $proc = Start-Process -FilePath $exe -ArgumentList "--ui-latency-proof", $proof, "--capture-video", $clip, "--software-gl" `
+            -WorkingDirectory $dist -PassThru
+          if (-not $proc.WaitForExit(45000)) { Stop-Process -Id $proc.Id -Force -ErrorAction SilentlyContinue }
+          Remove-Item env:QT_OPENGL -ErrorAction SilentlyContinue
+          $record = Join-Path $proof "ui-latency.txt"
+          if (-not (Test-Path $record)) { throw "ui-latency.txt was not written - the proof did not run" }
+          $log = Get-Content $record -Raw
+          Write-Host $log
+          Copy-Item $record "dist/screens/ui-latency.txt" -Force
+          if ($log -notmatch "turns=(\d+) p50_ms=(\d+) p90_ms=(\d+) max_ms=(\d+)") {
+            throw "no interface latency numbers in the record: $log"
+          }
+          if ([int]$Matches[1] -lt 50) { throw "only $($Matches[1]) samples - too few to say anything" }
+          if ($log -notmatch "done=1") { throw "the latency proof did not finish: $log" }
+          exit 0
+
       - name: Measure what opening the options costs
         continue-on-error: false
         shell: pwsh
