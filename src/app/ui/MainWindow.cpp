@@ -1363,11 +1363,11 @@ void MainWindow::runBadFileProof(const QString& dir, const QString& goodClip) {
             file.close();
         }
     };
+    // The whole window, the way the controls proof captures: the error overlay is
+    // a child of the player area and a child grab has not been tried on this
+    // renderer.
     const auto capture = [this, dir](const char* name) {
-        QWidget* target = player_ ? static_cast<QWidget*>(player_) : this;
-        const QPixmap shot = target->grab();
-        if (shot.isNull()) return false;
-        return shot.save(dir + "/" + QString::fromLatin1(name));
+        return grab().save(dir + "/" + QString::fromLatin1(name));
     };
     note("started=1");
     note("cli_paths=" + std::to_string(QCoreApplication::arguments().size()));
