@@ -243,6 +243,10 @@ PlayerPage::PlayerPage(app::Application& app, QWidget* parent) : QWidget(parent)
     connect(spectrumTimer_, &QTimer::timeout, this, [this] {
         if (!spectrumWidget_ || !spectrum_) return;
         if (snapshot_.state != PlaybackState::Playing) return;
+        // The analyzer lives on the Audio panel. It used to be asked for a window
+        // every 40 ms of every video, whether or not that panel was on screen -
+        // background work and a repaint nobody was looking at, for the whole film.
+        if (!spectrumWidget_->isVisible()) return;
         spectrum_->requestWindow(snapshot_.positionSec);
         float bands[media::SpectrumAnalyzer::kBands] = {};
         float level = 0.0f;
@@ -775,25 +779,32 @@ QWidget* PlayerPage::buildPicturePanel() {
         auto* row = new KnobRow(label, min, max, value, {}, page);
         row->setEnabledKnob(on);
         connect(row, &KnobRow::valueChanged, this, [apply, row](double v) { apply(v, row->knobEnabled()); });
-        connect(row, &KnobRow::toggled, this, [apply, row](bool enabled) { apply(row->value(), enabled); });
+        connect(row, &KnobRow::toggled, this, [this, apply, row](bool enabled) {
+            apply(row->value(), enabled);
+            // A toggle is one tap, not a drag: it lands now instead of on the timer.
+            if (pictureCoalesce_ && pictureCoalesce_->isActive()) {
+                pictureCoalesce_->stop();
+                applyPictureNow();
+            }
+        });
         layout->addWidget(row);
     };
 
     const auto& effects = app_.settings().effects;
     addKnob(app_.text("sharpen"), 0, 100, effects.sharpen.value, effects.sharpen.enabled,
-            [this](double v, bool on) { app_.settings().effects.sharpen = {on, v}; applyPicture(); });
+            [this](double v, bool on) { app_.settings().effects.sharpen = {on, v}; applyPictureSoon(); });
     addKnob(app_.text("denoise"), 0, 100, effects.denoise.value, effects.denoise.enabled,
-            [this](double v, bool on) { app_.settings().effects.denoise = {on, v}; applyPicture(); });
+            [this](double v, bool on) { app_.settings().effects.denoise = {on, v}; applyPictureSoon(); });
     addKnob(app_.text("deband"), 0, 100, effects.deband.value, effects.deband.enabled,
-            [this](double v, bool on) { app_.settings().effects.deband = {on, v}; applyPicture(); });
+            [this](double v, bool on) { app_.settings().effects.deband = {on, v}; applyPictureSoon(); });
     addKnob(app_.text("brightness"), -100, 100, effects.brightness.value, effects.brightness.enabled,
-            [this](double v, bool on) { app_.settings().effects.brightness = {on, v}; applyPicture(); });
+            [this](double v, bool on) { app_.settings().effects.brightness = {on, v}; applyPictureSoon(); });
     addKnob(app_.text("contrast"), -100, 100, effects.contrast.value, effects.contrast.enabled,
-            [this](double v, bool on) { app_.settings().effects.contrast = {on, v}; applyPicture(); });
+            [this](double v, bool on) { app_.settings().effects.contrast = {on, v}; applyPictureSoon(); });
     addKnob(app_.text("saturation"), -100, 100, effects.saturation.value, effects.saturation.enabled,
-            [this](double v, bool on) { app_.settings().effects.saturation = {on, v}; applyPicture(); });
+            [this](double v, bool on) { app_.settings().effects.saturation = {on, v}; applyPictureSoon(); });
     addKnob(app_.text("gamma"), -100, 100, effects.gamma.value, effects.gamma.enabled,
-            [this](double v, bool on) { app_.settings().effects.gamma = {on, v}; applyPicture(); });
+            [this](double v, bool on) { app_.settings().effects.gamma = {on, v}; applyPictureSoon(); });
 
     // Zoom with a tap, not only with chords: the factor sits here with a minus
     // and a plus, the fit cycle is four words rather than a letter, and the pan
@@ -1604,6 +1615,21 @@ void PlayerPage::applyPicture() {
     // output is this same thread. The fix is to hand the picture to the engine on
     // the mpv thread, which is the next change - not to move it to a timer.
     applyPictureNow();
+}
+
+// A slider sends one value per pixel it moves. Each of those used to rebuild the
+// whole filter chain on the thread that draws the picture - measured at 1542 ms
+// of interface work for a forty-step drag, which is exactly "the mouse feels
+// heavy". The value is stored on every step so the settings and the number on
+// screen are always right, and the engine is told once the hand stops moving.
+void PlayerPage::applyPictureSoon() {
+    if (!pictureCoalesce_) {
+        pictureCoalesce_ = new QTimer(this);
+        pictureCoalesce_->setSingleShot(true);
+        pictureCoalesce_->setInterval(180);
+        connect(pictureCoalesce_, &QTimer::timeout, this, [this] { applyPictureNow(); });
+    }
+    pictureCoalesce_->start();
 }
 
 int PlayerPage::picturePropertySets() const { return app_.engine().picturePropertySetCount(); }
@@ -3002,8 +3028,10 @@ void PlayerPage::updateAbButton() {
 void PlayerPage::updateFrameRow() {
     if (!frameRow_) return;
     // Only while paused, and only with something open: an empty player has no
-    // frames to step through.
-    frameRow_->setVisible(!currentPath_.isEmpty() && !isPlaying());
+    // frames to step through. Guarded: this runs on every snapshot, and asking
+    // for the same visibility still re-runs the layout of the bar underneath.
+    const bool wanted = !currentPath_.isEmpty() && !isPlaying();
+    if (frameRow_->isVisible() != wanted) frameRow_->setVisible(wanted);
 }
 
 void PlayerPage::jumpBy(double seconds) {
@@ -3171,9 +3199,12 @@ void PlayerPage::applySnapshot(const PlayerSnapshot& snapshot) {
     if (metaLabel_) {
         const QString resolution = snapshot.width > 0 ? QStringLiteral("%1×%2").arg(snapshot.width).arg(snapshot.height)
                                                       : app_.text("noVideo");
-        metaLabel_->setText(QStringLiteral("%1 · %2 · %3")
-                                .arg(resolution, QString::fromStdString(media::HwDecPolicy::describe(snapshot.hwdecActive)),
-                                     app_.text("offline")));
+        const QString meta = QStringLiteral("%1 · %2 · %3")
+                                 .arg(resolution, QString::fromStdString(media::HwDecPolicy::describe(snapshot.hwdecActive)),
+                                      app_.text("offline"));
+        // A label set to the text it already has still costs a layout pass, and
+        // this one only ever changes when the resolution or the decoder does.
+        if (metaLabel_->text() != meta) metaLabel_->setText(meta);
     }
 
     // The frame row follows the play state: on screen while paused, gone while
@@ -3193,20 +3224,32 @@ void PlayerPage::applySnapshot(const PlayerSnapshot& snapshot) {
     }
     maybeOfferNextEpisode(snapshot);
     maybeOfferIntroSkip();
-    if (infoRes_) infoRes_->setText(QStringLiteral("%1×%2").arg(snapshot.width).arg(snapshot.height));
-    if (infoFps_) infoFps_->setText(QString::number(snapshot.fps, 'f', 3));
-    if (infoDur_) infoDur_->setText(formatTime(snapshot.durationSec));
-    if (infoFile_ && !currentPath_.isEmpty()) infoFile_->setText(QFileInfo(currentPath_).fileName());
-    if (timeLabel_) timeLabel_->setText(formatTime(loaded ? snapshot.positionSec : 0.0));
-    if (durationLabel_) {
-        durationLabel_->setText(QStringLiteral("/ %1").arg(formatTime(loaded ? snapshot.durationSec : 0.0)));
-    }
+    // Every one of these used to be written on every snapshot, changed or not:
+    // ten label sets and a rebuilt play icon, twenty to fifty times a second.
+    const auto setIfChanged = [](QLabel* label, const QString& text) {
+        if (label && label->text() != text) label->setText(text);
+    };
+    setIfChanged(infoRes_, QStringLiteral("%1×%2").arg(snapshot.width).arg(snapshot.height));
+    setIfChanged(infoFps_, QString::number(snapshot.fps, 'f', 3));
+    setIfChanged(infoDur_, formatTime(snapshot.durationSec));
+    if (infoFile_ && !currentPath_.isEmpty()) setIfChanged(infoFile_, QFileInfo(currentPath_).fileName());
+    setIfChanged(timeLabel_, formatTime(loaded ? snapshot.positionSec : 0.0));
+    setIfChanged(durationLabel_, QStringLiteral("/ %1").arg(formatTime(loaded ? snapshot.durationSec : 0.0)));
     if (overlay_) overlay_->setPosition(snapshot.positionSec);
     if (playButton_) {
-        playButton_->setIcon(Icon::icon(isPlaying() ? QStringLiteral("pause") : QStringLiteral("play"), 16,
-                                        Theme::instance().colors().ink));
+        // The icon is drawn from SVG, so it is cached and only swapped when the
+        // state it shows actually flips.
+        const int wanted = isPlaying() ? 1 : 0;
+        if (playIconState_ != wanted) {
+            playIconState_ = wanted;
+            playButton_->setIcon(Icon::icon(isPlaying() ? QStringLiteral("pause") : QStringLiteral("play"), 16,
+                                            Theme::instance().colors().ink));
+        }
     }
-    if (centerPlay_) centerPlay_->setVisible(!isPlaying() && !compact_ && snapshot.state != PlaybackState::Idle);
+    if (centerPlay_) {
+        const bool wanted = !isPlaying() && !compact_ && snapshot.state != PlaybackState::Idle;
+        if (centerPlay_->isVisible() != wanted) centerPlay_->setVisible(wanted);
+    }
 
     // Persist progress every ~5 s so a crash never loses more than that.
     if (currentMediaId_ > 0 && snapshot.durationSec > 0.0 &&

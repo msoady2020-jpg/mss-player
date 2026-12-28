@@ -40,8 +40,17 @@ void SubtitleOverlay::setStyle(const SubtitleStyle& style) {
 }
 
 void SubtitleOverlay::setPosition(double seconds) {
+    // This is the widest widget on the player: a transparent sheet over the whole
+    // picture, so every update() repaints all of it on top of the video. It was
+    // being asked to repaint on every snapshot - twenty to fifty times a second -
+    // to show text that changes every second or two. Ten times a second is enough
+    // for a subtitle to land on time, and a seek still repaints immediately.
+    const bool jumped = std::abs(seconds - position_) > 0.75;
     position_ = seconds;
-    update();
+    if (jumped || !lastPaint_.isValid() || lastPaint_.elapsed() >= 100) {
+        lastPaint_.restart();
+        update();
+    }
 }
 
 void SubtitleOverlay::setContentRect(const QRect& rect) {

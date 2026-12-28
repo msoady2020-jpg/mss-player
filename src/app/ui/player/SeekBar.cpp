@@ -21,18 +21,26 @@ SeekBar::SeekBar(QWidget* parent) : QWidget(parent) {
 }
 
 void SeekBar::setDuration(double seconds) {
-    duration_ = std::max(0.0, seconds);
+    const double value = std::max(0.0, seconds);
+    if (qFuzzyCompare(value + 1.0, duration_ + 1.0)) return;
+    duration_ = value;
     update();
 }
 
 void SeekBar::setPosition(double seconds) {
     if (dragging_) return;
-    position_ = std::max(0.0, seconds);
+    const double value = std::max(0.0, seconds);
+    // A paused bar was still being repainted on every snapshot with the same
+    // numbers in it.
+    if (qFuzzyCompare(value + 1.0, position_ + 1.0)) return;
+    position_ = value;
     update();
 }
 
 void SeekBar::setBuffered(double seconds) {
-    buffered_ = std::max(0.0, seconds);
+    const double value = std::max(0.0, seconds);
+    if (qFuzzyCompare(value + 1.0, buffered_ + 1.0)) return;
+    buffered_ = value;
     update();
 }
 

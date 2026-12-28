@@ -1,6 +1,7 @@
 #pragma once
 
 #include <QWidget>
+#include <QElapsedTimer>
 #include <vector>
 
 #include "mss/core/Types.h"
@@ -39,6 +40,8 @@ private:
     double secondaryDelay_ = 0.0;
     SubtitleStyle style_;
     double position_ = 0.0;
+    // Repaints are held to ten a second while playing; see setPosition.
+    QElapsedTimer lastPaint_;
     QRect contentRect_;
     bool enabled_ = true;
 };

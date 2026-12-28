@@ -288,6 +288,8 @@ private:
     void hidePanel();
     void pokeHud();
     void applyPicture();
+    // Same thing, but once the hand has stopped moving the slider.
+    void applyPictureSoon();
     void applyPictureNow();
     // One place that tells the engine how to fit the picture, so the app always
     // knows which fit is on screen instead of reading it back from the settings.
@@ -369,6 +371,10 @@ private:
     QString title_;
     bool cinema_ = false;
     bool compact_ = false;
+    // Which picture the play button is showing, so a snapshot does not redraw it.
+    int playIconState_ = -1;
+
+    QTimer* pictureCoalesce_ = nullptr;
     bool hudVisible_ = true;
     bool sidecarsLoaded_ = false;
     bool sidecarLoadPending_ = false;
