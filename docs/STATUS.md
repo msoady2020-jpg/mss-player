@@ -2,7 +2,7 @@
 
 This file is the honest ledger. One row per feature, its state in the program, where the code is, and whether a CI run proves it. It replaces the older "code only" label, because "code only" hid the difference between a feature a person can reach, one that needs a key, one that exists only in the engine, and one that is not there.
 
-Last updated: 2026-12-28, against `bf808cd`.
+Last updated: 2026-12-28, against `e359453`.
 
 ## The five states
 
@@ -169,6 +169,17 @@ bindings remain for anyone who wants them; they are no longer the only way in.
 - A slider drag re-sent all sixteen picture properties, filter chain included,
   once per pixel moved. Only what changed goes to mpv now, and the chain only
   when the set of filters changes.
+- A file the player cannot read showed mpv's own sentence - "Loading failed." -
+  with no mention of which file. It now says which file failed and why, with a
+  Dismiss button, and opening a good file afterwards clears it. Proved by
+  `--bad-file-proof`, which hands the bad file over as a command-line path (the
+  road Explorer's double-click takes): `error_shown=1`,
+  `error_text=not-really-a-video.mp4 unrecognized file format`, `alive=1`, then
+  `after_good_error_shown=0` and `after_good_playing=1` with a real clip.
+- The toast card was measured before its wrapped labels knew the width they wrap
+  at, so a two-line message arrived in a one-line card and lost its second line -
+  which is what the bad-file message looked like in the first capture. Cards are
+  measured at the width they are drawn at.
 - The interface did work nobody asked for, twenty to fifty times a second: the
   play button re-rendered its icon from SVG on every snapshot, ten labels were
   set to the text they already had, the subtitle overlay (the widest widget on
