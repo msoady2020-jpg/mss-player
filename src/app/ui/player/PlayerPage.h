@@ -117,6 +117,9 @@ public:
     // One picture apply, synchronously, so a proof can cost the old behaviour
     // (one apply per slider step) against the new one (one per drag).
     void pictureApplyForProof() { applyPictureNow(); }
+    // The same path the subtitle panel's "load" button takes, callable from a
+    // proof: a proof that cannot load a subtitle cannot prove where it goes.
+    bool loadSubtitleForProof(const QString& path);
     // What the picture has cost mpv in property writes so far.
     [[nodiscard]] int picturePropertySets() const;
     // The rectangle the picture actually occupies inside the video host: the whole

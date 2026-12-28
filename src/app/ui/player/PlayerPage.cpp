@@ -1608,6 +1608,18 @@ void PlayerPage::applyPicture() {
 
 int PlayerPage::picturePropertySets() const { return app_.engine().picturePropertySetCount(); }
 
+bool PlayerPage::loadSubtitleForProof(const QString& path) {
+    int trackId = -1;
+    std::string error;
+    if (!app_.engine().addSubtitleFile(path.toStdString(), {}, trackId, error)) return false;
+    const auto parsed = sub::parseFile(path.toStdString());
+    if (!parsed) return false;
+    primaryCues_ = parsed.value().cues;
+    overlay_->setPrimaryTrack(primaryCues_, subtitleDelay_);
+    overlay_->setEnabled(true);
+    return true;
+}
+
 void PlayerPage::applyPictureNow() {
     ++pictureApplies_;
     PictureSettings picture;

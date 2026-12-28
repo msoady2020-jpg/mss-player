@@ -802,7 +802,9 @@ jobs:
             -t 30 -vf "scale=640:360" -c:v libx264 -crf 34 -pix_fmt yuv420p -c:a aac -shortest $clip
           # A sidecar with the same base name, so the app loads it on its own and
           # the capture has a subtitle to show the position of.
-          $srt = Join-Path $shots "fullscreen-360p.srt"
+          # Deliberately NOT the clip's base name: the proof loads this one by hand,
+          # so a hang during the open can be told apart from a hang in the subtitle.
+          $srt = Join-Path $shots "fullscreen-subs.srt"
           $lines = @("1", "00:00:00,200 --> 00:00:28,000",
                      "مرحبا بكم في MSS Player - سطر ترجمة طويل للتأكد من مكانه على الصورة", "")
           Set-Content -Path $srt -Value $lines -Encoding UTF8
@@ -830,6 +832,15 @@ jobs:
           # One line per state, parsed, so the numbers can be compared instead of
           # read. A picture of a full screen proves nothing on its own: the check
           # is that the picture fits inside the screen instead of being cropped.
+          # Where it stopped, said plainly: a hang while loading a subtitle is a
+          # different bug from a hang while opening the file.
+          if ($log -match "loading_sub=1" -and $log -notmatch "loaded_sub=") {
+            throw "the app hung while loading a subtitle - mpv was asked to add it on the thread that draws the video"
+          }
+          if ($log -notmatch "loaded_sub=1") {
+            throw "the proof never loaded the subtitle, so the capture cannot show where it goes: $log"
+          }
+
           $state = @{}
           foreach ($line in ($log -split "`n")) {
             if ($line -match "^(windowed|fullscreen|fullscreen-clean|exited) window=(\d+)x(\d+) host=\d+x\d+ picture=(\d+)x(\d+) fit=(\w+) cues=(\d) fullscreen=(\d)") {
