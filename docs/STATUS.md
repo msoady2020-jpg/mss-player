@@ -2,7 +2,7 @@
 
 This file is the honest ledger. One row per feature, its state in the program, where the code is, and whether a CI run proves it. It replaces the older "code only" label, because "code only" hid the difference between a feature a person can reach, one that needs a key, one that exists only in the engine, and one that is not there.
 
-Last updated: 2026-12-28, against `d8ae0e8`.
+Last updated: 2026-12-28, against `bf808cd`.
 
 ## The five states
 
@@ -169,6 +169,17 @@ bindings remain for anyone who wants them; they are no longer the only way in.
 - A slider drag re-sent all sixteen picture properties, filter chain included,
   once per pixel moved. Only what changed goes to mpv now, and the chain only
   when the set of filters changes.
+- The interface did work nobody asked for, twenty to fifty times a second: the
+  play button re-rendered its icon from SVG on every snapshot, ten labels were
+  set to the text they already had, the subtitle overlay (the widest widget on
+  the player) repainted over the whole picture, and the spectrum analyzer was
+  asked for a window every 40 ms of every video whether or not its panel was on
+  screen. Measured, `--options-proof`: a forty-step slider drag cost 1283 ms of
+  synchronous interface work, 40 picture applies and 280 mpv property writes
+  before; 0 ms, 1 apply and 7 writes after. Measured, `--ui-latency-proof`: the
+  interface answered a requested turn in 1 ms at worst before and 0 ms after -
+  on a headless runner with no GPU, so that probe does not reproduce what he
+  feels on his machine and is not offered as proof that the heaviness is gone.
 
 ## Limits of the evidence
 
