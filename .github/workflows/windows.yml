@@ -843,7 +843,7 @@ jobs:
 
           $state = @{}
           foreach ($line in ($log -split "`n")) {
-            if ($line -match "^(windowed|fullscreen|fullscreen-clean|exited) window=(\d+)x(\d+) host=\d+x\d+ picture=(\d+)x(\d+) fit=(\w+) cues=(\d) fullscreen=(\d)") {
+            if ($line -match "^(windowed|fullscreen|fullscreen-clean|exited) window=(\d+)x(\d+) host=\d+x\d+ picture=(\d+)x(\d+) fit=(\w+) cues=(\d) .*fullscreen=(\d)") {
               $state[$Matches[1]] = [pscustomobject]@{
                 WinW = [int]$Matches[2]; WinH = [int]$Matches[3]
                 PicW = [int]$Matches[4]; PicH = [int]$Matches[5]
