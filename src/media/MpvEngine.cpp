@@ -107,6 +107,10 @@ struct MpvEngine::Impl {
     std::string appliedChain;
     bool pictureApplied = false;
     int picturePropertySets = 0;
+    // What the graphics driver said about the shader list, and how many times.
+    std::atomic<int> shaderErrors{0};
+    mutable std::mutex shaderErrorMutex;
+    std::string lastShaderError;
 
     std::atomic<uint64_t> stepReply{0};
     std::atomic<uint64_t> subReply{0};
@@ -458,6 +462,12 @@ struct MpvEngine::Impl {
         if (level == "error" || level == "fatal") logError("mpv", text);
         else if (level == "warn") logWarn("mpv", text);
         else logInfo("mpv", text);
+        if ((level == "error" || level == "fatal" || level == "warn") &&
+            text.find("shader") != std::string::npos) {
+            ++shaderErrors;
+            std::lock_guard<std::mutex> lock(shaderErrorMutex);
+            lastShaderError = text;
+        }
         if (observer) observer->onLog(text);
 
         const HwDecAction action = HwDecPolicy::decideOnError(hwdec, text);
@@ -982,6 +992,13 @@ void MpvEngine::setPicture(const PictureSettings& picture) {
 }
 
 int MpvEngine::picturePropertySetCount() const { return impl_->picturePropertySets; }
+
+int MpvEngine::shaderErrorCount() const { return impl_->shaderErrors.load(); }
+
+std::string MpvEngine::lastShaderError() const {
+    std::lock_guard<std::mutex> lock(impl_->shaderErrorMutex);
+    return impl_->lastShaderError;
+}
 
 void MpvEngine::setAudioSettings(const AudioSettings& audio) {
     logDebug("mpv", "setAudioSettings begin");

@@ -41,6 +41,11 @@ public:
     // How many property writes the picture has cost since the app started. A drag
     // used to cost sixteen per slider step; a proof reads this to prove the fix.
     [[nodiscard]] int picturePropertySetCount() const;
+    // mpv keeps a shader list it cannot compile: the property reads back as the
+    // list that was set, the picture never changes, and nothing says so. These
+    // two carry the driver's own complaint so the player can admit it.
+    [[nodiscard]] int shaderErrorCount() const;
+    [[nodiscard]] std::string lastShaderError() const;
 
     void setVolume(double volume) override;
     void setMuted(bool muted) override;

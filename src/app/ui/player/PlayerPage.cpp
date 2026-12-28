@@ -1815,6 +1815,22 @@ void PlayerPage::applyShaders(const std::string& modeOverride) {
         return;
     }
     mss::diag::note("shaders: active, applied '" + applied + "'");
+    // mpv reads a shader list back as the list that was set even when the driver
+    // would not compile it, so the read-back above cannot tell "running" from
+    // "accepted and dead". The driver's own complaint arrives on mpv's log a
+    // frame or two later; that is the only honest signal, and it goes on screen.
+    const int shaderErrorsBefore = app_.engine().shaderErrorCount();
+    QTimer::singleShot(2500, this, [this, shaderErrorsBefore] {
+        if (!shaderActive_) return;
+        if (app_.engine().shaderErrorCount() <= shaderErrorsBefore) return;
+        const QString complaint = QString::fromStdString(app_.engine().lastShaderError());
+        shaderNotRunning_ = "compile";
+        mss::diag::note("shaders: driver refused the chain: " + complaint.toStdString());
+        emit toastRequested(app_.text("animeShaders"),
+                            app_.text("enhanceCompileFailed").arg(complaint), true);
+        updateEnhancementButton();
+        updateQualityRow();
+    });
     if (!shaderNotRunning_.empty()) {
         shaderNotRunning_.clear();
         updateEnhancementButton();
@@ -1901,6 +1917,8 @@ void PlayerPage::updateEnhancementButton() {
             reason = app_.text("enhanceGated").arg(shaderGateOutput_).arg(shaderGateSource_);
         } else if (shaderNotRunning_ == "refused") {
             reason = app_.text("enhanceRefused");
+        } else if (shaderNotRunning_ == "compile") {
+            reason = app_.text("enhanceCompileFailed").arg(QString::fromStdString(app_.engine().lastShaderError()));
         } else {
             reason = app_.text("animeShadersFailed");
         }
