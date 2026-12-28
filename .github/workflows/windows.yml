@@ -863,6 +863,24 @@ jobs:
           $ratio = [math]::Round($f.PicW / $f.PicH, 2)
           if ([math]::Abs($ratio - 1.78) -gt 0.02) { throw "the picture in fullscreen has the shape $ratio, not the file's 1.78 - part of the frame is missing" }
           if ($f.Cues -ne 1) { throw "no subtitle was on screen in fullscreen, so the capture cannot show where it went" }
+          if ($log -notmatch "fullscreen .*mpv_subs=no") {
+            throw "mpv is still drawing the subtitle itself while the player draws it too - two copies on screen"
+          }
+          # And the bars are in the pixels, not only in the numbers: the top band of
+          # the fullscreen capture has to be black and the middle of it must not be.
+          $clean = Join-Path $proof "fullscreen-clean.png"
+          if (Test-Path $clean) {
+            $top = & ffmpeg -hide_banner -i $clean -vf "crop=iw:60:0:0,signalstats,metadata=print:key=lavfi.signalstats.YAVG" -f null - 2>&1 | Select-String "YAVG="
+            $mid = & ffmpeg -hide_banner -i $clean -vf "crop=iw:60:0:300,signalstats,metadata=print:key=lavfi.signalstats.YAVG" -f null - 2>&1 | Select-String "YAVG="
+            Write-Host "top band $top"
+            Write-Host "middle band $mid"
+            if ("$top" -match "YAVG=(\d+\.?\d*)") {
+              $topY = [double]$Matches[1]
+              if ($topY -gt 40) { throw "the top of the fullscreen picture is not a black bar (average luma $topY) - the picture is filling the screen instead of being letterboxed" }
+            } else {
+              throw "could not read the top band of the fullscreen capture: $top"
+            }
+          }
           if ($e.Full -ne 0) { throw "the proof did not leave fullscreen" }
           if ($e.WinW -ne $w.WinW -or $e.WinH -ne $w.WinH) { throw "the window came back at $($e.WinW)x$($e.WinH) instead of $($w.WinW)x$($w.WinH)" }
           Write-Host "fullscreen: whole frame $($f.PicW)x$($f.PicH) inside $($f.WinW)x$($f.WinH), subtitle on screen, window restored on exit"

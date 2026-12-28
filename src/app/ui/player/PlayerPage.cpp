@@ -3033,9 +3033,19 @@ void PlayerPage::setCinema(bool enabled) {
 }
 
 void PlayerPage::setFillScreen(bool fill) {
-    const FitMode mode = fill ? FitMode::Contain : app_.settings().fit;
-    applyFit(mode, app_.settings().zoom);
-    mss::diag::note(std::string("video: fit ") + (fill ? "contain (fullscreen)" : "restored"));
+    if (fill) {
+        // The whole frame, letterboxed, and nothing else: no crop (that was
+        // panscan) and no zoom carried in from the window. A zoom of 1.3 in a
+        // window is a reasonable thing to have set; applied to a full screen it
+        // is the picture blown up until the edges fall off, which is what he saw.
+        applyFit(FitMode::Contain, 1.0);
+        app_.engine().setVideoPan(0.0, 0.0);
+        mss::diag::note("video: fit contain at 1.00 (fullscreen)");
+        return;
+    }
+    applyFit(app_.settings().fit, app_.settings().zoom);
+    app_.engine().setVideoPan(panX_, panY_);
+    mss::diag::note("video: fit restored");
 }
 
 bool PlayerPage::eventFilter(QObject* watched, QEvent* event) {

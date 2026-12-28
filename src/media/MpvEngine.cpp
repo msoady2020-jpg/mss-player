@@ -803,6 +803,12 @@ bool MpvEngine::addSubtitleFile(const std::string& path, const std::string& lang
         error = "mpv could not load the subtitle";
         return false;
     }
+    // mpv draws subtitles itself, and the player draws them too, from the cues it
+    // parsed - so every subtitle appeared twice on screen, in two different
+    // styles. Ours is the one that knows where the picture is and what style the
+    // user chose, so mpv's is switched off; a screenshot that asks for subtitles
+    // switches it back on for the length of the capture.
+    impl_->setString("sub-visibility", "no");
     std::this_thread::sleep_for(std::chrono::milliseconds(60));
     for (const auto& track : tracks()) {
         if (track.type == TrackType::Subtitle && track.selected) {
@@ -981,8 +987,14 @@ void MpvEngine::setHwDec(HwDecMode mode) {
 void MpvEngine::setFitMode(FitMode fit, double zoom) {
     impl_->setString("keepaspect", fit == FitMode::Stretch ? "no" : "yes");
     impl_->setString("panscan", fit == FitMode::Cover ? "1.0" : "0.0");
+    // mpv's video-zoom is a power of two, not a factor: 1.0 there means twice the
+    // size. Sending the factor straight through made every "1.00x" a 2x zoom and
+    // every "1.30x" a 2.46x one, which is the picture blown up until the edges
+    // fall off the screen - and in fullscreen, where the fit is applied for the
+    // first time, it is exactly what he saw.
+    const double factor = std::max(0.1, zoom);
     char buffer[32];
-    std::snprintf(buffer, sizeof buffer, "%.2f", std::max(0.1, zoom));
+    std::snprintf(buffer, sizeof buffer, "%.3f", std::log2(factor));
     impl_->setString("video-zoom", buffer);
 }
 
@@ -1050,7 +1062,13 @@ bool MpvEngine::captureScreenshot(const std::string& path, bool includeSubtitles
     }
     fs::ensureDirectory(fs::parentDir(path));
     const char* mode = includeSubtitles ? "subtitles" : "video";
-    if (!impl_->command({"screenshot-to-file", path, mode})) {
+    // Subtitles are drawn by the player, not by mpv, so mpv's own are off. A
+    // capture that wants them in the picture turns them on for the command and
+    // off again, rather than leaving the screen showing two copies.
+    if (includeSubtitles) impl_->setString("sub-visibility", "yes");
+    const bool ok = impl_->command({"screenshot-to-file", path, mode});
+    if (includeSubtitles) impl_->setString("sub-visibility", "no");
+    if (!ok) {
         error = "screenshot command failed";
         return false;
     }

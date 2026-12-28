@@ -1096,10 +1096,13 @@ void MainWindow::runFullscreenProof(const QString& dir, const QString& videoPath
         }
         const QRect host = player_->videoHostRect();
         const QRect picture = player_->pictureRect();
+        const std::string mpvSubs = app_.engine().readProperty("sub-visibility");
         note(label + " window=" + std::to_string(width()) + "x" + std::to_string(height()) + " host=" +
              std::to_string(host.width()) + "x" + std::to_string(host.height()) + " picture=" +
              std::to_string(picture.width()) + "x" + std::to_string(picture.height()) + " fit=" +
              fitName(player_->appliedFit()) + " cues=" + std::to_string(player_->subtitlesVisible() ? 1 : 0) +
+             " mpv_subs=" + (mpvSubs.empty() ? std::string("unreadable") : mpvSubs) +
+             " zoom=" + std::to_string(app_.engine().readNumber("video-zoom")) +
              " fullscreen=" + std::to_string(isFullScreen() ? 1 : 0));
     };
     const auto shoot = [this, dir, note](const char* name, bool wholeScreen) {
@@ -1249,6 +1252,13 @@ void MainWindow::runOptionsProof(const QString& dir, const QString& videoPath) {
         if (!knob) {
             note("knob_drag_40 skipped=1 reason=no_slider");
             return;
+        }
+        // A stage that is off sends nothing to mpv however far the slider moves,
+        // so the drag would measure an empty change. Switch the stage on first.
+        if (QWidget* row = knob->parentWidget()) {
+            if (auto* toggle = row->findChild<QAbstractButton*>()) {
+                if (toggle->isCheckable() && !toggle->isChecked()) toggle->click();
+            }
         }
         const int before = player_->pictureApplyCount();
         const int setsBefore = player_->picturePropertySets();
