@@ -261,11 +261,17 @@ PlayerPage::PlayerPage(app::Application& app, QWidget* parent) : QWidget(parent)
     connect(bridge_, &EngineBridge::snapshotReady, this, &PlayerPage::applySnapshot);
     connect(bridge_, &EngineBridge::tracksChanged, this, &PlayerPage::refreshTracks);
     connect(bridge_, &EngineBridge::engineError, this, [this](const QString& message, bool fatal) {
+        // "Loading failed." on its own says nothing a person can act on. The file
+        // that failed goes first, then mpv's sentence, so a first attempt at a
+        // file the player cannot read explains itself instead of looking like a
+        // crash.
+        const QString name = currentPath_.isEmpty() ? QString() : QFileInfo(currentPath_).fileName();
+        const QString body = name.isEmpty() ? message : QStringLiteral("%1\n\n%2").arg(name, message);
         if (errorLabel_) {
-            errorLabel_->setText(message);
+            errorLabel_->setText(body);
             errorOverlay_->setVisible(true);
         }
-        emit toastRequested(app_.text("failed"), message, fatal);
+        emit toastRequested(app_.text("failed"), name.isEmpty() ? message : name + QStringLiteral(" - ") + message, fatal);
     });
     connect(bridge_, &EngineBridge::playbackEnded, this, [this](int reason) {
         // Auto-advance through the queue according to the repeat rules.
@@ -3180,6 +3186,14 @@ void PlayerPage::loadSidecarSubtitles(const QString& mediaPath) {
     std::string error;
     app_.engine().addSubtitleFile(chosen, {}, trackId, error);
     emit toastRequested(app_.text("subFound"), QFileInfo(QString::fromStdString(chosen)).fileName(), false);
+}
+
+QString PlayerPage::errorText() const {
+    return errorLabel_ ? errorLabel_->text() : QString();
+}
+
+bool PlayerPage::errorVisible() const {
+    return errorOverlay_ && errorOverlay_->isVisible();
 }
 
 void PlayerPage::applySnapshot(const PlayerSnapshot& snapshot) {

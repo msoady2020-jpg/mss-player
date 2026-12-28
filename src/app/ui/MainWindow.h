@@ -68,6 +68,10 @@ public:
     // between asking for a turn and getting one. This is the number behind "you
     // click and it feels like the click did not register".
     void runUiLatencyProof(const QString& dir, const QString& videoPath);
+    // A first attempt at a file the player cannot read: does it say so, does it
+    // stay alive, and does opening a good file afterwards clear it. The bad file
+    // arrives the way a double-click delivers it - as a command-line path.
+    void runBadFileProof(const QString& dir, const QString& goodClip);
     void runAvsyncProof(const QString& dir, const QString& videoPath, int seconds, const QString& phase);
     void runStageCost(const QString& dir, const QString& videoPath, int seconds);
     void toggleFullscreen();

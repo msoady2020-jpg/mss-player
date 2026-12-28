@@ -62,6 +62,10 @@ public:
     ~PlayerPage() override;
 
     void playPath(const QString& path, double startPosition);
+    // What the error overlay says, and whether it is on screen: the proof for
+    // "a file it cannot play explains itself" needs to read both.
+    QString errorText() const;
+    bool errorVisible() const;
     void togglePlayPause();
     void seekBy(double deltaSeconds);
     void seekTo(double seconds);

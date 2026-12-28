@@ -746,6 +746,42 @@ jobs:
           Write-Host "zoom reached $final by tapping, and the picture changed"
           exit 0
 
+      - name: Prove a file it cannot play explains itself
+        continue-on-error: false
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = "Continue"
+          $dist = (Resolve-Path "dist/portable").Path
+          $exe = Join-Path $dist "mss-player.exe"
+          $shots = Join-Path $PWD "shots"
+          $clip = Join-Path $shots "swap-360p.mp4"
+          $proof = Join-Path $shots "bad-file"
+          New-Item -ItemType Directory -Force -Path $proof | Out-Null
+          # A file with a video name and no video in it. This is what a person
+          # gets from a half-finished download or a renamed archive.
+          $bad = Join-Path $shots "not-really-a-video.mp4"
+          $bytes = New-Object byte[] 8192
+          (New-Object Random 7).NextBytes($bytes)
+          [System.IO.File]::WriteAllBytes($bad, $bytes)
+          $env:QT_OPENGL = "software"
+          # The bad path is passed the way Explorer passes it: as an argument.
+          $args = '"{0}" --bad-file-proof "{1}" --capture-video "{2}" --software-gl' -f $bad, $proof, $clip
+          $proc = Start-Process -FilePath $exe -ArgumentList $args -WorkingDirectory $dist -PassThru
+          if (-not $proc.WaitForExit(45000)) { Stop-Process -Id $proc.Id -Force -ErrorAction SilentlyContinue }
+          Remove-Item env:QT_OPENGL -ErrorAction SilentlyContinue
+          $record = Join-Path $proof "bad-file.txt"
+          if (-not (Test-Path $record)) { throw "bad-file.txt was not written - the app did not survive a file it cannot play, or never ran" }
+          $log = Get-Content $record -Raw
+          Write-Host $log
+          Copy-Item (Join-Path $proof "*") "dist/screens/" -Force -ErrorAction SilentlyContinue
+          if ($log -notmatch "error_shown=1") { throw "no error was shown for a file it cannot play: $log" }
+          if ($log -notmatch "error_text=\S") { throw "the error overlay was empty: $log" }
+          if ($log -notmatch "alive=1") { throw "the proof did not reach the error check: $log" }
+          if ($log -notmatch "after_good_error_shown=0") { throw "the error stayed on screen after a good file opened: $log" }
+          if ($log -notmatch "after_good_playing=1") { throw "a good file did not play after the bad one: $log" }
+          if ($log -notmatch "done=1") { throw "the bad-file proof did not finish: $log" }
+          exit 0
+
       - name: Measure how long the interface stalls while a video plays
         continue-on-error: false
         shell: pwsh

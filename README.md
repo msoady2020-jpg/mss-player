@@ -2,6 +2,14 @@
 
 A native Windows video player in C++20 with Qt 6 and libmpv, with FFmpeg for probing and thumbnails and SQLite for the library. Fully offline: no account, no telemetry, no ads, and nothing about your viewing leaves the machine. The interface is Arabic and English with real right-to-left layout, and the app is built to stay light enough for a weak laptop.
 
+## Running it on Windows
+
+The player is portable: unzip the folder and run `mss-player.exe` from inside it. Nothing is installed and nothing has to be installed first - Qt, libmpv, ffmpeg, the MSVC runtime and a software OpenGL fallback all ship in the same folder, so a machine that has never had a media player or a codec pack can run it.
+
+**Keep the exe with the rest of the folder.** A lone `mss-player.exe` copied somewhere else does not start: Windows reports a missing `Qt6Widgets.dll`, because the DLLs and the `plugins` folder beside it are what make it run. To update, replace `mss-player.exe` and leave everything else where it is.
+
+Open a file three ways, all of them without a keyboard: the **Open File** button on Home, dropping a file or a folder on the window, or double-clicking a file once the player is the one Windows opens it with. A file it cannot read does not close the player: the picture area says which file failed and why, with a Dismiss button, and opening a good file afterwards clears it.
+
 ## The one idea
 
 **The quality enhancement is a switch you press while the video is playing.** A ten-second countdown runs over the picture you are watching, then the filter chain changes under it: no closing the file, no seeking, no reload. The app then measures the frame rate it is actually producing and tells you, in Arabic or English, when a mode is too heavy for your machine, going back to the one that was keeping up.

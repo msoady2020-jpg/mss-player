@@ -1348,6 +1348,53 @@ void MainWindow::runUiLatencyProof(const QString& dir, const QString& videoPath)
     });
 }
 
+// The worst first impression available: he double-clicks a file the player cannot
+// read. It must say what happened, in words about that file, and it must still be
+// running afterwards - a silent exit or a dead window there costs more than any
+// feature gains. The bad path arrives as a command-line argument, which is the
+// same road Explorer's double-click takes.
+void MainWindow::runBadFileProof(const QString& dir, const QString& goodClip) {
+    QDir().mkpath(dir);
+    const auto note = [dir](const std::string& line) {
+        mss::diag::note("bad-file-proof: " + line);
+        QFile file(dir + "/bad-file.txt");
+        if (file.open(QIODevice::Append | QIODevice::Text)) {
+            file.write(QString::fromStdString(line + "\n").toUtf8());
+            file.close();
+        }
+    };
+    const auto capture = [this, dir](const char* name) {
+        QWidget* target = player_ ? static_cast<QWidget*>(player_) : this;
+        const QPixmap shot = target->grab();
+        if (shot.isNull()) return false;
+        return shot.save(dir + "/" + QString::fromLatin1(name));
+    };
+    note("started=1");
+    note("cli_paths=" + std::to_string(QCoreApplication::arguments().size()));
+
+    QTimer::singleShot(3500, this, [this, note, capture] {
+        const QString text = player_ ? player_->errorText() : QString();
+        note(std::string("alive=1"));
+        note(std::string("error_shown=") + std::to_string(player_ && player_->errorVisible() ? 1 : 0));
+        note("error_text=" + text.simplified().toStdString());
+        note(std::string("capture bad-file.png=") + std::to_string(capture("bad-file.png") ? 1 : 0));
+    });
+    if (!goodClip.isEmpty()) {
+        QTimer::singleShot(4500, this, [this, note, goodClip] {
+            note("opening_good=1");
+            openPath(goodClip);
+        });
+    }
+    QTimer::singleShot(9000, this, [this, note, capture, goodClip] {
+        note(std::string("after_good_error_shown=") +
+             std::to_string(player_ && player_->errorVisible() ? 1 : 0));
+        note(std::string("after_good_playing=") + std::to_string(player_ && player_->isPlaying() ? 1 : 0));
+        if (!goodClip.isEmpty()) note(std::string("capture bad-file-recovered.png=") + std::to_string(capture("bad-file-recovered.png") ? 1 : 0));
+        note("done=1");
+        QCoreApplication::exit(0);
+    });
+}
+
 // What each mode costs, measured on one clip in one run. The number that matters
 // is the one from his machine, but a number from any machine beats an opinion, and
 // this one also proves the modes are actually reaching the video output.
