@@ -1412,11 +1412,12 @@ void MainWindow::runBadFileProof(const QString& dir, const QString& goodClip) {
     }
 }
 
-// The enhancement control has to carry the truth, not the setting. Two states, in
-// one run: a window too small for the chain to have any work to do, and the same
-// window made big enough. In the first the control must say it is not running,
-// and in the second it must come back to life on its own.
-void MainWindow::runEnhanceStateProof(const QString& dir, const QString& videoPath) {
+// The enhancement control has to carry the truth, not the setting. Two states, two
+// files, one window - the window cannot be made narrower than 1000 px, so the
+// chain is exercised by the file instead: a 1280-wide source at a 1000-wide
+// picture has nothing to upscale and must say so, and a 640-wide one must come
+// back to life on its own.
+void MainWindow::runEnhanceStateProof(const QString& dir, const QString& wideClip, const QString& smallClip) {
     QDir().mkpath(dir);
     const auto note = [dir](const std::string& line) {
         mss::diag::note("enhance-state-proof: " + line);
@@ -1430,42 +1431,39 @@ void MainWindow::runEnhanceStateProof(const QString& dir, const QString& videoPa
         return grab().save(dir + "/" + QString::fromLatin1(name));
     };
     note("started=1");
-    if (videoPath.isEmpty()) {
-        note("failed reason=no_video");
+    if (wideClip.isEmpty() || smallClip.isEmpty()) {
+        note("failed reason=need_two_clips");
         QCoreApplication::exit(2);
         return;
     }
-    // Narrower than the file, so upscaling has nothing to do.
-    resize(600, 420);
-    openPath(videoPath);
-    note("opened=1");
+    openPath(wideClip);
+    note("opened_wide=1");
 
     QTimer::singleShot(3000, this, [this, note] {
         if (!player_) return;
         player_->setEnhancementModeForProof("anime");
-        note("small_applied=1");
+        note("wide_applied=1");
     });
     QTimer::singleShot(4300, this, [this, note, capture] {
         if (!player_) return;
-        note("small_window=" + std::to_string(width()));
-        note(std::string("small_running=") + std::to_string(player_->shaderRunningForProof() ? 1 : 0));
-        note("small_label=" + player_->enhancementStateForProof().toStdString());
+        note("wide_window=" + std::to_string(width()));
+        note(std::string("wide_running=") + std::to_string(player_->shaderRunningForProof() ? 1 : 0));
+        note("wide_label=" + player_->enhancementStateForProof().toStdString());
         note(std::string("capture enhance-state-gated.png=") + std::to_string(capture("enhance-state-gated.png") ? 1 : 0));
     });
-    QTimer::singleShot(4600, this, [this, note] {
-        resize(1000, 740);
-        note("resized=1");
+    QTimer::singleShot(4800, this, [this, note, smallClip] {
+        openPath(smallClip);
+        note("opened_small=1");
     });
-    QTimer::singleShot(6500, this, [this, note] {
+    QTimer::singleShot(7500, this, [this, note] {
         if (!player_) return;
         player_->setEnhancementModeForProof("anime");
-        note("big_applied=1");
+        note("small_applied=1");
     });
-    QTimer::singleShot(8200, this, [this, note, capture] {
+    QTimer::singleShot(9500, this, [this, note, capture] {
         if (!player_) return;
-        note("big_window=" + std::to_string(width()));
-        note(std::string("big_running=") + std::to_string(player_->shaderRunningForProof() ? 1 : 0));
-        note("big_label=" + player_->enhancementStateForProof().toStdString());
+        note(std::string("small_running=") + std::to_string(player_->shaderRunningForProof() ? 1 : 0));
+        note("small_label=" + player_->enhancementStateForProof().toStdString());
         note(std::string("capture enhance-state-running.png=") + std::to_string(capture("enhance-state-running.png") ? 1 : 0));
         note("done=1");
         QCoreApplication::exit(0);

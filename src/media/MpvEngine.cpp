@@ -462,8 +462,18 @@ struct MpvEngine::Impl {
         if (level == "error" || level == "fatal") logError("mpv", text);
         else if (level == "warn") logWarn("mpv", text);
         else logInfo("mpv", text);
-        if ((level == "error" || level == "fatal" || level == "warn") &&
-            text.find("shader") != std::string::npos) {
+        // Only a complaint about a shader that would not build counts. mpv also
+        // warns "Disabling HDR peak computation (... compute shaders=0 ...)" on
+        // every file, which is not a failure and used to be read as one.
+        const bool shaderFailure =
+            (level == "error" || level == "fatal" || level == "warn") &&
+            (text.find("[user shader]") != std::string::npos ||
+             text.find("Failed to load shader") != std::string::npos ||
+             text.find("Failed to compile shader") != std::string::npos ||
+             text.find("Error parsing shader") != std::string::npos ||
+             text.find("shader compilation") != std::string::npos ||
+             text.find("GLSL") != std::string::npos);
+        if (shaderFailure) {
             ++shaderErrors;
             std::lock_guard<std::mutex> lock(shaderErrorMutex);
             lastShaderError = text;

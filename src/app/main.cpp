@@ -178,6 +178,9 @@ int main(int argc, char** argv) {
     QCommandLineOption zoomProof(QStringLiteral("zoom-proof"),
                                   QStringLiteral("Tap the zoom buttons on the picture and capture before and after"),
                                   QStringLiteral("dir"));
+    QCommandLineOption secondVideo(QStringLiteral("second-video"),
+                                   QStringLiteral("Second file for a proof that needs two sizes"),
+                                   QStringLiteral("path"));
     QCommandLineOption enhanceStateProof(QStringLiteral("enhance-state-proof"),
                                          QStringLiteral("Prove the enhancement control says when the chain is not running"),
                                          QStringLiteral("dir"));
@@ -242,6 +245,7 @@ int main(int argc, char** argv) {
     parser.addOption(enhanceFpsProof);
     parser.addOption(compareProof);
     parser.addOption(zoomProof);
+    parser.addOption(secondVideo);
     parser.addOption(enhanceStateProof);
     parser.addOption(badFileProof);
     parser.addOption(uiLatencyProof);
@@ -423,7 +427,8 @@ int main(int argc, char** argv) {
     }
 
     if (parser.isSet(enhanceStateProof)) {
-        window.runEnhanceStateProof(parser.value(enhanceStateProof), parser.value(captureVideo));
+        window.runEnhanceStateProof(parser.value(enhanceStateProof), parser.value(captureVideo),
+                                    parser.value(secondVideo));
         QTimer::singleShot(30000, &app, [&app] { app.exit(2); });
     }
 

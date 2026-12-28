@@ -74,7 +74,7 @@ public:
     void runBadFileProof(const QString& dir, const QString& goodClip);
     // Does the enhancement control tell the truth? A chain that is held off or
     // refused must read as not running on the picture, not only in the log.
-    void runEnhanceStateProof(const QString& dir, const QString& videoPath);
+    void runEnhanceStateProof(const QString& dir, const QString& wideClip, const QString& smallClip);
     void runAvsyncProof(const QString& dir, const QString& videoPath, int seconds, const QString& phase);
     void runStageCost(const QString& dir, const QString& videoPath, int seconds);
     void toggleFullscreen();
