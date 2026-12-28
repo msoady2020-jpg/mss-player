@@ -1447,6 +1447,8 @@ void MainWindow::runEnhanceStateProof(const QString& dir, const QString& wideCli
     QTimer::singleShot(4300, this, [this, note, capture] {
         if (!player_) return;
         note("wide_window=" + std::to_string(width()));
+        note("wide_picture=" + std::to_string(player_->pictureWidthForProof()) + "x" +
+             std::to_string(player_->pictureHeightForProof()) + " host=" + std::to_string(player_->hostWidthForProof()));
         note(std::string("wide_running=") + std::to_string(player_->shaderRunningForProof() ? 1 : 0));
         note("wide_label=" + player_->enhancementStateForProof().toStdString());
         note(std::string("capture enhance-state-gated.png=") + std::to_string(capture("enhance-state-gated.png") ? 1 : 0));
@@ -1462,6 +1464,8 @@ void MainWindow::runEnhanceStateProof(const QString& dir, const QString& wideCli
     });
     QTimer::singleShot(9500, this, [this, note, capture] {
         if (!player_) return;
+        note("small_picture=" + std::to_string(player_->pictureWidthForProof()) + " host=" +
+             std::to_string(player_->hostWidthForProof()));
         note(std::string("small_running=") + std::to_string(player_->shaderRunningForProof() ? 1 : 0));
         note("small_label=" + player_->enhancementStateForProof().toStdString());
         note(std::string("capture enhance-state-running.png=") + std::to_string(capture("enhance-state-running.png") ? 1 : 0));

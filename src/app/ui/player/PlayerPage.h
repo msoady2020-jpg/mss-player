@@ -70,6 +70,11 @@ public:
     // running: the proof for "it says so when it is not running" reads both.
     QString enhancementStateForProof() const;
     bool shaderRunningForProof() const;
+    // The two numbers the size gate compares, so a proof record can say which
+    // side of it the run was on instead of leaving it to be guessed.
+    int pictureWidthForProof() const { return snapshot_.width; }
+    int pictureHeightForProof() const { return snapshot_.height; }
+    int hostWidthForProof() const;
     // Applies a mode without the ten-second countdown, for a proof.
     void setEnhancementModeForProof(const std::string& mode);
     void togglePlayPause();

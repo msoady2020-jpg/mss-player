@@ -759,6 +759,9 @@ jobs:
           $wide = Join-Path $shots "enhance-state-wide.mp4"
           & ffmpeg -hide_banner -loglevel error -y -f lavfi -i "testsrc2=size=1280x720:rate=25:duration=8" -c:v libx264 -pix_fmt yuv420p $wide
           if (-not (Test-Path $wide)) { throw "the wide clip was not created" }
+          $wideSize = (& ffprobe -v error -select_streams v:0 -show_entries stream=width,height -of csv=p=0 $wide)
+          Write-Host "wide clip: $wideSize"
+          if ("$wideSize" -notmatch "1280,720") { throw "the wide clip is not 1280x720: $wideSize" }
           $proof = Join-Path $shots "enhance-state"
           New-Item -ItemType Directory -Force -Path $proof | Out-Null
           $env:QT_OPENGL = "software"

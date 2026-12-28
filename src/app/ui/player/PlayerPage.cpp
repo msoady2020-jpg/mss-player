@@ -3257,6 +3257,10 @@ void PlayerPage::setEnhancementModeForProof(const std::string& mode) {
     applyShaders(mode);
 }
 
+int PlayerPage::hostWidthForProof() const {
+    return videoHost_ ? videoHost_->width() : 0;
+}
+
 QString PlayerPage::enhancementStateForProof() const {
     return enhanceButton_ ? enhanceButton_->text() : QString();
 }
